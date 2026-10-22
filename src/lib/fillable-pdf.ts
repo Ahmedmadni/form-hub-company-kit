@@ -3,6 +3,31 @@ import { PDFDocument, PDFName, PDFBool, rgb } from "pdf-lib";
 
 const A4 = { w: 595.28, h: 841.89 };
 const CAPTURE = "pdf-capture";
+const FONT_CSS =
+  "https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Noto+Kufi+Arabic:wght@400;700&display=swap";
+let fontCssCache: Promise<string> | null = null;
+
+/** Brand fonts with their files inlined, so the captured page keeps Cairo / Noto Kufi Arabic. */
+function brandFontCss() {
+  fontCssCache ??= (async () => {
+    const css = await (await fetch(FONT_CSS)).text();
+    const urls = [...new Set([...css.matchAll(/url\((https:[^)]+)\)/g)].map((m) => m[1]!))];
+    let out = css;
+    await Promise.all(
+      urls.map(async (u) => {
+        const blob = await (await fetch(u)).blob();
+        const data = await new Promise<string>((res) => {
+          const r = new FileReader();
+          r.onload = () => res(r.result as string);
+          r.readAsDataURL(blob);
+        });
+        out = out.split(u).join(data);
+      }),
+    );
+    return out;
+  })();
+  return fontCssCache;
+}
 
 /**
  * Renders the on-screen letterhead sheet as the PDF page artwork, then places
@@ -33,7 +58,8 @@ export async function exportFillablePdf(sheet: HTMLElement, filename: string) {
       radios.set(el.dataset.radio!, list);
     });
 
-    const img = await toJpeg(sheet, { quality: 0.92, pixelRatio: 2.5, backgroundColor: "#ffffff" });
+    const fontEmbedCSS = await brandFontCss();
+    const img = await toJpeg(sheet, { fontEmbedCSS, quality: 0.92, pixelRatio: 2.5, backgroundColor: "#ffffff" });
 
     const pdf = await PDFDocument.create();
     pdf.setTitle(filename.replace(/\.pdf$/, ""));
