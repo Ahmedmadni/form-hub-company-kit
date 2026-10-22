@@ -1,4 +1,4 @@
-export type FieldType = "text" | "textarea" | "number" | "date" | "select" | "table";
+export type FieldType = "text" | "textarea" | "number" | "date" | "select" | "checkboxes" | "table";
 
 export interface FormField {
   name: string;
@@ -7,11 +7,15 @@ export interface FormField {
   options?: string[];
   columns?: string[];
   full?: boolean;
+  compact?: boolean;
+  rows?: number;
 }
 
 export interface FormSection {
   title: string;
   fields: FormField[];
+  page?: number;
+  approval?: boolean;
 }
 
 export interface FormDef {
@@ -22,6 +26,7 @@ export interface FormDef {
   category: string;
   sections: FormSection[];
   signatures: string[];
+  notice?: string;
 }
 
 export interface Category {
@@ -37,203 +42,127 @@ export const categories: Category[] = [
   { id: "admin", title: "النماذج الإدارية", description: "المذكرات الداخلية وطلبات الخدمات العامة" },
 ];
 
-const requester: FormSection = {
-  title: "بيانات مقدم الطلب",
-  fields: [
-    { name: "employee_name", label: "اسم الموظف", type: "text" },
-    { name: "employee_id", label: "الرقم الوظيفي", type: "text" },
-    { name: "department", label: "الإدارة / القسم", type: "text" },
-    { name: "request_date", label: "تاريخ الطلب", type: "date" },
-  ],
-};
+const text = (name: string, label: string, full = false): FormField => ({ name, label, type: "text", full });
+const number = (name: string, label: string): FormField => ({ name, label, type: "number" });
+const date = (name: string, label: string): FormField => ({ name, label, type: "date" });
+const area = (name: string, label: string, rows = 3): FormField => ({ name, label, type: "textarea", full: true, rows });
+const choice = (name: string, label: string, options: string[]): FormField => ({ name, label, options, type: "select", full: true });
+const table = (columns: string[]): FormField => ({ name: "items", label: "البنود", type: "table", columns, full: true, rows: 5 });
+const departments = ["الإدارة العليا", "مكتب الرئيس التنفيذي", "مكتب العضو المنتدب", "الإدارة المالية", "المحاسبة والحسابات", "الخزينة", "الموارد البشرية", "الشؤون الإدارية", "المشتريات والتعاقدات", "المخازن والمستودعات", "العمليات", "المشاريع", "العقود والمطالبات", "التخطيط وضبط التكاليف", "الصيانة والورش", "المعدات والأسطول", "النقل واللوجستيات", "الجودة والسلامة (HSE)", "الشؤون القانونية", "تقنية المعلومات", "الشؤون الحكومية (التعقيب)", "المبيعات والتسويق", "المحاجر والكسارات", "أخرى"];
+const requester: FormSection = { title: "بيانات الطلب", fields: [
+  text("cost_center", "المشروع / مركز التكلفة"), text("employee_name", "اسم مقدم الطلب"),
+  { ...text("employee_id", "الرقم الوظيفي"), compact: true }, { ...text("reference", "المرجع (عقد / أمر شراء / مستخلص)"), compact: true },
+  choice("department", "الإدارة / القسم الطالب", departments), text("department_other", "إدارة أخرى / تفاصيل القسم", true),
+] };
+const attachments = (options: string[]): FormSection => ({ title: "المستندات المؤيدة والإقرار", page: 2, fields: [
+  { name: "attachments", label: "المرفقات", type: "checkboxes", options, full: true },
+  number("attachment_count", "عدد المرفقات"), text("attachment_other", "مرفقات أخرى"),
+] });
+const approval = (name: string, title: string, options = ["موافقة", "موافقة مشروطة / معدلة", "إعادة", "رفض"], amount = false): FormSection => ({ title, page: 2, approval: true, fields: [
+  ...(amount ? [number(`${name}_amount`, "المبلغ الموصى به (ر.س)")] : []),
+  choice(`${name}_decision`, "القرار / التوصية", options),
+  area(`${name}_notes`, "الملاحظات والتوجيهات", 2),
+  text(`${name}_name`, "الاسم"), text(`${name}_signature`, "التوقيع"), date(`${name}_date`, "التاريخ"),
+] });
+const financialApprovals = [
+  approval("finance", "الإدارة المالية", ["مستوفٍ ومعتمد ماليًا", "يتطلب استكمالًا", "غير موصى به"], true),
+  approval("ceo", "الرئيس التنفيذي"),
+  approval("md", "العضو المنتدب — القرار النهائي", ["اعتماد", "اعتماد مشروط / معدل", "إعادة", "رفض"]),
+];
+const standardNotice = "تُستكمل المراجعة والاعتمادات وفق الصلاحيات والسياسات المعتمدة لدى الشركة.";
 
 export const forms: FormDef[] = [
   {
-    id: "payment-request",
-    code: "FIN-PR-01",
-    title: "طلب صرف واعتماد مالي",
-    description: "طلب صرف مبلغ مالي مع بيان الغرض وطريقة الدفع",
-    category: "finance",
-    sections: [
-      requester,
-      {
-        title: "تفاصيل الصرف",
-        fields: [
-          { name: "beneficiary", label: "اسم المستفيد", type: "text" },
-          { name: "amount", label: "المبلغ (ريال)", type: "number" },
-          { name: "amount_words", label: "المبلغ كتابةً", type: "text", full: true },
-          { name: "payment_method", label: "طريقة الدفع", type: "select", options: ["تحويل بنكي", "شيك", "نقدي"] },
-          { name: "iban", label: "رقم الآيبان", type: "text" },
-          { name: "purpose", label: "الغرض من الصرف", type: "textarea", full: true },
-        ],
-      },
-    ],
-    signatures: ["مقدم الطلب", "مدير الإدارة", "المدير المالي", "المدير العام"],
+    id: "payment-request", code: "FIN-PR-01", title: "طلب صرف واعتماد مالي", category: "finance",
+    description: "بيانات الصرف والمستفيد والمرفقات والمراجعة والاعتماد المالي",
+    sections: [requester,
+      { title: "نوع الطلب وطريقة الصرف", fields: [
+        choice("request_type", "نوع الطلب", ["سداد مورد / مقاول", "مستخلص مقاول من الباطن", "عهدة جديدة / تعزيز عهدة", "تسوية / إقفال عهدة", "تعويض مصروفات موظف", "سلفة موظف", "رواتب", "إضافي / ساعات إضافية", "بدلات / مكافآت / حوافز", "مخالصة نهاية خدمة", "مدفوعات حكومية (رسوم / تأشيرات)", "أقساط بنكية / تمويل", "إيجارات", "فواتير خدمات (كهرباء / اتصالات)", "تأمينات (طبية / مركبات)", "زكاة / ضرائب / ضريبة مضافة", "مصروفات تشغيلية (وقود / صيانة)", "دفعة مقدمة", "أخرى"]),
+        text("request_type_other", "تفاصيل نوع الطلب / أخرى", true),
+        choice("payment_method", "طريقة الصرف", ["نقدًا", "شيك", "تحويل بنكي", "سداد عبر منصة حكومية", "من العهدة", "مقاصة / خصم", "أخرى"]),
+      ] },
+      { title: "بيانات المبلغ والمستفيد", fields: [number("amount", "المبلغ المطلوب (ر.س)"), text("amount_words", "المبلغ كتابةً"), text("beneficiary", "اسم المستفيد / الجهة / صاحب العهدة"), text("beneficiary_type", "صفة المستفيد (مورد، موظف، جهة حكومية)"), text("beneficiary_id", "رقم الهوية أو السجل التجاري"), text("sadad_reference", "رقم فاتورة سداد / المعاملة الحكومية"), text("bank", "اسم البنك (عند التحويل)"), text("iban", "رقم الآيبان (IBAN)")] },
+      { title: "الغرض من الصرف والمبررات", fields: [area("purpose", "وصف المصروف وسبب الحاجة إليه", 3)] },
+      attachments(["فاتورة", "عقد / أمر شراء", "مستخلص", "مسير", "مستند حكومي", "أخرى"]), ...financialApprovals,
+    ], signatures: ["مقدم طلب الصرف", "المدير المباشر"],
+    notice: "لا يُعد هذا الطلب أمرًا بتنفيذ الصرف إلا بعد استكمال الاعتمادات وفق الصلاحيات والسياسات المعتمدة.",
   },
   {
-    id: "cash-advance",
-    code: "FIN-CA-02",
-    title: "طلب سلفة مالية",
-    description: "طلب سلفة مؤقتة أو على الراتب مع خطة السداد",
-    category: "finance",
-    sections: [
-      requester,
-      {
-        title: "تفاصيل السلفة",
-        fields: [
-          { name: "advance_type", label: "نوع السلفة", type: "select", options: ["سلفة عهدة", "سلفة على الراتب"] },
-          { name: "amount", label: "المبلغ (ريال)", type: "number" },
-          { name: "installments", label: "عدد الأقساط", type: "number" },
-          { name: "start_month", label: "بداية الاستقطاع", type: "date" },
-          { name: "reason", label: "سبب الطلب", type: "textarea", full: true },
-        ],
-      },
-    ],
-    signatures: ["مقدم الطلب", "مدير الإدارة", "الموارد البشرية", "المدير المالي"],
+    id: "cash-advance", code: "FIN-CA-02", title: "طلب سلفة مالية", category: "finance", description: "طلب سلفة مع بيانات الالتزامات وخطة السداد والمراجعة",
+    sections: [requester,
+      { title: "تفاصيل السلفة", fields: [choice("advance_type", "نوع السلفة", ["سلفة على الراتب", "سلفة مؤقتة", "عهدة مهمة عمل", "تعزيز عهدة", "أخرى"]), number("amount", "المبلغ المطلوب (ر.س)"), text("amount_words", "المبلغ كتابةً"), number("salary", "الراتب الشهري (ر.س)"), number("outstanding", "رصيد السلف القائمة (ر.س)"), choice("payment_method", "وسيلة الصرف", ["تحويل بنكي", "شيك", "نقدًا"]), text("bank", "اسم البنك"), text("iban", "رقم الآيبان (IBAN)")] },
+      { title: "خطة السداد والتسوية", fields: [number("installments", "عدد الأقساط"), number("installment_amount", "قيمة القسط (ر.س)"), date("start_month", "بداية الاستقطاع"), date("settlement_date", "تاريخ التسوية المتوقع"), choice("repayment", "طريقة السداد", ["استقطاع من الراتب", "سداد مباشر", "تسوية بمستندات", "أخرى"])] },
+      { title: "المبررات والتعهد", fields: [area("reason", "سبب الطلب والغرض من السلفة"), text("undertaking", "بيان التعهد بالسداد / التسوية", true)] },
+      attachments(["بيان الراتب", "كشف السلف", "مستندات المهمة", "مستندات مؤيدة", "أخرى"]),
+      approval("hr", "الموارد البشرية — مراجعة الاستحقاق", ["مستحق", "يتطلب استكمالًا", "غير مستحق"]),
+      approval("finance", "الإدارة المالية", undefined, true), approval("authorized", "صاحب الصلاحية — الاعتماد النهائي"),
+    ], signatures: ["مقدم الطلب", "المدير المباشر"], notice: standardNotice,
   },
   {
-    id: "purchase-request",
-    code: "PRC-PR-01",
-    title: "طلب شراء",
-    description: "طلب داخلي لشراء مواد أو خدمات",
-    category: "procurement",
-    sections: [
-      requester,
-      {
-        title: "الأصناف المطلوبة",
-        fields: [
-          { name: "items", label: "الأصناف", type: "table", columns: ["الصنف / الوصف", "الوحدة", "الكمية", "السعر التقديري"], full: true },
-          { name: "priority", label: "الأولوية", type: "select", options: ["عادي", "عاجل", "عاجل جداً"] },
-          { name: "needed_by", label: "تاريخ الاحتياج", type: "date" },
-          { name: "justification", label: "مبررات الشراء", type: "textarea", full: true },
-        ],
-      },
-    ],
-    signatures: ["مقدم الطلب", "مدير الإدارة", "إدارة المشتريات", "المدير المالي"],
+    id: "purchase-request", code: "PRC-PR-01", title: "طلب شراء", category: "procurement", description: "طلب مواد أو خدمات مع المواصفات والتكلفة ومراجعة المشتريات",
+    sections: [requester,
+      { title: "بيانات الاحتياج", fields: [choice("purchase_type", "نوع الاحتياج", ["مواد / قطع غيار", "معدات / أصول", "خدمات", "أعمال مقاول", "أخرى"]), date("needed_by", "تاريخ الاحتياج"), text("delivery_location", "موقع التسليم"), text("equipment", "رقم المعدة / الأصل"), text("budget_reference", "بند الميزانية / مرجع الاحتياج")] },
+      { title: "الأصناف والمواصفات المطلوبة", fields: [table(["الصنف / المواصفات", "الوحدة", "الكمية", "السعر التقديري", "الإجمالي"]), number("estimated_total", "التكلفة التقديرية (ر.س)"), text("suggested_supplier", "المورد المقترح (إن وجد)")] },
+      { title: "مبررات الشراء", fields: [area("justification", "سبب الاحتياج والبدائل المتاحة"), text("specifications", "اشتراطات الجودة / الضمان", true)] },
+      attachments(["مواصفات فنية", "عروض أسعار", "صور / مخططات", "تقرير صيانة", "أخرى"]),
+      approval("warehouse", "المخازن — التحقق من التوافر", ["غير متوفر", "متوفر جزئيًا", "متوفر", "يتطلب مراجعة"]),
+      approval("procurement", "إدارة المشتريات — التوصية", undefined, true), approval("authorized", "صاحب الصلاحية — اعتماد الشراء"),
+    ], signatures: ["مقدم الطلب", "المدير المباشر"], notice: "هذا طلب داخلي؛ لا يُعد أمر شراء أو التزامًا تجاه المورد قبل استكمال الاعتماد.",
   },
   {
-    id: "purchase-order",
-    code: "PRC-PO-02",
-    title: "أمر شراء",
-    description: "أمر شراء رسمي يصدر للمورد المعتمد",
-    category: "procurement",
+    id: "purchase-order", code: "PRC-PO-02", title: "أمر شراء", category: "procurement", description: "أمر شراء تفصيلي للمورد مع الأسعار وشروط التسليم والدفع",
     sections: [
-      {
-        title: "بيانات المورد",
-        fields: [
-          { name: "po_number", label: "رقم أمر الشراء", type: "text" },
-          { name: "po_date", label: "التاريخ", type: "date" },
-          { name: "supplier", label: "اسم المورد", type: "text" },
-          { name: "supplier_vat", label: "الرقم الضريبي للمورد", type: "text" },
-          { name: "pr_ref", label: "رقم طلب الشراء المرجعي", type: "text" },
-          { name: "delivery_location", label: "مكان التسليم", type: "text" },
-        ],
-      },
-      {
-        title: "الأصناف",
-        fields: [
-          { name: "items", label: "الأصناف", type: "table", columns: ["الصنف / الوصف", "الكمية", "سعر الوحدة", "الإجمالي"], full: true },
-          { name: "total", label: "الإجمالي شامل الضريبة (ريال)", type: "number" },
-          { name: "payment_terms", label: "شروط الدفع", type: "text" },
-          { name: "notes", label: "الشروط والملاحظات", type: "textarea", full: true },
-        ],
-      },
-    ],
-    signatures: ["إدارة المشتريات", "المدير المالي", "المدير العام"],
+      { title: "بيانات المورد والمرجع", fields: [text("supplier", "اسم المورد / المنشأة"), text("supplier_cr", "السجل التجاري"), text("supplier_vat", "الرقم الضريبي"), text("contact", "اسم مسؤول التواصل"), text("phone", "رقم الهاتف / البريد الإلكتروني"), text("pr_ref", "رقم طلب الشراء المرجعي"), text("quotation_ref", "مرجع عرض المورد"), text("cost_center", "المشروع / مركز التكلفة")] },
+      { title: "الأصناف والأسعار", fields: [table(["الصنف / الوصف", "الوحدة", "الكمية", "سعر الوحدة", "الإجمالي"]), number("subtotal", "الإجمالي قبل الضريبة (ر.س)"), number("discount", "الخصم (ر.س)"), number("vat_rate", "نسبة الضريبة (%)"), number("vat_amount", "مبلغ الضريبة (ر.س)"), number("total", "الإجمالي شامل الضريبة (ر.س)"), text("amount_words", "المبلغ كتابةً")] },
+      { title: "شروط التسليم والدفع", fields: [date("delivery_date", "تاريخ التسليم المتفق عليه"), text("delivery_location", "مكان التسليم"), text("payment_terms", "شروط الدفع"), text("warranty", "الضمان / فترة الصيانة"), choice("delivery_method", "طريقة التوريد", ["توريد كامل", "توريد على دفعات", "استلام من المورد"])] },
+      { title: "الشروط الخاصة", fields: [area("notes", "الاشتراطات الفنية والتجارية والملاحظات", 2)] },
+      attachments(["طلب شراء معتمد", "عرض المورد", "مقارنة أسعار", "مواصفات فنية", "أخرى"]),
+      approval("procurement", "إدارة المشتريات — مراجعة الأمر"), approval("finance", "الإدارة المالية — مراجعة الالتزام", undefined, true), approval("authorized", "صاحب الصلاحية — إصدار الأمر"),
+    ], signatures: ["مُعد أمر الشراء", "المورد — إقرار الاستلام"], notice: "تُفسر شروط هذا الأمر وفق العقد والمرفقات والسياسات المعتمدة بعد اعتماد إصداره.",
   },
   {
-    id: "price-quotation",
-    code: "PRC-QT-03",
-    title: "عرض سعر",
-    description: "عرض سعر رسمي مقدم من الشركة للعميل",
-    category: "procurement",
+    id: "price-quotation", code: "PRC-QT-03", title: "عرض سعر", category: "procurement", description: "عرض تجاري مفصل يشمل البنود والأسعار والضريبة والشروط",
     sections: [
-      {
-        title: "بيانات العميل",
-        fields: [
-          { name: "quote_number", label: "رقم العرض", type: "text" },
-          { name: "quote_date", label: "التاريخ", type: "date" },
-          { name: "client", label: "اسم العميل", type: "text" },
-          { name: "contact", label: "الشخص المسؤول", type: "text" },
-          { name: "validity", label: "صلاحية العرض (يوم)", type: "number" },
-          { name: "subject", label: "الموضوع", type: "text" },
-        ],
-      },
-      {
-        title: "بنود العرض",
-        fields: [
-          { name: "items", label: "البنود", type: "table", columns: ["البند / الوصف", "الكمية", "سعر الوحدة", "الإجمالي"], full: true },
-          { name: "total", label: "الإجمالي شامل الضريبة (ريال)", type: "number" },
-          { name: "terms", label: "الشروط والأحكام", type: "textarea", full: true },
-        ],
-      },
-    ],
-    signatures: ["مُعد العرض", "المدير التجاري"],
+      { title: "بيانات العميل والعرض", fields: [text("client", "اسم العميل / المنشأة"), text("client_cr", "السجل التجاري / الرقم الضريبي"), text("contact", "اسم مسؤول التواصل"), text("phone", "رقم الهاتف / البريد الإلكتروني"), text("subject", "موضوع العرض"), text("inquiry_ref", "مرجع طلب التسعير"), number("validity", "صلاحية العرض (يوم)"), text("project", "المشروع / موقع التنفيذ")] },
+      { title: "بنود العرض والأسعار", fields: [table(["البند / الوصف", "الوحدة", "الكمية", "سعر الوحدة", "الإجمالي"]), number("subtotal", "الإجمالي قبل الضريبة (ر.س)"), number("discount", "الخصم (ر.س)"), number("vat_rate", "نسبة الضريبة (%)"), number("vat_amount", "مبلغ الضريبة (ر.س)"), number("total", "الإجمالي شامل الضريبة (ر.س)"), text("amount_words", "المبلغ كتابةً")] },
+      { title: "النطاق وشروط التنفيذ", fields: [text("delivery_period", "مدة التوريد / التنفيذ"), text("payment_terms", "شروط الدفع"), text("warranty", "الضمان"), text("exclusions", "الاستثناءات / ما لا يشمله العرض"), area("scope", "نطاق العمل والمواصفات", 2)] },
+      { title: "الشروط والملاحظات", fields: [area("terms", "الشروط التجارية والملاحظات", 2)] },
+      attachments(["مواصفات فنية", "جدول كميات", "مخططات", "ملف تعريفي", "أخرى"]),
+      approval("technical", "المراجعة الفنية", ["مطابق", "مطابق مع ملاحظات", "يتطلب تعديلًا", "غير مطابق"]), approval("commercial", "المراجعة التجارية", undefined, true), approval("authorized", "اعتماد إصدار العرض"),
+    ], signatures: ["مُعد العرض", "العميل — قبول العرض"], notice: "يُعتمد نطاق العمل والشروط النهائية وفق العرض المقبول والعقد أو أمر الشراء المتفق عليه.",
   },
   {
-    id: "leave-request",
-    code: "HR-LV-01",
-    title: "طلب إجازة",
-    description: "طلب إجازة سنوية أو اضطرارية أو مرضية",
-    category: "hr",
-    sections: [
-      requester,
-      {
-        title: "تفاصيل الإجازة",
-        fields: [
-          { name: "leave_type", label: "نوع الإجازة", type: "select", options: ["سنوية", "اضطرارية", "مرضية", "بدون راتب"] },
-          { name: "days", label: "عدد الأيام", type: "number" },
-          { name: "from", label: "من تاريخ", type: "date" },
-          { name: "to", label: "إلى تاريخ", type: "date" },
-          { name: "substitute", label: "الموظف البديل", type: "text" },
-          { name: "phone", label: "رقم التواصل أثناء الإجازة", type: "text" },
-        ],
-      },
-    ],
-    signatures: ["مقدم الطلب", "المدير المباشر", "الموارد البشرية"],
+    id: "leave-request", code: "HR-LV-01", title: "طلب إجازة", category: "hr", description: "تفاصيل الإجازة والبديل ورصيد الاستحقاق والموافقة",
+    sections: [requester,
+      { title: "نوع الإجازة ومدتها", fields: [choice("leave_type", "نوع الإجازة", ["سنوية", "اضطرارية", "مرضية", "بدون راتب", "زواج", "وفاة", "أمومة", "أخرى"]), date("from", "من تاريخ"), date("to", "إلى تاريخ"), number("days", "عدد الأيام المطلوبة"), date("return_date", "تاريخ مباشرة العمل المتوقع"), text("leave_other", "تفاصيل نوع الإجازة / أخرى", true)] },
+      { title: "تسليم المهام والتواصل", fields: [text("substitute", "اسم الموظف البديل"), text("substitute_id", "الرقم الوظيفي للبديل"), text("phone", "رقم التواصل أثناء الإجازة"), text("address", "العنوان أثناء الإجازة"), area("handover", "المهام المسلّمة وترتيبات تغطية العمل")] },
+      { title: "سبب الطلب والملاحظات", fields: [area("reason", "سبب الإجازة والملاحظات", 3)] },
+      attachments(["تقرير طبي", "مستند مؤيد", "تسليم مهام", "أخرى"]),
+      approval("manager", "المدير المباشر — تغطية العمل"),
+      { ...approval("hr", "الموارد البشرية — الرصيد والاستحقاق", ["مستحق", "مستحق جزئيًا", "يتطلب استكمالًا", "غير مستحق"]), fields: [number("leave_balance", "الرصيد المتاح (يوم)"), number("approved_days", "الأيام الموصى بها"), ...approval("hr", "").fields] },
+      approval("authorized", "صاحب الصلاحية — اعتماد الإجازة"),
+    ], signatures: ["مقدم الطلب", "الموظف البديل"], notice: "يُحدد الاستحقاق والمدة المعتمدة وفق الأنظمة والسياسات؛ تقديم الطلب لا يُعد موافقة على الإجازة.",
   },
   {
-    id: "business-trip",
-    code: "HR-BT-02",
-    title: "طلب انتداب / مهمة عمل",
-    description: "طلب انتداب داخلي أو خارجي مع بيان المهمة",
-    category: "hr",
-    sections: [
-      requester,
-      {
-        title: "تفاصيل المهمة",
-        fields: [
-          { name: "destination", label: "جهة الانتداب", type: "text" },
-          { name: "days", label: "عدد الأيام", type: "number" },
-          { name: "from", label: "من تاريخ", type: "date" },
-          { name: "to", label: "إلى تاريخ", type: "date" },
-          { name: "transport", label: "وسيلة النقل", type: "select", options: ["طيران", "سيارة الشركة", "سيارة خاصة"] },
-          { name: "mission", label: "وصف المهمة", type: "textarea", full: true },
-        ],
-      },
-    ],
-    signatures: ["مقدم الطلب", "المدير المباشر", "الموارد البشرية", "المدير العام"],
+    id: "business-trip", code: "HR-BT-02", title: "طلب انتداب / مهمة عمل", category: "hr", description: "تفاصيل المهمة والسفر والتكلفة المتوقعة والمراجعة والاعتماد",
+    sections: [requester,
+      { title: "بيانات المهمة ومدتها", fields: [choice("trip_type", "نوع الانتداب", ["داخلي", "خارجي"]), text("destination", "جهة / مدينة الانتداب"), text("host", "الجهة المستضيفة / مسؤول التواصل"), date("from", "تاريخ بداية المهمة"), date("to", "تاريخ نهاية المهمة"), number("days", "عدد أيام المهمة"), date("return_date", "تاريخ العودة المتوقع")] },
+      { title: "ترتيبات السفر والتكاليف", fields: [choice("transport", "وسيلة النقل", ["طيران", "سيارة الشركة", "سيارة خاصة", "قطار", "أخرى"]), text("accommodation", "ترتيبات الإقامة"), text("equipment", "المعدة / المركبة المخصصة"), number("travel_cost", "تكلفة السفر التقديرية (ر.س)"), number("housing_cost", "تكلفة الإقامة التقديرية (ر.س)"), number("allowance", "البدلات المطلوبة (ر.س)"), number("total", "إجمالي التكلفة التقديرية (ر.س)")] },
+      { title: "الغرض والمخرجات المتوقعة", fields: [area("mission", "وصف المهمة وأهدافها"), text("deliverables", "التقرير / المخرجات المطلوبة", true)] },
+      attachments(["خطاب تكليف", "دعوة / برنامج", "تقدير تكاليف", "حجز مبدئي", "أخرى"]),
+      approval("hr", "الموارد البشرية — مراجعة الانتداب"), approval("finance", "الإدارة المالية — التكلفة والبدلات", undefined, true), approval("authorized", "صاحب الصلاحية — اعتماد المهمة"),
+    ], signatures: ["مقدم الطلب", "المدير المباشر"], notice: "تُصرف البدلات وتُسوّى المصروفات وفق السياسة المعتمدة والمستندات المؤيدة بعد اعتماد المهمة.",
   },
   {
-    id: "internal-memo",
-    code: "ADM-MM-01",
-    title: "مذكرة داخلية",
-    description: "مذكرة رسمية بين الإدارات",
-    category: "admin",
+    id: "internal-memo", code: "ADM-MM-01", title: "مذكرة داخلية", category: "admin", description: "مذكرة تفصيلية بين الإدارات مع التوصيات والتوجيهات والمتابعة",
     sections: [
-      {
-        title: "بيانات المذكرة",
-        fields: [
-          { name: "memo_number", label: "رقم المذكرة", type: "text" },
-          { name: "memo_date", label: "التاريخ", type: "date" },
-          { name: "from", label: "من", type: "text" },
-          { name: "to", label: "إلى", type: "text" },
-          { name: "subject", label: "الموضوع", type: "text", full: true },
-          { name: "body", label: "نص المذكرة", type: "textarea", full: true },
-        ],
-      },
-    ],
-    signatures: ["المُرسل", "المعتمد"],
+      { title: "بيانات المذكرة والتوزيع", fields: [text("from", "من / الإدارة المرسلة"), text("to", "إلى / الإدارة المستلمة"), text("author", "اسم مُعد المذكرة"), text("reference", "المرجع / المراسلة السابقة"), choice("confidentiality", "درجة السرية", ["داخلي", "سري", "سري للغاية"]), text("copies", "نسخة إلى", true), text("subject", "الموضوع", true)] },
+      { title: "الخلفية وبيان الموضوع", fields: [area("body", "نص المذكرة والوقائع", 6)] },
+      { title: "التوصيات والإجراء المطلوب", fields: [area("recommendations", "التوصيات والمقترحات", 3), text("action", "الإجراء المطلوب", true)] },
+      { title: "المسؤولية والموعد المستهدف", fields: [text("action_owner", "الإدارة / المسؤول عن التنفيذ"), date("target_date", "تاريخ الإنجاز المستهدف")] },
+      attachments(["مراسلات سابقة", "تقرير", "كشف / بيان", "مستند مؤيد", "أخرى"]),
+      approval("manager", "مدير الإدارة المرسلة — مراجعة المذكرة"), approval("recipient", "الإدارة المستلمة — الرد والتوجيه", ["تم الاطلاع", "للتنفيذ", "للدراسة", "إعادة للاستكمال"]), approval("authorized", "صاحب الصلاحية — التوجيه النهائي"),
+    ], signatures: ["مُعد المذكرة", "مسؤول الاستلام"], notice: "تُحفظ المذكرة ومرفقاتها ويُتابع تنفيذ التوجيهات وفق إجراءات الشركة المعتمدة.",
   },
 ];
 
