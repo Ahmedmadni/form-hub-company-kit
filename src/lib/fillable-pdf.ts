@@ -48,7 +48,7 @@ export async function exportFillablePdf(sheet: HTMLElement, filename: string) {
       const tf = form.createTextField(f.name);
       if (f.multiline) tf.enableMultiline();
       tf.setFontSize(f.multiline ? 9 : 10);
-      tf.addToPage(page, { ...f.rect, borderWidth: 0, borderColor: hairline, backgroundColor: undefined });
+      tf.addToPage(page, { ...f.rect, borderWidth: 0, borderColor: hairline });
     }
     for (const [name, opts] of radios) {
       const rg = form.createRadioGroup(name);
