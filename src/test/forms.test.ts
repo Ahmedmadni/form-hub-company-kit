@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { forms, getForm } from "@/lib/forms";
 
 describe("Detailed administrative forms", () => {
-  it("includes detailed fields and review sections for all eight forms", () => {
-    expect(forms).toHaveLength(8);
+  it("includes detailed fields and review sections for all twelve forms", () => {
+    expect(forms).toHaveLength(12);
     for (const form of forms) {
       expect(form.sections.filter((s) => s.page !== 2).length).toBeGreaterThanOrEqual(3);
       expect(form.sections.filter((s) => s.approval)).toHaveLength(3);
@@ -11,6 +11,21 @@ describe("Detailed administrative forms", () => {
       const names = form.sections.flatMap((s) => s.fields.map((f) => f.name));
       expect(new Set(names).size).toBe(names.length);
     }
+  });
+  it("includes fixed asset workflow forms with accounting and approval information", () => {
+    const ids = ["asset-disposal", "asset-sale", "asset-transfer", "asset-inventory"];
+    for (const id of ids) {
+      const form = getForm(id);
+      expect(form).toBeDefined();
+      expect(form?.category).toBe("assets");
+      expect(form?.sections.filter((section) => section.approval)).toHaveLength(3);
+    }
+    for (const id of ["asset-disposal", "asset-sale"]) {
+      const names = getForm(id)?.sections.flatMap((section) => section.fields.map((field) => field.name)) ?? [];
+      expect(names).toEqual(expect.arrayContaining(["original_cost", "accumulated_depreciation", "book_value"]));
+    }
+    const saleNames = getForm("asset-sale")?.sections.flatMap((section) => section.fields.map((field) => field.name));
+    expect(saleNames).toEqual(expect.arrayContaining(["offer_value", "buyer", "payment_method"]));
   });
   it("keeps the financial request review order from the supplied reference", () => {
     expect(getForm("payment-request")?.sections.filter((s) => s.approval).map((s) => s.title)).toEqual([
