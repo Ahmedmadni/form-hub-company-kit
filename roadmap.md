@@ -11,6 +11,6 @@
 - [x] Verify all sheets, flexible signers, printing and fillable PDF export.
 
 # Letterhead corrections and retained PDF entries
-- [ ] Correct the header/footer placement against the official letterhead.
-- [ ] Preserve entered text and selections in print/PDF while exporting blank fields as editable controls.
-- [ ] Test partial-entry exports and verify printed pages and all form layouts.
+- [x] Correct the header/footer placement against the official letterhead.
+- [x] Preserve entered text and selections in print/PDF while exporting blank fields as editable controls.
+- [x] Test partial-entry exports and verify printed pages and all form layouts.

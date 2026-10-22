@@ -108,6 +108,11 @@
 .pdf-capture input, .pdf-capture textarea { caret-color: transparent; }
 .pdf-capture input::placeholder { color: transparent; }
 .pdf-capture .pdf-empty-choice { visibility: hidden; }
+.pdf-capture .pdf-selected-radio, .pdf-capture .pdf-selected-checkbox { position: relative; }
+.pdf-capture .pdf-selected-radio input, .pdf-capture .pdf-selected-checkbox input { visibility: hidden; }
+.pdf-capture .pdf-selected-radio::before, .pdf-capture .pdf-selected-checkbox::before { position: absolute; inset-inline-start: 0; top: 50%; transform: translateY(-50%); width: 10px; height: 10px; border: 1px solid var(--charcoal); color: var(--charcoal); background: var(--paper); text-align: center; font: 9px/8px Arial, sans-serif; }
+.pdf-capture .pdf-selected-radio::before { content: "●"; border-radius: 50%; }
+.pdf-capture .pdf-selected-checkbox::before { content: "✓"; border-radius: 1px; }
 .pdf-capture input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0; }
 .pdf-capture input[type="date"]:not([value]),
 .pdf-capture input[type="date"][value=""]::-webkit-datetime-edit { color: transparent; }

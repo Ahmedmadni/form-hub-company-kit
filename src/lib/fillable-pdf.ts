@@ -46,9 +46,14 @@ export async function exportFillablePdf(sheet: HTMLElement, filename: string) {
   const fontEmbedCSS = await brandFontCss();
   await document.fonts.ready;
   const hiddenControls: HTMLElement[] = [];
+  const selectedLabels: HTMLElement[] = [];
   sheet.querySelectorAll<HTMLInputElement>("[data-radio], [data-checkbox]").forEach((el) => {
     const completed = el.dataset["radio"] ? completedRadios.has(el.dataset["radio"]) : completedCheckboxes.has(el.dataset["checkbox"] ?? "");
     if (!completed) { el.classList.add("pdf-empty-choice"); hiddenControls.push(el); }
+    else if (el.checked && el.parentElement) {
+      el.parentElement.classList.add(el.dataset["radio"] ? "pdf-selected-radio" : "pdf-selected-checkbox");
+      selectedLabels.push(el.parentElement);
+    }
   });
   sheet.classList.add(CAPTURE);
   try {
@@ -71,6 +76,7 @@ export async function exportFillablePdf(sheet: HTMLElement, filename: string) {
         const tf = form.getFieldMaybe(name) ? form.getTextField(name) : form.createTextField(name);
         if (multiline) tf.enableMultiline();
         tf.addToPage(page, { ...toPdf(el), borderWidth: 0 });
+        tf.acroField.getWidgets().at(-1)?.getAppearanceCharacteristics()?.dict.delete(PDFName.of("BG"));
         tf.setFontSize(multiline ? 8 : 9);
         tf.setAlignment(TextAlignment.Right);
       }
@@ -104,5 +110,6 @@ export async function exportFillablePdf(sheet: HTMLElement, filename: string) {
   } finally {
     sheet.classList.remove(CAPTURE);
     hiddenControls.forEach((el) => el.classList.remove("pdf-empty-choice"));
+    selectedLabels.forEach((el) => el.classList.remove("pdf-selected-radio", "pdf-selected-checkbox"));
   }
 }
