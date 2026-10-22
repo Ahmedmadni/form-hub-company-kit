@@ -86,6 +86,9 @@ const additionalDetails: Record<string, FormField[]> = {
   "asset-disposal": [text("disposal_reference", "مرجع قرار الاستبعاد"), text("technical_report_ref", "مرجع تقرير الفحص"), text("disposal_cost", "التكاليف المتوقعة للاستبعاد"), text("register_status", "حالة الأصل في السجل")],
   "asset-sale": [text("sale_authorization", "مرجع الموافقة على البيع"), text("buyer_contact", "بيانات التواصل مع المشتري"), text("collection_reference", "مرجع التحصيل بعد البيع"), text("handover_reference", "مرجع محضر التسليم")],
   "asset-transfer": [text("asset_register_ref", "مرجع السجل"), text("transfer_authority", "مرجع اعتماد النقل"), text("meter_reading", "قراءة العداد / ساعات التشغيل"), text("handover_reference", "مرجع التسليم")],
+  "asset-acquisition": [text("warranty_expiry", "انتهاء الضمان"), text("register_reference", "مرجع التسجيل"), text("depreciation_start", "تاريخ بدء الإهلاك"), text("invoice_reference", "مرجع الفاتورة")],
+  "asset-maintenance": [text("work_order", "رقم أمر العمل"), text("vendor_reference", "مرجع الورشة"), text("delivery_notes", "متطلبات الاستلام"), text("previous_maintenance", "آخر صيانة")],
+  "asset-damage-loss": [text("incident_reference", "مرجع البلاغ"), text("witnesses", "الشهود"), text("insurance_status", "حالة التأمين"), text("follow_up_owner", "مسؤول المتابعة")],
   "asset-inventory": [text("inventory_period", "الفترة محل الجرد"), text("register_date", "تاريخ كشف الأصول"), text("exceptions_reference", "مرجع كشف الفروقات"), text("corrective_owner", "مسؤول متابعة المعالجة")],
 };
 
@@ -229,6 +232,40 @@ export const forms: FormDef[] = [
       approval("committee", "لجنة الجرد — تأكيد النتائج"), approval("finance", "الإدارة المالية — مطابقة السجلات"), approval("authorized", "صاحب الصلاحية — اعتماد الإجراءات"),
     ], signatures: ["رئيس لجنة الجرد", "مسؤول عهدة الموقع"],
     notice: "تحتاج فروقات الجرد إلى مراجعة مستقلة وإجراءات معتمدة قبل تعديل سجل الأصول أو إثبات أي شطب محاسبي.",
+  },
+
+  {
+    id: "asset-acquisition", code: "AST-AC-05", title: "محضر استلام ورسملة أصل", category: "assets",
+    description: "تسجيل اقتناء الأصل واستلامه وتجهيزه للاستخدام وتحديد مكونات التكلفة قبل الرسملة",
+    sections: [requester,
+      { title: "تعريف الأصل والمورّد", fields: [text("asset_number", "رقم الأصل المقترح"), text("asset_name", "وصف الأصل"), text("asset_type", "تصنيف الأصل"), text("serial_number", "الرقم التسلسلي / اللوحة"), text("supplier", "المورد"), text("purchase_order", "رقم أمر الشراء"), text("invoice_number", "رقم الفاتورة"), text("location", "الموقع / مركز التكلفة")] },
+      { title: "التكلفة والتواريخ المحاسبية", fields: [number("purchase_price", "سعر الشراء (ر.س)"), number("transport_cost", "تكلفة النقل (ر.س)"), number("installation_cost", "التركيب والتجهيز (ر.س)"), number("other_direct_cost", "تكاليف مباشرة أخرى (ر.س)"), number("capitalized_cost", "التكلفة المقترحة للرسملة (ر.س)"), date("receipt_date", "تاريخ الاستلام"), date("ready_date", "تاريخ الجاهزية للاستخدام"), number("useful_life", "العمر النافع المقدر (سنة)")] },
+      { title: "الفحص والرسملة", fields: [choice("receipt_status", "نتيجة الفحص والاستلام", ["مقبول", "مقبول بملاحظات", "مرفوض"]), text("custodian", "مسؤول عهدة الأصل"), text("depreciation_method", "طريقة الإهلاك المقترحة"), number("residual_value", "القيمة المتبقية المقدرة (ر.س)"), area("inspection_notes", "نتيجة الفحص ومبررات التكاليف الرأسمالية")] },
+      attachments(["فاتورة الشراء", "أمر شراء", "محضر استلام", "شهادة ضمان", "مستند نقل / تركيب", "أخرى"]),
+      approval("technical", "الإدارة الفنية — قبول الأصل"), approval("finance", "الإدارة المالية — مراجعة الرسملة", undefined, true), approval("authorized", "صاحب الصلاحية — اعتماد الإضافة"),
+    ], signatures: ["مسؤول الاستلام", "مسؤول عهدة الأصل"], notice: "إثبات الأصل وتاريخ بدء الإهلاك يخضعان للتحقق من الجاهزية للاستخدام والسياسة المحاسبية المعتمدة.",
+  },
+  {
+    id: "asset-maintenance", code: "AST-MT-06", title: "طلب صيانة أصل أو معدة", category: "assets",
+    description: "طلب صيانة وقائية أو علاجية للأصول والمعدات مع تقدير التكلفة ومتابعة الإغلاق",
+    sections: [requester,
+      { title: "بيانات الأصل وبلاغ الصيانة", fields: [text("asset_number", "رقم الأصل"), text("asset_name", "وصف الأصل / المعدة"), text("serial_number", "الرقم التسلسلي / اللوحة"), text("location", "الموقع"), text("custodian", "مسؤول العهدة"), date("fault_date", "تاريخ ظهور العطل"), choice("maintenance_type", "نوع الصيانة", ["وقائية", "تصحيحية", "طارئة", "عمرة رئيسية"])] },
+      { title: "التشخيص وأثر التوقف", fields: [area("fault_description", "وصف العطل والأعراض"), text("hours_meter", "قراءة عداد التشغيل"), choice("operational_impact", "أثر العطل على التشغيل", ["لا يوجد توقف", "توقف جزئي", "توقف كامل"]), text("maintenance_vendor", "الورشة / الجهة المقترحة")] },
+      { title: "التكاليف والتوصية", fields: [number("parts_estimate", "قطع الغيار المقدرة (ر.س)"), number("labor_estimate", "العمالة المقدرة (ر.س)"), number("total_estimate", "إجمالي التكلفة المقدرة (ر.س)"), date("target_date", "موعد الإنجاز المتوقع"), choice("expense_type", "التصنيف المقترح", ["مصروف صيانة", "تحسين رأسمالي يحتاج مراجعة"]), area("work_scope", "نطاق العمل الفني والمبررات")] },
+      attachments(["صور العطل", "تقرير فني", "عرض سعر", "سجل الصيانة", "أخرى"]),
+      approval("technical", "الصيانة / الورشة — التشخيص"), approval("finance", "الإدارة المالية — مراجعة التكلفة", undefined, true), approval("authorized", "صاحب الصلاحية — اعتماد الإصلاح"),
+    ], signatures: ["مقدم البلاغ", "مشرف الصيانة"], notice: "الطلب لا يثبت إتمام الصيانة؛ يُوثّق التنفيذ والاستلام لاحقًا، وتُقيّم الرسملة مقابل المصروف وفق طبيعة الأعمال.",
+  },
+  {
+    id: "asset-damage-loss", code: "AST-DL-07", title: "بلاغ تلف أو فقد أصل", category: "assets",
+    description: "توثيق واقعة تلف أو فقد أصل وحصر الأضرار والإجراءات اللازمة دون شطب تلقائي",
+    sections: [requester,
+      { title: "بيانات الأصل والواقعة", fields: [text("asset_number", "رقم الأصل"), text("asset_name", "وصف الأصل"), text("serial_number", "الرقم التسلسلي / اللوحة"), text("location", "موقع الواقعة"), text("custodian", "مسؤول العهدة"), date("incident_date", "تاريخ الواقعة"), choice("incident_type", "نوع الواقعة", ["تلف جزئي", "تلف كلي", "فقد", "سرقة", "حادث تشغيلي"])] },
+      { title: "الآثار والإجراءات الفورية", fields: [area("incident_details", "وصف الواقعة والظروف"), area("immediate_actions", "إجراءات السلامة والحفظ والتبليغ"), text("police_report", "رقم البلاغ الرسمي إن وجد"), text("insurance_reference", "مرجع المطالبة التأمينية إن وجدت")] },
+      { title: "الضرر والتقييم المبدئي", fields: [number("estimated_damage", "قيمة الضرر المبدئية (ر.س)"), number("book_value", "صافي القيمة الدفترية (ر.س)"), choice("asset_condition", "حالة الأصل", ["قابل للإصلاح", "غير قابل للإصلاح", "مجهولة"]), area("investigation", "نتائج الفحص والتحقيق والتوصية")] },
+      attachments(["صور الواقعة", "بلاغ الجهات المختصة", "محضر تحقيق", "تقرير فني", "وثيقة تأمين", "أخرى"]),
+      approval("technical", "الإدارة الفنية / السلامة — التحقق"), approval("finance", "الإدارة المالية — تقدير الأثر", undefined, true), approval("authorized", "صاحب الصلاحية — توجيه المعالجة"),
+    ], signatures: ["محرر البلاغ", "مسؤول عهدة الأصل"], notice: "لا يُعد البلاغ إثبات مسؤولية أو موافقة على شطب الأصل؛ تُستكمل التحقيقات والتقييم والاعتمادات قبل أي تعديل للسجلات.",
   },
 
 ];
