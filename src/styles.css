@@ -102,3 +102,11 @@
   .print-sheet { box-shadow: none !important; margin: 0 !important; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Fillable-PDF capture: keep box outlines, hide typed values and native radios */
+.pdf-capture { box-shadow: none !important; }
+.pdf-capture input, .pdf-capture textarea { color: transparent !important; caret-color: transparent; }
+.pdf-capture input::placeholder { color: transparent; }
+.pdf-capture input[type="radio"] { visibility: hidden; }
+.pdf-capture input[type="date"]::-webkit-datetime-edit,
+.pdf-capture input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0; }
