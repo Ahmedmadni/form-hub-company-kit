@@ -37,6 +37,7 @@ export interface Category {
 }
 
 export const categories: Category[] = [
+  { id: "assets", title: "نماذج الأصول الثابتة", description: "استبعاد وبيع ونقل وجرد الأصول والمعدات والمركبات" },
   { id: "finance", title: "النماذج المالية", description: "طلبات الصرف والسلف والتسويات المالية" },
   { id: "procurement", title: "نماذج المشتريات", description: "طلبات وأوامر الشراء وعروض الأسعار" },
   { id: "hr", title: "نماذج الموارد البشرية", description: "الإجازات والانتدابات وشؤون الموظفين" },
@@ -82,6 +83,10 @@ const additionalDetails: Record<string, FormField[]> = {
   "leave-request": [text("job_title", "المسمى الوظيفي"), text("work_location", "موقع العمل"), date("balance_date", "تاريخ بيان رصيد الإجازة"), text("previous_leave", "آخر إجازة / تاريخ العودة"), text("handover_reference", "مرجع محضر تسليم المهام"), text("pending_tasks", "الأعمال المعلقة والمتابعات"), text("travel_destination", "وجهة السفر (إن وجدت)"), text("contact_alternative", "وسيلة التواصل البديلة")],
   "business-trip": [text("assignment_reference", "رقم خطاب التكليف / المرجع"), text("travel_booking", "مرجع حجز السفر"), text("hotel_booking", "مرجع حجز الإقامة"), text("daily_allowance", "البدل اليومي المطلوب (ر.س)"), number("advance_amount", "السلفة المطلوبة للمهمة (ر.س)"), date("settlement_deadline", "تاريخ تقديم تسوية المصروفات"), text("companions", "المرافقون / فريق المهمة"), text("report_recipient", "الجهة المستلمة لتقرير المهمة")],
   "internal-memo": [text("project", "المشروع / موقع العمل"), text("related_policy", "السياسة / القرار المرتبط"), text("coordination", "الجهات المطلوب التنسيق معها"), text("resources", "الموارد / التكلفة المتوقعة"), text("risks", "المخاطر والآثار المحتملة"), text("success_criteria", "معيار إتمام الإجراء"), text("followup_reference", "مرجع المتابعة / سجل الإجراء"), text("response_due", "الموعد المطلوب للرد")],
+  "asset-disposal": [text("disposal_reference", "مرجع قرار الاستبعاد"), text("technical_report_ref", "مرجع تقرير الفحص"), text("disposal_cost", "التكاليف المتوقعة للاستبعاد"), text("register_status", "حالة الأصل في السجل")],
+  "asset-sale": [text("sale_authorization", "مرجع الموافقة على البيع"), text("buyer_contact", "بيانات التواصل مع المشتري"), text("collection_reference", "مرجع التحصيل بعد البيع"), text("handover_reference", "مرجع محضر التسليم")],
+  "asset-transfer": [text("asset_register_ref", "مرجع السجل"), text("transfer_authority", "مرجع اعتماد النقل"), text("meter_reading", "قراءة العداد / ساعات التشغيل"), text("handover_reference", "مرجع التسليم")],
+  "asset-inventory": [text("inventory_period", "الفترة محل الجرد"), text("register_date", "تاريخ كشف الأصول"), text("exceptions_reference", "مرجع كشف الفروقات"), text("corrective_owner", "مسؤول متابعة المعالجة")],
 };
 
 export const forms: FormDef[] = [
@@ -177,6 +182,55 @@ export const forms: FormDef[] = [
       approval("manager", "مدير الإدارة المرسلة — مراجعة المذكرة"), approval("recipient", "الإدارة المستلمة — الرد والتوجيه", ["تم الاطلاع", "للتنفيذ", "للدراسة", "إعادة للاستكمال"]), approval("authorized", "صاحب الصلاحية — التوجيه النهائي"),
     ], signatures: ["مُعد المذكرة", "مسؤول الاستلام"], notice: "تُحفظ المذكرة ومرفقاتها ويُتابع تنفيذ التوجيهات وفق إجراءات الشركة المعتمدة.",
   },
+  {
+    id: "asset-disposal", code: "AST-DP-01", title: "طلب استبعاد أصل ثابت", category: "assets",
+    description: "توثيق أسباب الاستبعاد وحالة الأصل والقيمة الدفترية وأسلوب التخلص منه قبل الاعتماد",
+    sections: [requester,
+      { title: "تعريف الأصل وموقعه", fields: [text("asset_number", "رقم الأصل / الملصق"), text("asset_name", "اسم الأصل"), text("asset_category", "فئة الأصل"), text("serial_number", "الرقم التسلسلي / لوحة المركبة"), text("location", "الموقع / المشروع"), text("custodian", "مسؤول العهدة"), date("purchase_date", "تاريخ الاقتناء"), date("in_service_date", "تاريخ بدء الاستخدام")] },
+      { title: "التقييم المحاسبي للأصل", fields: [number("original_cost", "التكلفة التاريخية (ر.س)"), number("accumulated_depreciation", "مجمع الإهلاك (ر.س)"), number("impairment", "خسائر الهبوط المتراكمة (ر.س)"), number("book_value", "صافي القيمة الدفترية (ر.س)"), date("valuation_date", "تاريخ التقييم"), number("estimated_salvage", "القيمة التخريدية / البيعية المقدرة (ر.س)")] },
+      { title: "مبررات الاستبعاد وطريقته", fields: [choice("reason", "سبب الاستبعاد", ["تلف كلي", "تقادم فني", "عدم الجدوى الاقتصادية للإصلاح", "فقد / سرقة", "انتهاء العمر النافع", "أخرى"]), choice("method", "الإجراء المقترح", ["بيع", "تخريد", "إتلاف", "تبرع", "شطب بعد التحقيق", "أخرى"]), area("condition_report", "الحالة الفنية وتقرير الفحص"), area("reason_details", "المبررات والتوصية")] },
+      attachments(["سجل الأصل", "تقرير فني", "صور الأصل", "محضر جرد", "تقييم معتمد", "بلاغ فقد / تلف", "أخرى"]),
+      approval("technical", "الإدارة الفنية / الأسطول — فحص الحالة"), approval("finance", "الإدارة المالية — مراجعة الأثر المحاسبي", undefined, true), approval("authorized", "صاحب الصلاحية — قرار الاستبعاد"),
+    ], signatures: ["طالب الاستبعاد", "مسؤول عهدة الأصل"],
+    notice: "هذا طلب موافقة فقط؛ لا يُشطب الأصل من السجلات ولا يُتصرف به قبل الاعتماد ومحضر التنفيذ والقيد المحاسبي المناسب.",
+  },
+  {
+    id: "asset-sale", code: "AST-SL-02", title: "طلب بيع أصل ثابت", category: "assets",
+    description: "طلب بيع أصل مع تقييم السعر والعروض والمراجعة المالية واعتماد البيع",
+    sections: [requester,
+      { title: "بيانات الأصل المعروض للبيع", fields: [text("asset_number", "رقم الأصل"), text("asset_name", "وصف الأصل / المركبة"), text("serial_number", "الرقم التسلسلي / لوحة المركبة"), text("location", "مكان الأصل"), text("custodian", "مسؤول العهدة"), date("purchase_date", "تاريخ الاقتناء")] },
+      { title: "البيانات المالية والتقييم", fields: [number("original_cost", "تكلفة الأصل (ر.س)"), number("accumulated_depreciation", "مجمع الإهلاك (ر.س)"), number("impairment", "خسائر الهبوط (ر.س)"), number("book_value", "صافي القيمة الدفترية (ر.س)"), number("appraised_value", "القيمة المقدرة للبيع (ر.س)"), number("offer_value", "قيمة العرض المقترح (ر.س)"), date("valuation_date", "تاريخ التقييم"), text("valuation_reference", "مرجع التقييم")] },
+      { title: "البيع والمشتري المحتمل", fields: [choice("sale_method", "طريقة البيع", ["منافسة / مزاد", "عروض أسعار", "بيع مباشر وفق السياسة"]), text("buyer", "اسم المشتري المقترح"), text("buyer_id", "هوية المشتري / سجله التجاري"), text("offers_reference", "مرجع عروض الأسعار"), choice("payment_method", "آلية التحصيل", ["تحويل بنكي", "شيك مصدق", "أخرى"]), area("sale_justification", "مبررات البيع وآلية المفاضلة بين العروض")] },
+      attachments(["موافقة مبدئية على الاستبعاد", "تقييم الأصل", "عروض أسعار / محضر مزاد", "صور الأصل", "بيان القيمة الدفترية", "أخرى"]),
+      approval("operations", "إدارة الأصول / الأسطول — التوصية"), approval("finance", "الإدارة المالية — التحقق من القيمة والتحصيل", undefined, true), approval("authorized", "صاحب الصلاحية — اعتماد البيع"),
+    ], signatures: ["مقدم طلب البيع", "مسؤول الأصل"],
+    notice: "لا يُعد الطلب عقد بيع؛ يلزم اعتماد العرض وتوثيق التحصيل والتسليم ثم إثبات الربح أو الخسارة والقيد المحاسبي وفق السياسة المعتمدة.",
+  },
+  {
+    id: "asset-transfer", code: "AST-TR-03", title: "محضر نقل وتسليم أصل", category: "assets",
+    description: "نقل عهدة أصل بين الموظفين أو المواقع وتوثيق حالة التسليم والاستلام",
+    sections: [requester,
+      { title: "تعريف الأصل", fields: [text("asset_number", "رقم الأصل"), text("asset_name", "وصف الأصل"), text("serial_number", "الرقم التسلسلي / اللوحة"), text("current_location", "الموقع الحالي"), text("new_location", "الموقع الجديد"), date("transfer_date", "تاريخ النقل")] },
+      { title: "التسليم والاستلام", fields: [text("from_department", "الإدارة المسلمة"), text("from_custodian", "اسم مسؤول العهدة المسلِّم"), text("to_department", "الإدارة المستلمة"), text("to_custodian", "اسم مسؤول العهدة المستلم"), text("current_condition", "حالة الأصل عند التسليم"), text("accessories", "الملحقات والمفاتيح والمستندات")] },
+      { title: "الغرض والملاحظات", fields: [area("reason", "سبب النقل"), area("condition_notes", "الملاحظات والأعطال والنواقص")] },
+      attachments(["بطاقة الأصل", "صور حالة الأصل", "محضر فحص", "مستند اعتماد النقل", "أخرى"]),
+      approval("source", "الإدارة المسلمة — إقرار"), approval("target", "الإدارة المستلمة — إقرار"), approval("authorized", "إدارة الأصول — اعتماد تحديث السجل"),
+    ], signatures: ["مسؤول العهدة المسلِّم", "مسؤول العهدة المستلم"],
+    notice: "يُحدّث سجل الأصول والعهد بعد استكمال التوقيعات والاستلام الفعلي؛ ولا يمثل النقل الداخلي بيعًا أو استبعادًا محاسبيًا.",
+  },
+  {
+    id: "asset-inventory", code: "AST-IV-04", title: "محضر جرد وفحص أصول", category: "assets",
+    description: "حصر الأصول والتحقق من وجودها وحالتها وتوثيق الفروقات وإجراءات المعالجة",
+    sections: [requester,
+      { title: "معلومات الجرد", fields: [date("inventory_date", "تاريخ الجرد"), text("site", "الموقع / المشروع"), text("committee_reference", "مرجع قرار لجنة الجرد"), text("responsible_person", "أمين العهدة / مسؤول الموقع"), choice("inventory_type", "نوع الجرد", ["دوري", "مفاجئ", "عند تسليم عهدة", "استثنائي"])] },
+      { title: "الأصول محل الجرد", fields: [{ name: "asset_items", label: "نتائج جرد الأصول", type: "table", columns: ["رقم الأصل", "الوصف", "الموقع", "الحالة", "الفرق / الملاحظة"], rows: 5, full: true }] },
+      { title: "الفروقات والنتائج", fields: [number("recorded_count", "عدد الأصول حسب السجل"), number("actual_count", "عدد الأصول التي تم حصرها"), number("missing_count", "أصول غير موجودة"), number("extra_count", "أصول غير مسجلة"), area("findings", "الفروقات والملاحظات"), area("recommendations", "إجراءات المعالجة المقترحة")] },
+      attachments(["كشف سجل الأصول", "صور الجرد", "محاضر سابقة", "تقارير صيانة", "أخرى"]),
+      approval("committee", "لجنة الجرد — تأكيد النتائج"), approval("finance", "الإدارة المالية — مطابقة السجلات"), approval("authorized", "صاحب الصلاحية — اعتماد الإجراءات"),
+    ], signatures: ["رئيس لجنة الجرد", "مسؤول عهدة الموقع"],
+    notice: "تحتاج فروقات الجرد إلى مراجعة مستقلة وإجراءات معتمدة قبل تعديل سجل الأصول أو إثبات أي شطب محاسبي.",
+  },
+
 ];
 
 for (const form of forms) {
