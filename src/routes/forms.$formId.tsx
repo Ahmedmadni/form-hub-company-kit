@@ -116,7 +116,6 @@ function FormPage() {
       {pages.map((sections, pageIndex) => <div data-pdf-page className={`print-sheet document-sheet ${pageIndex === 1 ? "review-sheet" : ""}`} key={pageIndex}>
         <header className="document-header">
           <img src={tyre.url} alt="" className="letterhead-tyre letterhead-top" />
-          <img src={tyreLight.url} alt="" className="letterhead-tyre letterhead-top-light" />
           <Wordmark className="document-logo" />
         </header>
         <div className="document-title-row">
@@ -141,7 +140,7 @@ function FormPage() {
         </main>
         <footer className="document-footer">
           <img src={tyreLight.url} alt="" className="letterhead-tyre letterhead-bottom" />
-          <div className="letterhead-contact" dir="ltr"><p>P.O. BOX: 240162 RIYADH, 11322 KSA</p><p>TEL: 920026556</p><p>FAX: +966 11 2002525</p><p>E-MAIL: INFO@ALOSTOOL.COM.SA</p></div>
+          <div className="letterhead-contact" dir="ltr"><p>P.O. BOX: 240162 RIYADH 11322, KSA</p><p>TEL: 920026556</p><p>FAX: +966112002525</p><p>E-MAIL: INFO@ALOSTOOL.COM.SA</p></div>
           <span>صفحة {pageIndex + 1} من {pages.length}</span>
         </footer>
       </div>)}

@@ -1,5 +1,6 @@
 import { toJpeg } from "html-to-image";
 import { TextAlignment, PDFDocument, PDFName, PDFBool, rgb } from "pdf-lib";
+import { getPdfFieldState } from "@/lib/pdf-field-state";
 
 const A4 = { w: 595.28, h: 841.89 };
 const CAPTURE = "pdf-capture";
@@ -32,7 +33,7 @@ function brandFontCss() {
 /**
  * Renders the on-screen letterhead sheet as the PDF page artwork, then places
  * real AcroForm fields exactly over every element marked data-field / data-radio.
- * Fields are exported blank: viewers type Arabic correctly, pre-filled shaping is not reliable.
+ * Completed entries are captured with browser-shaped Arabic; empty cells become widgets.
  */
 export async function exportFillablePdf(sheet: HTMLElement, filename: string) {
   const pages = sheet.matches("[data-pdf-page]") ? [sheet] : [...sheet.querySelectorAll<HTMLElement>("[data-pdf-page]")];
@@ -41,8 +42,19 @@ export async function exportFillablePdf(sheet: HTMLElement, filename: string) {
   pdf.setTitle(filename.replace(/\.pdf$/, ""));
   pdf.setAuthor("Alostool Alaali Co.");
   const form = pdf.getForm();
+  const { completedText, completedRadios, completedCheckboxes } = getPdfFieldState(sheet);
   const fontEmbedCSS = await brandFontCss();
   await document.fonts.ready;
+  const hiddenControls: HTMLElement[] = [];
+  const selectedLabels: HTMLElement[] = [];
+  sheet.querySelectorAll<HTMLInputElement>("[data-radio], [data-checkbox]").forEach((el) => {
+    const completed = el.dataset["radio"] ? completedRadios.has(el.dataset["radio"]) : completedCheckboxes.has(el.dataset["checkbox"] ?? "");
+    if (!completed) { el.classList.add("pdf-empty-choice"); hiddenControls.push(el); }
+    else if (el.checked && el.parentElement) {
+      el.parentElement.classList.add(el.dataset["radio"] ? "pdf-selected-radio" : "pdf-selected-checkbox");
+      selectedLabels.push(el.parentElement);
+    }
+  });
   sheet.classList.add(CAPTURE);
   try {
     for (const sheetPage of pages) {
@@ -59,11 +71,12 @@ export async function exportFillablePdf(sheet: HTMLElement, filename: string) {
       page.drawImage(jpg, { x: 0, y: 0, width: A4.w, height: A4.h });
       for (const el of sheetPage.querySelectorAll<HTMLElement>("[data-field]")) {
         const name = el.dataset["field"];
-        if (!name) continue;
+        if (!name || completedText.has(name)) continue;
         const multiline = el.dataset["multiline"] === "1";
         const tf = form.getFieldMaybe(name) ? form.getTextField(name) : form.createTextField(name);
         if (multiline) tf.enableMultiline();
         tf.addToPage(page, { ...toPdf(el), borderWidth: 0 });
+        tf.acroField.getWidgets().at(-1)?.getAppearanceCharacteristics()?.dict.delete(PDFName.of("BG"));
         tf.setFontSize(multiline ? 8 : 9);
         tf.setAlignment(TextAlignment.Right);
       }
@@ -73,6 +86,7 @@ export async function exportFillablePdf(sheet: HTMLElement, filename: string) {
         if (name) radios.set(name, [...(radios.get(name) ?? []), el]);
       });
       for (const [name, options] of radios) {
+        if (completedRadios.has(name)) continue;
         const group = form.createRadioGroup(name);
         options.forEach((el, index) => {
           const rect = toPdf(el);
@@ -81,7 +95,7 @@ export async function exportFillablePdf(sheet: HTMLElement, filename: string) {
       }
       for (const el of sheetPage.querySelectorAll<HTMLElement>("[data-checkbox]")) {
         const name = el.dataset["checkbox"];
-        if (!name) continue;
+        if (!name || completedCheckboxes.has(name)) continue;
         form.createCheckBox(name).addToPage(page, { ...toPdf(el), borderWidth: 0.7, borderColor: rgb(0.23, 0.23, 0.23) });
       }
     }
@@ -95,5 +109,7 @@ export async function exportFillablePdf(sheet: HTMLElement, filename: string) {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   } finally {
     sheet.classList.remove(CAPTURE);
+    hiddenControls.forEach((el) => el.classList.remove("pdf-empty-choice"));
+    selectedLabels.forEach((el) => el.classList.remove("pdf-selected-radio", "pdf-selected-checkbox"));
   }
 }

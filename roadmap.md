@@ -9,3 +9,8 @@
 - [x] Soften box corners and expand every form with domain-specific details.
 - [x] Make signer names and capacities editable throughout signatures and approvals.
 - [x] Verify all sheets, flexible signers, printing and fillable PDF export.
+
+# Letterhead corrections and retained PDF entries
+- [x] Correct the header/footer placement against the official letterhead.
+- [x] Preserve entered text and selections in print/PDF while exporting blank fields as editable controls.
+- [x] Test partial-entry exports and verify printed pages and all form layouts.
