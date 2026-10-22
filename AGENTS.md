@@ -9,4 +9,5 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-- Fillable PDFs are built in the browser (src/lib/fillable-pdf.ts): the on-screen letterhead sheet is captured as page art and AcroForm fields are placed over every `data-field` / `data-radio` element. Why: one layout source for screen, print and PDF; new form fields only need those attributes.
+- Fillable PDFs are built in the browser (src/lib/fillable-pdf.ts): each `data-pdf-page` A4 sheet is captured separately, with AcroForm fields over `data-field`, `data-radio`, and `data-checkbox` elements. Repeated text fields share the same PDF value. Why: one layout source for screen, print and multi-page PDF.
+- Form definitions own detailed sections and page placement; the shared form route renders data on the first page and attachments, signatures, and review panels on the second. Why: all form types retain a consistent branded document layout.
