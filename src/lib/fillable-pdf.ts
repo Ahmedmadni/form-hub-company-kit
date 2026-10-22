@@ -4,10 +4,10 @@ import { TextAlignment, PDFDocument, PDFName, PDFBool, rgb } from "pdf-lib";
 const A4 = { w: 595.28, h: 841.89 };
 const CAPTURE = "pdf-capture";
 const FONT_CSS =
-  "https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Noto+Kufi+Arabic:wght@400;700&display=swap";
+  "https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;600;700&display=swap";
 let fontCssCache: Promise<string> | null = null;
 
-/** Brand fonts with their files inlined, so the captured page keeps Cairo / Noto Kufi Arabic. */
+/** Inline the brand font files so the captured page keeps Noto Kufi Arabic. */
 function brandFontCss() {
   fontCssCache ??= (async () => {
     const css = await (await fetch(FONT_CSS)).text();

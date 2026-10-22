@@ -11,6 +11,8 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "نظام داخلي لموظفي شركة الأسطول الآلي لتعبئة وطباعة النماذج الإدارية والمالية." },
       { property: "og:title", content: "منصة النماذج الإدارية | الأسطول الآلي" },
       { property: "og:description", content: "نماذج مالية ومشتريات وموارد بشرية بهوية الشركة الرسمية." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Index,
