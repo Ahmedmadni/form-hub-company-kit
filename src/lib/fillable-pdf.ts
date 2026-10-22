@@ -1,5 +1,5 @@
 import { toJpeg } from "html-to-image";
-import { PDFDocument, PDFName, PDFBool, rgb } from "pdf-lib";
+import { TextAlignment, PDFDocument, PDFName, PDFBool, rgb } from "pdf-lib";
 
 const A4 = { w: 595.28, h: 841.89 };
 const CAPTURE = "pdf-capture";
@@ -73,8 +73,9 @@ export async function exportFillablePdf(sheet: HTMLElement, filename: string) {
     for (const f of fields) {
       const tf = form.createTextField(f.name);
       if (f.multiline) tf.enableMultiline();
-      tf.setFontSize(f.multiline ? 9 : 10);
       tf.addToPage(page, { ...f.rect, borderWidth: 0, borderColor: hairline });
+      tf.setFontSize(f.multiline ? 9 : 10);
+      tf.setAlignment(TextAlignment.Right);
     }
     for (const [name, opts] of radios) {
       const rg = form.createRadioGroup(name);
