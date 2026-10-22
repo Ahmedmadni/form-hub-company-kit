@@ -43,13 +43,13 @@ export async function exportFillablePdf(sheet: HTMLElement, filename: string) {
   pdf.setAuthor("Alostool Alaali Co.");
   const form = pdf.getForm();
   const { completedText, completedRadios, completedCheckboxes } = getPdfFieldState(sheet);
-  const hiddenControls: HTMLElement[] = [];
-  sheet.querySelectorAll<HTMLInputElement>("[data-radio], [data-checkbox]").forEach((el) => {
-    const completed = el.dataset.radio ? completedRadios.has(el.dataset.radio) : completedCheckboxes.has(el.dataset.checkbox ?? "");
-    if (!completed) { el.classList.add("pdf-empty-choice"); hiddenControls.push(el); }
-  });
   const fontEmbedCSS = await brandFontCss();
   await document.fonts.ready;
+  const hiddenControls: HTMLElement[] = [];
+  sheet.querySelectorAll<HTMLInputElement>("[data-radio], [data-checkbox]").forEach((el) => {
+    const completed = el.dataset["radio"] ? completedRadios.has(el.dataset["radio"]) : completedCheckboxes.has(el.dataset["checkbox"] ?? "");
+    if (!completed) { el.classList.add("pdf-empty-choice"); hiddenControls.push(el); }
+  });
   sheet.classList.add(CAPTURE);
   try {
     for (const sheetPage of pages) {

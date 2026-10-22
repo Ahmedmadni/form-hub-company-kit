@@ -186,11 +186,13 @@
 .review-sheet .form-approval h3 { font-size: 11px; padding-top: 3px; padding-bottom: 3px; }
 .review-sheet .form-choices { padding: 4px 8px; }
 .review-sheet .form-signatures { margin-bottom: 10px; }
+.review-sheet .form-signature { padding-bottom: 6px; }
+.review-sheet .form-notice { margin-top: 5px; padding-top: 3px; padding-bottom: 3px; }
 .review-sheet .document-header { margin-bottom: 3px; }
 .form-notice { font-size: 9px; border-right: 3px solid var(--gold); padding: 5px 10px; background: var(--secondary); margin-top: 10px; }
 .document-footer { position: relative; min-height: 75px; margin: 8px -46px 0; flex-shrink: 0; overflow: hidden; }
 .letterhead-bottom { left: 0; bottom: -8px; width: 100%; }
-.letterhead-contact { position: relative; margin-left: auto; margin-right: 30px; width: 255px; text-align: left; padding-top: 7px; }
+.letterhead-contact { position: relative; margin-left: auto; margin-right: 30px; width: 255px; text-align: left; padding-top: 7px; background: var(--paper); }
 .letterhead-contact p { font-family: Arial, sans-serif; font-size: 10px; line-height: 1.5; color: var(--charcoal); }
 .document-footer > span { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); font-size: 8px; color: var(--muted-foreground); }
 @media (max-width: 850px) { .form-toolbar { padding: 14px 16px; } .form-pages { margin: 0; } }
