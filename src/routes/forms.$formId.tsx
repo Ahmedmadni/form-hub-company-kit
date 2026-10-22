@@ -50,7 +50,7 @@ function TableField({ field, value, onChange }: { field: FormField; value: strin
                   value={cell}
                   onChange={(e) => {
                     const next = rows.map((row) => [...row]);
-                    next[i][j] = e.target.value;
+                    next[i]![j] = e.target.value;
                     onChange(next);
                   }}
                   className="w-full bg-transparent px-2 py-1.5 outline-none focus:bg-muted"
