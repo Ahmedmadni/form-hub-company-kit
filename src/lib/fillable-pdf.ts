@@ -61,7 +61,7 @@ export async function exportFillablePdf(sheet: HTMLElement, filename: string) {
         const name = el.dataset["field"];
         if (!name) continue;
         const multiline = el.dataset["multiline"] === "1";
-        const tf = form.getTextFieldMaybe(name) ?? form.createTextField(name);
+        const tf = form.getFieldMaybe(name) ? form.getTextField(name) : form.createTextField(name);
         if (multiline) tf.enableMultiline();
         tf.addToPage(page, { ...toPdf(el), borderWidth: 0 });
         tf.setFontSize(multiline ? 8 : 9);
