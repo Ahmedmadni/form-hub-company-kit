@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { useState } from "react";
-import { ArrowRight, Printer, RotateCcw } from "lucide-react";
+import { useRef, useState } from "react";
+import { ArrowRight, FileDown, Printer, RotateCcw } from "lucide-react";
 import { getForm, type FormField } from "@/lib/forms";
 import { AppHeader, Wordmark, Tri, Hub } from "@/components/Brand";
 
@@ -53,6 +53,7 @@ function TableField({ field, value, onChange }: { field: FormField; value: strin
                     next[i]![j] = e.target.value;
                     onChange(next);
                   }}
+                  data-field={`${field.name}_r${i + 1}_c${j + 1}`}
                   className="w-full bg-transparent px-2 py-1.5 outline-none focus:bg-muted"
                 />
               </td>
@@ -67,6 +68,8 @@ function TableField({ field, value, onChange }: { field: FormField; value: strin
 function FormPage() {
   const { form } = Route.useLoaderData();
   const [values, setValues] = useState<Record<string, unknown>>({});
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const [busy, setBusy] = useState(false);
   const set = (k: string, v: unknown) => setValues((s) => ({ ...s, [k]: v }));
 
   return (
@@ -80,14 +83,32 @@ function FormPage() {
           <button onClick={() => setValues({})} className="flex items-center gap-1 border border-border bg-card px-3 py-2 text-sm hover:border-gold">
             <RotateCcw className="h-4 w-4" /> مسح
           </button>
+          <button
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const { exportFillablePdf } = await import("@/lib/fillable-pdf");
+                await exportFillablePdf(sheetRef.current!, `${form.title}_${form.code}.pdf`);
+              } catch (e) {
+                console.error(e);
+                alert("تعذّر إنشاء ملف PDF، حاول مرة أخرى.");
+              } finally {
+                setBusy(false);
+              }
+            }}
+            className="flex items-center gap-1 border border-gold bg-card px-3 py-2 text-sm font-semibold text-charcoal hover:bg-secondary disabled:opacity-60"
+          >
+            <FileDown className="h-4 w-4" /> {busy ? "جارٍ التجهيز..." : "تنزيل PDF قابل للتعبئة"}
+          </button>
           <button onClick={() => window.print()} className="flex items-center gap-1 border-b-2 border-gold bg-charcoal px-4 py-2 text-sm font-semibold text-charcoal-foreground">
-            <Printer className="h-4 w-4" /> طباعة / حفظ PDF
+            <Printer className="h-4 w-4" /> طباعة
           </button>
         </div>
       </div>
 
       {/* A4 sheet with official letterhead */}
-      <div className="print-sheet relative mx-auto mb-10 flex min-h-[297mm] w-[210mm] max-w-full flex-col bg-paper shadow-xl">
+      <div ref={sheetRef} className="print-sheet relative mx-auto mb-10 flex min-h-[297mm] w-[210mm] max-w-full flex-col bg-paper shadow-xl">
         <div className="tyre-band pointer-events-none absolute inset-x-0 top-0 h-[32mm]" />
         <div className="absolute right-[12mm] top-[4.9mm]"><Wordmark className="h-[34mm]" /></div>
 
@@ -113,12 +134,12 @@ function FormPage() {
                   <label key={f.name} className={f.full || f.type === "table" ? "col-span-2" : ""}>
                     {f.type !== "table" && <span className="mb-1 block text-xs font-semibold text-charcoal">{f.label}</span>}
                     {f.type === "textarea" ? (
-                      <textarea rows={3} className={input} value={(values[f.name] as string) ?? ""} onChange={(e) => set(f.name, e.target.value)} />
+                      <textarea rows={3} data-field={f.name} data-multiline="1" className={input} value={(values[f.name] as string) ?? ""} onChange={(e) => set(f.name, e.target.value)} />
                     ) : f.type === "select" ? (
                       <div className="flex flex-wrap gap-4 py-1 text-sm">
                         {f.options!.map((o) => (
                           <span key={o} className="flex items-center gap-1.5">
-                            <input type="radio" name={f.name} checked={values[f.name] === o} onChange={() => set(f.name, o)} className="accent-gold" />
+                            <input type="radio" data-radio={f.name} data-option={o} name={f.name} checked={values[f.name] === o} onChange={() => set(f.name, o)} className="accent-gold" />
                             {o}
                           </span>
                         ))}
@@ -130,6 +151,7 @@ function FormPage() {
                         type={f.type === "number" ? "text" : f.type}
                         inputMode={f.type === "number" ? "decimal" : undefined}
                         dir={f.type === "number" || f.type === "date" ? "ltr" : undefined}
+                        data-field={f.name}
                         className={input + (f.type === "number" || f.type === "date" ? " text-right" : "")}
                         value={(values[f.name] as string) ?? ""}
                         onChange={(e) => set(f.name, f.type === "number" ? e.target.value.replace(/[^0-9.,]/g, "") : e.target.value)}
@@ -147,10 +169,10 @@ function FormPage() {
               <h2 className="text-sm font-bold text-charcoal-foreground">الاعتمادات</h2>
             </div>
             <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${form.signatures.length}, 1fr)` }}>
-              {form.signatures.map((sig) => (
+              {form.signatures.map((sig, k) => (
                 <div key={sig} className="border border-border text-center text-xs">
                   <div className="bg-secondary py-1.5 font-semibold text-charcoal">{sig}</div>
-                  <div className="h-14 border-t border-border" />
+                  <div data-field={`signature_${k + 1}`} data-multiline="1" className="h-14 border-t border-border" />
                   <div className="border-t border-border py-1 text-muted-foreground">الاسم / التوقيع / التاريخ</div>
                 </div>
               ))}
