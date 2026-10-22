@@ -59,7 +59,7 @@ export async function exportFillablePdf(sheet: HTMLElement, filename: string) {
     });
 
     const fontEmbedCSS = await brandFontCss();
-    const img = await toJpeg(sheet, { fontEmbedCSS, quality: 0.92, pixelRatio: 2.5, backgroundColor: "#ffffff" });
+    const img = await toJpeg(sheet, { fontEmbedCSS, width: box.width, height: box.height, style: { margin: "0", transform: "none" }, quality: 0.92, pixelRatio: 2.5, backgroundColor: "#ffffff" });
 
     const pdf = await PDFDocument.create();
     pdf.setTitle(filename.replace(/\.pdf$/, ""));
