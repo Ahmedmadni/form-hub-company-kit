@@ -89,7 +89,7 @@ function FormPage() {
       {/* A4 sheet with official letterhead */}
       <div className="print-sheet relative mx-auto mb-10 flex min-h-[297mm] w-[210mm] max-w-full flex-col bg-paper shadow-xl">
         <div className="tyre-band pointer-events-none absolute inset-x-0 top-0 h-[32mm]" />
-        <div className="absolute right-[12mm] top-[6mm]"><Wordmark /></div>
+        <div className="absolute right-[12mm] top-[4.9mm]"><Wordmark className="h-[34mm]" /></div>
 
         <div className="relative flex-1 px-[14mm] pb-[30mm] pt-[41.5mm]">
           <div className="relative mb-6 text-center">
