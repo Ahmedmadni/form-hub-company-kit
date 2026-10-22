@@ -17,4 +17,18 @@ describe("Detailed administrative forms", () => {
       "الإدارة المالية", "الرئيس التنفيذي", "العضو المنتدب — القرار النهائي",
     ]);
   });
+  it("allows a custom signer name and capacity in every approval", () => {
+    for (const form of forms) {
+      for (const section of form.sections.filter((section) => section.approval)) {
+        expect(section.fields.some((field) => field.name.endsWith("_name") && field.type === "text")).toBe(true);
+        expect(section.fields.some((field) => field.name.endsWith("_capacity") && field.type === "text")).toBe(true);
+      }
+    }
+  });
+  it("gives every form at least four detailed sections and supplementary documentation", () => {
+    for (const form of forms) {
+      expect(form.sections.filter((section) => section.page !== 2).length).toBeGreaterThanOrEqual(4);
+      expect(form.sections.find((section) => section.title === "البيانات التكميلية والتوثيق")?.fields.length).toBeGreaterThanOrEqual(4);
+    }
+  });
 });

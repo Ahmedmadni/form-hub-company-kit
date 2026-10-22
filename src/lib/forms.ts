@@ -9,6 +9,7 @@ export interface FormField {
   full?: boolean;
   compact?: boolean;
   rows?: number;
+  defaultValue?: string;
 }
 
 export interface FormSection {
@@ -62,7 +63,7 @@ const approval = (name: string, title: string, options = ["موافقة", "مو�
   ...(amount ? [number(`${name}_amount`, "المبلغ الموصى به (ر.س)")] : []),
   choice(`${name}_decision`, "القرار / التوصية", options),
   area(`${name}_notes`, "الملاحظات والتوجيهات", 2),
-  text(`${name}_name`, "الاسم"), text(`${name}_signature`, "التوقيع"), date(`${name}_date`, "التاريخ"),
+  text(`${name}_name`, "اسم الموقّع"), { ...text(`${name}_capacity`, "صفة الموقّع / المسمى الوظيفي"), defaultValue: title }, text(`${name}_signature`, "التوقيع"), date(`${name}_date`, "التاريخ"),
 ] });
 const financialApprovals = [
   approval("finance", "الإدارة المالية", ["مستوفٍ ومعتمد ماليًا", "يتطلب استكمالًا", "غير موصى به"], true),
@@ -70,6 +71,18 @@ const financialApprovals = [
   approval("md", "العضو المنتدب — القرار النهائي", ["اعتماد", "اعتماد مشروط / معدل", "إعادة", "رفض"]),
 ];
 const standardNotice = "تُستكمل المراجعة والاعتمادات وفق الصلاحيات والسياسات المعتمدة لدى الشركة.";
+
+// Domain-specific detail is kept with each form, using the same shared document flow.
+const additionalDetails: Record<string, FormField[]> = {
+  "payment-request": [date("due_date", "تاريخ الاستحقاق"), text("invoice_reference", "رقم الفاتورة / المستند"), text("currency", "العملة"), text("budget_item", "بند الميزانية")],
+  "cash-advance": [date("disbursement_date", "تاريخ الصرف المطلوب"), text("beneficiary", "اسم المستفيد"), text("previous_advance_ref", "مرجع آخر سلفة / عهدة"), text("settlement_reference", "مستند التسوية المرجعي"), text("employment_date", "تاريخ الالتحاق بالعمل"), text("other_deductions", "الاستقطاعات والالتزامات الأخرى"), text("advance_other", "تفاصيل نوع السلفة / أخرى"), text("repayment_other", "تفاصيل وسيلة السداد / أخرى")],
+  "purchase-request": [text("stock_code", "رقم المادة / مرجع المخزون"), text("available_stock", "الرصيد المتاح بالمخزن"), text("budget_balance", "الرصيد المتاح للميزانية"), text("supplier_reason", "مبرر اختيار المورد المقترح"), text("delivery_window", "مواعيد / مراحل التوريد"), text("technical_contact", "مسؤول الاستلام الفني"), text("purchase_other", "تفاصيل نوع الاحتياج / أخرى"), text("alternatives", "بدائل الشراء / الاستئجار")],
+  "purchase-order": [text("supplier_address", "عنوان المورد"), text("supplier_email", "البريد الإلكتروني للمورد"), text("currency", "العملة"), text("supplier_bank", "البنك / حساب المورد"), text("delivery_contact", "مسؤول الاستلام والتواصل"), text("acceptance_terms", "شروط الفحص وقبول التوريد"), text("delivery_milestones", "مراحل التوريد / الدفعات"), text("contract_reference", "مرجع العقد / الاتفاقية")],
+  "price-quotation": [text("client_address", "عنوان العميل"), text("client_email", "البريد الإلكتروني للعميل"), text("currency", "العملة"), date("valid_until", "تاريخ انتهاء صلاحية العرض"), text("delivery_location", "موقع التسليم / التنفيذ"), text("installation", "اشتراطات التركيب والتشغيل"), text("price_basis", "أساس التسعير / الافتراضات"), text("commercial_contact", "مسؤول العرض والتواصل")],
+  "leave-request": [text("job_title", "المسمى الوظيفي"), text("work_location", "موقع العمل"), date("balance_date", "تاريخ بيان رصيد الإجازة"), text("previous_leave", "آخر إجازة / تاريخ العودة"), text("handover_reference", "مرجع محضر تسليم المهام"), text("pending_tasks", "الأعمال المعلقة والمتابعات"), text("travel_destination", "وجهة السفر (إن وجدت)"), text("contact_alternative", "وسيلة التواصل البديلة")],
+  "business-trip": [text("assignment_reference", "رقم خطاب التكليف / المرجع"), text("travel_booking", "مرجع حجز السفر"), text("hotel_booking", "مرجع حجز الإقامة"), text("daily_allowance", "البدل اليومي المطلوب (ر.س)"), number("advance_amount", "السلفة المطلوبة للمهمة (ر.س)"), date("settlement_deadline", "تاريخ تقديم تسوية المصروفات"), text("companions", "المرافقون / فريق المهمة"), text("report_recipient", "الجهة المستلمة لتقرير المهمة")],
+  "internal-memo": [text("project", "المشروع / موقع العمل"), text("related_policy", "السياسة / القرار المرتبط"), text("coordination", "الجهات المطلوب التنسيق معها"), text("resources", "الموارد / التكلفة المتوقعة"), text("risks", "المخاطر والآثار المحتملة"), text("success_criteria", "معيار إتمام الإجراء"), text("followup_reference", "مرجع المتابعة / سجل الإجراء"), text("response_due", "الموعد المطلوب للرد")],
+};
 
 export const forms: FormDef[] = [
   {
@@ -165,5 +178,11 @@ export const forms: FormDef[] = [
     ], signatures: ["مُعد المذكرة", "مسؤول الاستلام"], notice: "تُحفظ المذكرة ومرفقاتها ويُتابع تنفيذ التوجيهات وفق إجراءات الشركة المعتمدة.",
   },
 ];
+
+for (const form of forms) {
+  const detailFields = additionalDetails[form.id] ?? [];
+  const attachmentIndex = form.sections.findIndex((section) => section.page === 2);
+  form.sections.splice(attachmentIndex, 0, { title: "البيانات التكميلية والتوثيق", fields: detailFields });
+}
 
 export const getForm = (id: string) => forms.find((f) => f.id === id);

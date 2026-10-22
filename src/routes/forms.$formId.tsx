@@ -3,6 +3,8 @@ import { useRef, useState } from "react";
 import { ArrowRight, FileDown, Printer, RotateCcw } from "lucide-react";
 import { getForm, type FormField, type FormSection } from "@/lib/forms";
 import { AppHeader, Wordmark } from "@/components/Brand";
+import tyre from "@/assets/letterhead-tyre.png.asset.json";
+import tyreLight from "@/assets/letterhead-tyre-light.png.asset.json";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/forms/$formId")({
@@ -23,7 +25,7 @@ type Values = Record<string, unknown>;
 type FieldProps = { field: FormField; values: Values; set: (name: string, value: unknown) => void };
 
 function Field({ field: f, values, set }: FieldProps) {
-  const value = values[f.name];
+  const value = values[f.name] ?? f.defaultValue;
   if (f.type === "select" || f.type === "checkboxes") {
     const multiple = f.type === "checkboxes";
     const selected = Array.isArray(value) ? value : [];
@@ -66,8 +68,9 @@ function SectionBar({ number, title }: { number: number; title: string }) {
 }
 
 function Signature({ name, index, values, set }: { name: string; index: number; values: Values; set: FieldProps["set"] }) {
-  return <div className="form-signature"><h3>{name}</h3><div className="form-grid">
-    <Field field={textField(`sign_${index}_name`, "الاسم")} values={values} set={set} />
+  return <div className="form-signature"><h3>التوثيق {index}</h3><div className="form-grid">
+    <Field field={textField(`sign_${index}_name`, "اسم الموقّع")} values={values} set={set} />
+    <Field field={{ ...textField(`sign_${index}_capacity`, "صفة الموقّع / المسمى الوظيفي"), defaultValue: name }} values={values} set={set} />
     <Field field={textField(`sign_${index}_signature`, "التوقيع")} values={values} set={set} />
     <Field field={{ name: `sign_${index}_date`, label: "التاريخ", type: "date" }} values={values} set={set} />
   </div></div>;
@@ -112,10 +115,14 @@ function FormPage() {
     <div className="form-workspace"><div ref={sheetsRef} className="form-pages" key={form.id}>
       {pages.map((sections, pageIndex) => <div data-pdf-page className={`print-sheet document-sheet ${pageIndex === 1 ? "review-sheet" : ""}`} key={pageIndex}>
         <header className="document-header">
+          <img src={tyre.url} alt="" className="letterhead-tyre letterhead-top" />
+          <img src={tyreLight.url} alt="" className="letterhead-tyre letterhead-top-light" />
           <Wordmark className="document-logo" />
+        </header>
+        <div className="document-title-row">
           <div className="document-heading"><p>شركة الأسطول الآلي — شركة مساهمة مقفلة</p><h1>{form.title}</h1>{pageIndex === 1 && <span>المراجعة والاعتماد</span>}</div>
           <div className="document-code"><span>رمز النموذج</span><strong dir="ltr">{form.code}</strong><small>الإصدار 01</small></div>
-        </header>
+        </div>
         <main className="document-body">
           <div className={`form-meta form-grid ${pageIndex === 1 ? "review-meta" : ""}`}>
             <Field field={textField("request_number", form.id === "payment-request" ? "رقم طلب الصرف" : form.id === "purchase-order" ? "رقم أمر الشراء" : form.id === "price-quotation" ? "رقم العرض" : form.id === "internal-memo" ? "رقم المذكرة" : "رقم الطلب")} values={values} set={set} />
@@ -127,12 +134,16 @@ function FormPage() {
             <div className="form-signatures">{form.signatures.map((name, index) => <Signature key={name} name={name} index={index + 1} values={values} set={set} />)}</div>
             <SectionBar number={detailsCount + 2} title="المراجعة والاعتماد" />
             <div className="form-approvals">{sections.filter((s) => s.approval).map((s, i) => <section className="form-approval" key={s.title}>
-              <h3><span>{i + 1}</span>{s.title}</h3><div className="form-grid">{s.fields.map((field) => <Field key={field.name} field={field} values={values} set={set} />)}</div>
+              <h3><span>{i + 1}</span>{i === sections.filter((section) => section.approval).length - 1 ? "الاعتماد النهائي" : `المراجعة والتوصية ${i + 1}`}</h3><div className="form-grid">{s.fields.map((field) => <Field key={field.name} field={field} values={values} set={set} />)}</div>
             </section>)}</div>
             <p className="form-notice">{form.notice}</p>
           </>}
         </main>
-        <footer className="document-footer"><strong>شركة الأسطول الآلي — شركة مساهمة مقفلة</strong><p dir="ltr">P.O. Box: 240162, Riyadh 11322, KSA | Tel: 920026556 | Fax: +966 11 200 2525 | info@alostool.com.sa</p><span>صفحة {pageIndex + 1} من {pages.length}</span></footer>
+        <footer className="document-footer">
+          <img src={tyreLight.url} alt="" className="letterhead-tyre letterhead-bottom" />
+          <div className="letterhead-contact" dir="ltr"><p>P.O. BOX: 240162 RIYADH, 11322 KSA</p><p>TEL: 920026556</p><p>FAX: +966 11 2002525</p><p>E-MAIL: INFO@ALOSTOOL.COM.SA</p></div>
+          <span>صفحة {pageIndex + 1} من {pages.length}</span>
+        </footer>
       </div>)}
     </div></div>
   </div>;
