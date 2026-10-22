@@ -11,7 +11,7 @@ let fontCssCache: Promise<string> | null = null;
 function brandFontCss() {
   fontCssCache ??= (async () => {
     const css = await (await fetch(FONT_CSS)).text();
-    const urls = [...new Set([...css.matchAll(/url\((https:[^)]+)\)/g)].map((m) => m[1]!))];
+    const urls = [...new Set([...css.matchAll(/url\((https:[^)]+)\)/g)].flatMap((m) => m[1] ? [m[1]] : []))];
     let out = css;
     await Promise.all(
       urls.map(async (u) => {
@@ -46,16 +46,19 @@ export async function exportFillablePdf(sheet: HTMLElement, filename: string) {
       return { x: (r.left - box.left) * sx, y: A4.h - (r.bottom - box.top) * sy, width: r.width * sx, height: r.height * sy };
     };
 
-    const fields = [...sheet.querySelectorAll<HTMLElement>("[data-field]")].map((el) => ({
-      name: el.dataset.field!,
-      multiline: el.dataset.multiline === "1",
-      rect: toPdf(el),
-    }));
+    const fields = [...sheet.querySelectorAll<HTMLElement>("[data-field]")].flatMap((el) => {
+      const name = el.dataset["field"];
+      if (!name) return [];
+      return [{ name, multiline: el.dataset["multiline"] === "1", rect: toPdf(el) }];
+    });
     const radios = new Map<string, { option: string; rect: ReturnType<typeof toPdf> }[]>();
     sheet.querySelectorAll<HTMLInputElement>("[data-radio]").forEach((el) => {
-      const list = radios.get(el.dataset.radio!) ?? [];
-      list.push({ option: el.dataset.option!, rect: toPdf(el) });
-      radios.set(el.dataset.radio!, list);
+      const name = el.dataset["radio"];
+      const option = el.dataset["option"];
+      if (!name || !option) return;
+      const list = radios.get(name) ?? [];
+      list.push({ option, rect: toPdf(el) });
+      radios.set(name, list);
     });
 
     const fontEmbedCSS = await brandFontCss();
