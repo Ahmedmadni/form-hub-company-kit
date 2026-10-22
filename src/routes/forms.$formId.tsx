@@ -2,7 +2,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowRight, Printer, RotateCcw } from "lucide-react";
 import { getForm, type FormField } from "@/lib/forms";
-import { AppHeader, Wordmark } from "@/components/Brand";
+import { AppHeader, Wordmark, Tri, Hub } from "@/components/Brand";
 
 export const Route = createFileRoute("/forms/$formId")({
   loader: ({ params }) => {
@@ -91,6 +91,7 @@ function FormPage() {
         <div className="tyre-band pointer-events-none absolute inset-x-0 top-0 h-[32mm]" />
         <div className="absolute right-[12mm] top-[4.9mm]"><Wordmark className="h-[34mm]" /></div>
 
+        <Hub className="pointer-events-none absolute left-1/2 top-1/2 h-[120mm] w-[120mm] -translate-x-1/2 -translate-y-1/2 opacity-[0.04]" />
         <div className="relative flex-1 px-[14mm] pb-[30mm] pt-[41.5mm]">
           <div className="relative mb-6 text-center">
             <h1 className="text-2xl font-bold text-charcoal">{form.title}</h1>
@@ -104,7 +105,7 @@ function FormPage() {
           {form.sections.map((s, si) => (
             <section key={s.title} className="mb-5">
               <div className="mb-3 flex items-center gap-2 bg-charcoal px-3 py-1.5">
-                <span className="font-heading font-bold text-gold-light">{si + 1}</span>
+                <Tri className="h-5 w-6 text-gold">{si + 1}</Tri>
                 <h2 className="text-sm font-bold text-charcoal-foreground">{s.title}</h2>
               </div>
               <div className="grid grid-cols-2 gap-x-4 gap-y-3">
@@ -142,7 +143,7 @@ function FormPage() {
 
           <section className="mt-6">
             <div className="mb-3 flex items-center gap-2 bg-charcoal px-3 py-1.5">
-              <span className="font-heading font-bold text-gold-light">{form.sections.length + 1}</span>
+              <Tri className="h-5 w-6 text-gold">{form.sections.length + 1}</Tri>
               <h2 className="text-sm font-bold text-charcoal-foreground">الاعتمادات</h2>
             </div>
             <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${form.signatures.length}, 1fr)` }}>

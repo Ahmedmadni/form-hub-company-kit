@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { FileText, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { categories, forms } from "@/lib/forms";
-import { AppHeader } from "@/components/Brand";
+import { AppHeader, Hub, Tri, Tag } from "@/components/Brand";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -28,7 +28,7 @@ function Index() {
       <AppHeader />
       <section className="border-b border-border bg-card">
         <div className="mx-auto max-w-6xl px-6 py-10">
-          <div className="mb-2 h-1 w-12 bg-gold" />
+          <Tag>منصة داخلية للموظفين</Tag>
           <h1 className="text-3xl font-bold text-charcoal">النماذج الإدارية للشركة</h1>
           <p className="mt-2 text-muted-foreground">اختر النموذج، عبّئ بياناته، ثم اطبعه أو احفظه PDF على الورقة الرسمية.</p>
           <div className="relative mt-6 max-w-md">
@@ -71,7 +71,7 @@ function Index() {
               return (
                 <section key={c.id}>
                   <div className="mb-4 flex items-center gap-3 bg-charcoal px-4 py-2.5">
-                    <span className="font-heading font-bold text-gold-light">{String(i + 1).padStart(2, "0")}</span>
+                    <Tri className="h-7 w-8 text-gold">{i + 1}</Tri>
                     <h2 className="font-bold text-charcoal-foreground">{c.title}</h2>
                     <span className="mr-auto hidden text-xs text-charcoal-foreground/70 sm:block">{c.description}</span>
                   </div>
@@ -83,7 +83,7 @@ function Index() {
                         params={{ formId: f.id }}
                         className="group flex gap-4 border border-border bg-card p-5 transition hover:border-gold hover:shadow-md"
                       >
-                        <FileText className="h-8 w-8 shrink-0 text-gold" />
+                        <Hub className="h-10 w-10 shrink-0 transition group-hover:rotate-45" />
                         <div className="flex-1">
                           <div className="flex items-start justify-between gap-2">
                             <h3 className="font-bold text-charcoal">{f.title}</h3>
