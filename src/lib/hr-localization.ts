@@ -1,5 +1,6 @@
 import type { FormDef, FormField, FormSection } from "@/lib/forms";
 import { applyDomainSpec } from "@/lib/form-domain-specs";
+import { ensureSupportingDocuments } from "@/lib/form-documentation";
 export type HRLanguage = "ar" | "en";
 const common: Record<string,string> = {
 "تعديل المدة": "Adjust leave dates",
@@ -158,7 +159,7 @@ function enLabel(formId: string, field: FormField): string {
       field.name.endsWith("_notes") ? "Review notes" : "Approved amount") : "Additional information");
 }
 export function localizedHRForm(baseForm: FormDef, language: HRLanguage): FormDef {
-  const domainForm = applyDomainSpec(baseForm);
+  const domainForm = ensureSupportingDocuments(applyDomainSpec(baseForm));
   if (domainForm.category !== "hr" || language === "ar") return domainForm;
   return {
     ...domainForm,
