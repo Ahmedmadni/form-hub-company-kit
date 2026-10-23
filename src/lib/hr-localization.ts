@@ -221,7 +221,8 @@ const existing: Record<string, { title: string; fields: Record<string,string> }>
   }
 };
 const englishSection = (section: FormSection) => {
-  if (section.titleEn || common[section.title]) return section.titleEn || common[section.title];
+  const known = section.titleEn ?? common[section.title];
+  if (known) return known;
   if (/الشؤون القانونية/.test(section.title)) return "Legal review";
   if (/المالية|المحاسبة/.test(section.title)) return "Finance review";
   if (/الموارد البشرية/.test(section.title)) return "HR review";
