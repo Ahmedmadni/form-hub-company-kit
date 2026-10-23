@@ -96,14 +96,74 @@ export const workflows: readonly Workflow[] = [
       { id: "report", title: "تقرير الرحلة", formId: "trip-report", owner: "operations", readers: ["operations", "finance"], requires: ["delivery"], evidence: ["الرحلة المنجزة"], sensitivity: "operational" },
     ],
   },
+
+  {
+    id: "capital-acquisition",
+    title: "اقتناء أصل من مشتريات معتمدة",
+    description: "مسار خاص بالمشتريات الرأسمالية فقط؛ طلب شراء الأصل قد يسلك مسارات أخرى وفق نوع الشراء.",
+    steps: [
+      { id: "order", title: "أمر شراء أصل معتمد", formId: "purchase-order", owner: "procurement", readers: ["procurement", "finance"], requires: [], evidence: ["أمر شراء معتمد"], sensitivity: "commercial" },
+      { id: "receipt", title: "استلام الأصل", formId: "goods-receipt", owner: "warehouse", readers: ["warehouse", "technical", "finance"], requires: ["order"], evidence: ["محضر فحص واستلام"], sensitivity: "operational" },
+      { id: "capitalization", title: "تسجيل ورسملة الأصل", formId: "asset-acquisition", owner: "finance", readers: ["finance", "assets", "management"], requires: ["receipt"], when: { step: "receipt", anyOf: ["استلام كامل", "استلام جزئي"] }, evidence: ["مستند جاهزية أصل", "تكلفة معتمدة"], sensitivity: "financial" },
+    ],
+  },
+  {
+    id: "equipment-repair",
+    title: "معالجة عطل وفحص مركبة",
+    description: "ينطبق إذا كشف الفحص الحاجة للصيانة، ولا يلزم لكل محضر تسليم مركبة.",
+    steps: [
+      { id: "inspection", title: "فحص المركبة", formId: "vehicle-inspection", owner: "technical", readers: ["technical", "operations"], requires: [], evidence: ["نتيجة الفحص"], sensitivity: "operational" },
+      { id: "repair", title: "اعتماد طلب الإصلاح", formId: "asset-maintenance", owner: "technical", readers: ["technical", "management"], requires: ["inspection"], when: { step: "inspection", anyOf: ["صيانة مطلوبة"] }, evidence: ["تشخيص العطل", "نطاق الصيانة"], sensitivity: "operational" },
+      { id: "handover", title: "إعادة المركبة للتشغيل", formId: "vehicle-handover", owner: "operations", readers: ["operations", "technical"], requires: ["repair"], when: { step: "repair", anyOf: ["إصلاح"] }, evidence: ["محضر إتمام الإصلاح", "فحص جاهزية"], sensitivity: "operational" },
+    ],
+  },
+  {
+    id: "petty-cash-settlement",
+    title: "عهدة نقدية وتسويتها",
+    description: "الطلب ثم تسوية السندات؛ الفروقات تذهب للمحاسبة ولا تمر على الإدارة الفنية.",
+    steps: [
+      { id: "custody", title: "طلب وصرف عهدة", formId: "petty-cash", owner: "finance", readers: ["finance", "management"], requires: [], evidence: ["مسؤول العهدة", "اعتماد حد العهدة"], sensitivity: "financial" },
+      { id: "settle", title: "تسوية العهدة", formId: "expense-settlement", owner: "finance", readers: ["finance"], requires: ["custody"], when: { step: "custody", anyOf: ["صرف عهدة"] }, evidence: ["فواتير", "كشف السندات"], sensitivity: "financial" },
+    ],
+  },
+  {
+    id: "project-claim",
+    title: "إنجاز مشروع وصرف مستحق",
+    description: "يُستخدم للصرف المرتبط بأعمال مشروع؛ ولا يقيّد طلب الصرف الخاص برواتب أو عهدة أو مشتريات.",
+    steps: [
+      { id: "completion", title: "إثبات إنجاز العمل", formId: "work-completion", owner: "projects", readers: ["projects", "operations", "finance"], requires: [], evidence: ["محضر الإنجاز"], sensitivity: "operational" },
+      { id: "payment", title: "طلب صرف مستحق", formId: "payment-request", owner: "finance", readers: ["finance", "management"], requires: ["completion"], when: { step: "completion", anyOf: ["إنجاز"] }, evidence: ["المستخلص", "استحقاق معتمد"], sensitivity: "financial" },
+    ],
+  },
+  {
+    id: "new-employee-setup",
+    title: "تهيئة موظف جديد",
+    description: "تمنح صلاحيات الأنظمة بعد إثبات المباشرة، وليس قبل تحقق الموارد البشرية.",
+    steps: [
+      { id: "onboard", title: "محضر المباشرة", formId: "employee-onboarding", owner: "hr", readers: ["hr", "management"], requires: [], evidence: ["عقد وتاريخ مباشرة"], sensitivity: "operational" },
+      { id: "access", title: "تفعيل صلاحيات الأنظمة", formId: "it-access", owner: "it", readers: ["it", "management"], requires: ["onboard"], when: { step: "onboard", anyOf: ["مباشرة"] }, evidence: ["موافقة المدير", "نطاق صلاحية"], sensitivity: "operational" },
+    ],
+  },
+  {
+    id: "asset-incident",
+    title: "حادث أدى إلى ضرر بأصل",
+    description: "فرع خاص عندما يؤثر حادث السلامة على أصل؛ لا تُحوّل كل الحوادث تلقائيًا إلى معاملة استبعاد.",
+    steps: [
+      { id: "incident", title: "توثيق الحادث", formId: "incident-report", owner: "hse", readers: ["hse", "management"], requires: [], evidence: ["بلاغ حادث وإجراءات السلامة"], sensitivity: "operational" },
+      { id: "asset", title: "تقييم حالة الضرر", formId: "asset-damage-loss", owner: "hse", readers: ["hse", "technical", "assets"], requires: ["incident"], when: { step: "incident", anyOf: ["تصعيد", "متابعة"] }, evidence: ["رقم الأصل", "محضر واقعة"], sensitivity: "operational" },
+      { id: "technical", title: "فحص الأصل المتضرر", formId: "asset-technical-report", owner: "technical", readers: ["technical", "assets"], requires: ["asset"], when: { step: "asset", anyOf: ["طلب إصلاح", "إحالة استبعاد"] }, evidence: ["تقرير تلف معتمد"], sensitivity: "operational" },
+    ],
+  },
 ] as const;
 
+export function workflowsForForm(formId: string): Array<{ workflow: Workflow; step: WorkflowStep }> {
+  return workflows.flatMap((workflow) =>
+    workflow.steps.filter((step) => step.formId === formId).map((step) => ({ workflow, step })),
+  );
+}
+/** Legacy first matching context; UI should display all possible contexts. */
 export function workflowForForm(formId: string): { workflow: Workflow; step: WorkflowStep } | undefined {
-  for (const workflow of workflows) {
-    const step = workflow.steps.find((item) => item.formId === formId);
-    if (step) return { workflow, step };
-  }
-  return undefined;
+  return workflowsForForm(formId)[0];
 }
 
 export function canStartStep(
