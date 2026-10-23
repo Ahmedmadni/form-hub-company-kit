@@ -1,5 +1,5 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ArrowRight, FileDown, Printer, RotateCcw } from "lucide-react";
 import { getForm, type FormField, type FormSection } from "@/lib/forms";
 import { workflowsForForm } from "@/lib/workflows";
@@ -8,6 +8,8 @@ import { AppHeader, Wordmark } from "@/components/Brand";
 import tyre from "@/assets/letterhead-tyre.png.asset.json";
 import tyreLight from "@/assets/letterhead-tyre-light.png.asset.json";
 import { Button } from "@/components/ui/button";
+import { localizedHRForm, type HRLanguage } from "@/lib/hr-localization";
+import { deriveFormValues, isDerivedField, isMoneyField, tableMoneyColumn, completeItemRow, SAR_SYMBOL } from "@/lib/form-calculations";
 
 export const Route = createFileRoute("/forms/$formId")({
   loader: ({ params }) => {
@@ -40,7 +42,7 @@ function Field({ field: f, values, set }: FieldProps) {
             data-checkbox={multiple ? `${f.name}_${i + 1}` : undefined}
             checked={multiple ? selected.includes(option) : value === option}
             onChange={() => set(f.name, multiple ? selected.includes(option) ? selected.filter((o) => o !== option) : [...selected, option] : option)} />
-          <span>{option}</span>
+          <span>{f.optionsEn?.[i] ?? option}</span>
         </label>)}
       </div>
     </fieldset>;
@@ -49,19 +51,27 @@ function Field({ field: f, values, set }: FieldProps) {
     const cols = f.columns ?? [];
     const rows: string[][] = Array.isArray(value) && value.length ? value as string[][] : Array.from({ length: f.rows ?? 5 }, () => cols.map(() => ""));
     return <div className="form-field form-field-full"><table className="form-table"><thead><tr><th>م</th>{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead><tbody>
-      {rows.map((row, i) => <tr key={i}><td>{i + 1}</td>{row.map((cell, j) => <td key={j}><input aria-label={`${cols[j]} — صف ${i + 1}`} data-field={`${f.name}_r${i + 1}_c${j + 1}`} value={cell} onChange={(e) => {
+      {rows.map((row, i) => <tr key={i}><td>{i + 1}</td>{row.map((cell, j) => <td key={j}><span className={tableMoneyColumn(cols[j] ?? "") ? "sar-table-cell" : ""}>{tableMoneyColumn(cols[j] ?? "") && <span className="sar-symbol" aria-hidden="true">{SAR_SYMBOL}</span>}<input aria-label={`${cols[j]} — صف ${i + 1}`} data-field={`${f.name}_r${i + 1}_c${j + 1}`} readOnly={/الإجمالي|total/i.test(cols[j] ?? "") && /سعر الوحدة|unit price/i.test(cols.join(" "))} value={cell} onChange={(e) => {
         const next = rows.map((r) => [...r]);
         const target = next[i];
-        if (target) target[j] = e.target.value;
+        if (target) { target[j] = e.target.value; next[i] = completeItemRow(cols, target); }
         set(f.name, next);
-      }} /></td>)}</tr>)}
+      }} /></span></td>)}</tr>)}
     </tbody></table></div>;
   }
+  const input = <input type={f.type === "date" ? "date" : "text"}
+    inputMode={f.type === "number" ? "decimal" : undefined}
+    dir={f.type === "number" || f.type === "date" || f.name.includes("iban") ? "ltr" : undefined}
+    data-field={f.name} placeholder={f.placeholder} readOnly={f.readOnly}
+    value={typeof value === "string" ? value : ""}
+    onChange={(e) => set(f.name, f.type === "number" ? e.target.value.replace(/[^0-9.,-]/g, "") : e.target.value)} />;
   return <label className={`form-field ${f.full ? "form-field-full" : ""} ${f.compact ? "form-field-compact" : ""}`}>
     <span>{f.label}</span>
-    {f.type === "textarea" ? <textarea rows={f.rows ?? 3} data-field={f.name} data-multiline="1" value={typeof value === "string" ? value : ""} onChange={(e) => set(f.name, e.target.value)} /> :
-      <input type={f.type === "date" ? "date" : "text"} inputMode={f.type === "number" ? "decimal" : undefined} dir={f.type === "number" || f.type === "date" || f.name.includes("iban") ? "ltr" : undefined}
-        data-field={f.name} placeholder={f.placeholder} value={typeof value === "string" ? value : ""} onChange={(e) => set(f.name, f.type === "number" ? e.target.value.replace(/[^0-9.,]/g, "") : e.target.value)} />}
+    {f.type === "textarea"
+      ? <textarea rows={f.rows ?? 3} data-field={f.name} data-multiline="1" value={typeof value === "string" ? value : ""} onChange={(e) => set(f.name, e.target.value)} />
+      : isMoneyField(f)
+        ? <div className="sar-input" dir="ltr"><span className="sar-symbol" aria-label="SAR">{SAR_SYMBOL}</span>{input}</div>
+        : input}
   </label>;
 }
 
@@ -80,7 +90,9 @@ function Signature({ name, index, values, set }: { name: string; index: number; 
 function textField(name: string, label: string): FormField { return { name, label, type: "text" }; }
 
 function FormPage() {
-  const { form } = Route.useLoaderData();
+  const { form: baseForm } = Route.useLoaderData();
+  const [language, setLanguage] = useState<HRLanguage>("ar");
+  const form = useMemo(() => localizedHRForm(baseForm, language), [baseForm, language]);
   const workflowContexts = workflowsForForm(form.id);
   const policy = policyForForm(form.id);
   const [values, setValues] = useState<Values>({});
@@ -88,6 +100,9 @@ function FormPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = (name: string, value: unknown) => setValues((s) => ({ ...s, [name]: value }));
+  const calculated = useMemo(() => deriveFormValues(form.id, values), [form.id, values]);
+  const effectiveValues = { ...values, ...calculated };
+  const english = form.category === "hr" && language === "en";
   const pages = [form.sections.filter((s) => s.page !== 2), form.sections.filter((s) => s.page === 2)];
   const detailsCount = pages[0]?.length ?? 0;
   const download = async () => {
@@ -103,7 +118,7 @@ function FormPage() {
   };
   const renderSection = (section: FormSection, si: number) => <section className="form-section" key={section.title}>
     <SectionBar number={si + 1} title={section.title} />
-    <div className="form-grid">{section.fields.map((field) => <Field key={field.name} field={field} values={values} set={set} />)}</div>
+    <div className="form-grid">{section.fields.map((field) => <Field key={field.name} field={{ ...field, readOnly: isDerivedField(form.id, field.name) }} values={effectiveValues} set={set} />)}</div>
   </section>;
   return <div className="min-h-screen bg-muted print:bg-paper">
     <AppHeader />
@@ -140,34 +155,35 @@ function FormPage() {
     <div className="no-print form-toolbar">
       <Button asChild variant="ghost" size="sm"><Link to="/"><ArrowRight />العودة للنماذج</Link></Button>
       <div className="flex flex-wrap gap-2">
+        {form.category === "hr" && <Button variant="outline" aria-label="تغيير لغة نموذج الموارد البشرية" onClick={() => setLanguage((current) => current === "ar" ? "en" : "ar")}>{english ? "العربية" : "English"}</Button>}
         <Button variant="outline" size="icon" title="مسح الحقول" aria-label="مسح الحقول" onClick={() => setValues({})}><RotateCcw /></Button>
         <Button variant="outline" disabled={busy} onClick={download}><FileDown />{busy ? "جارٍ التجهيز..." : "تنزيل PDF لاستكماله إلكترونيًا"}</Button>
         <Button size="icon" title="طباعة" aria-label="طباعة" onClick={() => window.print()}><Printer /></Button>
       </div>
       {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
     </div>
-    <div className="form-workspace"><div ref={sheetsRef} className="form-pages" key={form.id}>
+    <div className="form-workspace"><div ref={sheetsRef} dir={english ? "ltr" : "rtl"} lang={english ? "en" : "ar"} className="form-pages" key={form.id}>
       {pages.map((sections, pageIndex) => <div data-pdf-page className={`print-sheet document-sheet ${pageIndex === 1 ? "review-sheet" : ""}`} key={pageIndex}>
         <header className="document-header">
           <div className="letterhead-artwork letterhead-top" aria-hidden="true"><img src={tyreLight.url} alt="" className="letterhead-tyre" /></div>
           <Wordmark className="document-logo" />
         </header>
         <div className="document-title-row">
-          <div className="document-heading"><h1>{form.title}</h1>{pageIndex === 1 && <span>المراجعة والاعتماد</span>}</div>
-          <div className="document-code"><span>رمز النموذج</span><strong dir="ltr">{form.code}</strong><small>الإصدار 01</small></div>
+          <div className="document-heading"><h1>{form.title}</h1>{pageIndex === 1 && <span>{english ? "Review and Approval" : "المراجعة والاعتماد"}</span>}</div>
+          <div className="document-code"><span>{english ? "Form Code" : "رمز النموذج"}</span><strong dir="ltr">{form.code}</strong><small>{english ? "Version 01" : "الإصدار 01"}</small></div>
         </div>
         <main className="document-body">
           <div className={`form-meta form-grid ${pageIndex === 1 ? "review-meta" : ""}`}>
-            <Field field={textField("request_number", form.id === "payment-request" ? "رقم طلب الصرف" : form.id === "purchase-order" ? "رقم أمر الشراء" : form.id === "price-quotation" ? "رقم العرض" : form.id === "internal-memo" ? "رقم المذكرة" : "رقم الطلب")} values={values} set={set} />
-            {pageIndex === 0 && <><Field field={{ name: "request_date", label: "تاريخ الطلب", type: "date" }} values={values} set={set} />
-            <Field field={{ name: "priority", label: "الأولوية", type: "select", options: ["عادي", "عاجل"] }} values={values} set={set} /></>}
+            <Field field={textField("request_number", form.id === "payment-request" ? "رقم طلب الصرف" : form.id === "purchase-order" ? "رقم أمر الشراء" : form.id === "price-quotation" ? "رقم العرض" : form.id === "internal-memo" ? "رقم المذكرة" : english ? "Request Reference" : "رقم الطلب")} values={values} set={set} />
+            {pageIndex === 0 && <><Field field={{ name: "request_date", label: english ? "Request date" : "تاريخ الطلب", type: "date" }} values={effectiveValues} set={set} />
+            <Field field={{ name: "priority", label: english ? "Priority" : "الأولوية", type: "select", options: ["عادي", "عاجل"], optionsEn: english ? ["Normal","Urgent"] : undefined }} values={effectiveValues} set={set} /></>}
           </div>
           {pageIndex === 0 ? sections.map(renderSection) : <>
             {sections.filter((s) => !s.approval).map((s, i) => renderSection(s, detailsCount + i))}
             <div className="form-signatures">{form.signatures.map((name, index) => <Signature key={name} name={name} index={index + 1} values={values} set={set} />)}</div>
-            <SectionBar number={detailsCount + 2} title="المراجعة والاعتماد" />
+            <SectionBar number={detailsCount + 2} title={english ? "Review and Approval" : "المراجعة والاعتماد"} />
             <div className="form-approvals">{sections.filter((s) => s.approval).map((s, i) => <section className="form-approval" key={s.title}>
-              <h3><span>{i + 1}</span>{i === sections.filter((section) => section.approval).length - 1 ? "الاعتماد النهائي" : `المراجعة والتوصية ${i + 1}`}</h3><div className="form-grid">{s.fields.map((field) => <Field key={field.name} field={field} values={values} set={set} />)}</div>
+              <h3><span>{i + 1}</span>{english ? (i === sections.filter((section) => section.approval).length - 1 ? "Final Decision" : `Review ${i + 1}`) : (i === sections.filter((section) => section.approval).length - 1 ? "الاعتماد النهائي" : `المراجعة والتوصية ${i + 1}`)}</h3><div className="form-grid">{s.fields.map((field) => <Field key={field.name} field={field} values={values} set={set} />)}</div>
             </section>)}</div>
             <p className="form-notice">{form.notice}</p>
           </>}
@@ -175,7 +191,7 @@ function FormPage() {
         <footer className="document-footer">
           <div className="letterhead-artwork letterhead-bottom" aria-hidden="true"><img src={tyre.url} alt="" className="letterhead-tyre" /></div>
           <div className="letterhead-contact" dir="ltr"><p>P.O. BOX: 240162 RIYADH 11322, KSA</p><p>TEL: 920026556</p><p>FAX: +966112002525</p><p>E-MAIL: INFO@ALOSTOOL.COM.SA</p></div>
-          <span>صفحة {pageIndex + 1} من {pages.length}</span>
+          <span>{english ? `Page ${pageIndex + 1} of ${pages.length}` : `صفحة ${pageIndex + 1} من ${pages.length}`}</span>
         </footer>
       </div>)}
     </div></div>
