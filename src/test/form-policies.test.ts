@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { forms } from "@/lib/forms";
 import { formPolicies, policyForForm } from "@/lib/form-policies";
-import { workflows } from "@/lib/workflows";
+import { workflows, workflowsForForm } from "@/lib/workflows";
 
 describe("Independent form-by-form process routes", () => {
   it("defines a different explicit process contract for every one of the 47 forms", () => {
@@ -45,6 +45,16 @@ describe("Independent form-by-form process routes", () => {
     expect(policyForForm("salary-certificate")?.sensitivity).toBe("personal");
   });
 
+  it("permits one form to participate in different transaction contexts", () => {
+    expect(workflowsForForm("payment-request").map((item) => item.workflow.id)).toEqual(
+      expect.arrayContaining(["purchase-cycle", "project-claim"]),
+    );
+    expect(workflowsForForm("vehicle-inspection").map((item) => item.workflow.id)).toEqual(
+      expect.arrayContaining(["trip-cycle", "equipment-repair"]),
+    );
+    expect(workflowsForForm("salary-certificate")).toHaveLength(0);
+  });
+
   it("only references known forms within multi-document flows", () => {
     const ids = new Set(forms.map((form) => form.id));
     for (const workflow of workflows) {
@@ -52,8 +62,13 @@ describe("Independent form-by-form process routes", () => {
         expect(ids.has(step.formId)).toBe(true);
         expect(policyForForm(step.formId)).toBeDefined();
         if (step.when) {
-          expect(workflow.steps.some((candidate) => candidate.id === step.when?.step)).toBe(true);
-          expect(step.when.anyOf.length).toBeGreaterThan(0);
+          const prerequisite = workflow.steps.find((candidate) => candidate.id === step.when?.step);
+          expect(prerequisite).toBeDefined();
+          expect(step.requires).toContain(prerequisite?.id);
+          const validOutcomes = policyForForm(prerequisite!.formId)!.outcomes;
+          for (const outcome of step.when.anyOf) {
+            expect(validOutcomes).toContain(outcome);
+          }
         }
       }
     }
