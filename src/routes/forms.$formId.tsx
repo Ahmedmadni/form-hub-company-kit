@@ -34,7 +34,7 @@ function Field({ field: f, values, set }: FieldProps) {
     const multiple = f.type === "checkboxes";
     const selected = Array.isArray(value) ? value : [];
     return <fieldset className="form-field form-field-full">
-      <legend>{f.label} <small>{multiple ? "(يمكن اختيار أكثر من مستند)" : "(حدد خيارًا واحدًا)"}</small></legend>
+      <legend>{f.label} <small>{f.optionsEn ? (multiple ? "(Select any applicable)" : "(Select one)") : (multiple ? "(يمكن اختيار أكثر من مستند)" : "(حدد خيارًا واحدًا)")}</small></legend>
       <div className={`form-choices ${(f.options?.length ?? 0) > 10 ? "form-choices-dense" : ""}`}>
         {(f.options ?? []).map((option, i) => <label key={option} className="form-option">
           <input type={multiple ? "checkbox" : "radio"} name={f.name}
@@ -50,7 +50,7 @@ function Field({ field: f, values, set }: FieldProps) {
   if (f.type === "table") {
     const cols = f.columns ?? [];
     const rows: string[][] = Array.isArray(value) && value.length ? value as string[][] : Array.from({ length: f.rows ?? 5 }, () => cols.map(() => ""));
-    return <div className="form-field form-field-full"><table className="form-table"><thead><tr><th>م</th>{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead><tbody>
+    return <div className="form-field form-field-full"><table className="form-table"><thead><tr><th>#</th>{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead><tbody>
       {rows.map((row, i) => <tr key={i}><td>{i + 1}</td>{row.map((cell, j) => <td key={j}><span className={tableMoneyColumn(cols[j] ?? "") ? "sar-table-cell" : ""}>{tableMoneyColumn(cols[j] ?? "") && <span className="sar-symbol" aria-hidden="true">{SAR_SYMBOL}</span>}<input aria-label={`${cols[j]} — صف ${i + 1}`} data-field={`${f.name}_r${i + 1}_c${j + 1}`} readOnly={/الإجمالي|total/i.test(cols[j] ?? "") && /سعر الوحدة|unit price/i.test(cols.join(" "))} value={cell} onChange={(e) => {
         const next = rows.map((r) => [...r]);
         const target = next[i];
@@ -79,12 +79,12 @@ function SectionBar({ number, title }: { number: number; title: string }) {
   return <h2 className="form-section-bar"><span>{String(number).padStart(2, "0")}</span><i />{title}</h2>;
 }
 
-function Signature({ name, index, values, set }: { name: string; index: number; values: Values; set: FieldProps["set"] }) {
-  return <div className="form-signature"><h3>التوثيق {index}</h3><div className="form-grid">
-    <Field field={textField(`sign_${index}_name`, "اسم الموقّع")} values={values} set={set} />
-    <Field field={{ ...textField(`sign_${index}_capacity`, "صفة الموقّع / المسمى الوظيفي"), placeholder: name }} values={values} set={set} />
-    <Field field={textField(`sign_${index}_signature`, "التوقيع")} values={values} set={set} />
-    <Field field={{ name: `sign_${index}_date`, label: "التاريخ", type: "date" }} values={values} set={set} />
+function Signature({ name, index, values, set, english = false }: { name: string; index: number; values: Values; set: FieldProps["set"]; english?: boolean }) {
+  return <div className="form-signature"><h3>{english ? `Acknowledgement ${index}` : `التوثيق ${index}`}</h3><div className="form-grid">
+    <Field field={textField(`sign_${index}_name`, english ? "Signatory name" : "اسم الموقّع")} values={values} set={set} />
+    <Field field={{ ...textField(`sign_${index}_capacity`, english ? "Job title / capacity" : "صفة الموقّع / المسمى الوظيفي"), placeholder: name }} values={values} set={set} />
+    <Field field={textField(`sign_${index}_signature`, english ? "Signature" : "التوقيع")} values={values} set={set} />
+    <Field field={{ name: `sign_${index}_date`, label: english ? "Date" : "التاريخ", type: "date" }} values={values} set={set} />
   </div></div>;
 }
 function textField(name: string, label: string): FormField { return { name, label, type: "text" }; }
@@ -180,7 +180,7 @@ function FormPage() {
           </div>
           {pageIndex === 0 ? sections.map(renderSection) : <>
             {sections.filter((s) => !s.approval).map((s, i) => renderSection(s, detailsCount + i))}
-            <div className="form-signatures">{form.signatures.map((name, index) => <Signature key={name} name={name} index={index + 1} values={values} set={set} />)}</div>
+            <div className="form-signatures">{form.signatures.map((name, index) => <Signature key={name} name={name} index={index + 1} values={values} set={set} english={english} />)}</div>
             <SectionBar number={detailsCount + 2} title={english ? "Review and Approval" : "المراجعة والاعتماد"} />
             <div className="form-approvals">{sections.filter((s) => s.approval).map((s, i) => <section className="form-approval" key={s.title}>
               <h3><span>{i + 1}</span>{english ? (i === sections.filter((section) => section.approval).length - 1 ? "Final Decision" : `Review ${i + 1}`) : (i === sections.filter((section) => section.approval).length - 1 ? "الاعتماد النهائي" : `المراجعة والتوصية ${i + 1}`)}</h3><div className="form-grid">{s.fields.map((field) => <Field key={field.name} field={field} values={values} set={set} />)}</div>
