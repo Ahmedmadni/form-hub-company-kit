@@ -11,22 +11,32 @@ let fontCssCache: Promise<string> | null = null;
 /** Inline the brand font files so the captured page keeps Noto Kufi Arabic. */
 function brandFontCss() {
   fontCssCache ??= (async () => {
-    const css = await (await fetch(FONT_CSS)).text();
+    const cssResponse = await fetch(FONT_CSS);
+    if (!cssResponse.ok) throw new Error("Brand font stylesheet unavailable");
+    const css = await cssResponse.text();
     const urls = [...new Set([...css.matchAll(/url\((https:[^)]+)\)/g)].flatMap((m) => m[1] ? [m[1]] : []))];
     let out = css;
     await Promise.all(
       urls.map(async (u) => {
-        const blob = await (await fetch(u)).blob();
-        const data = await new Promise<string>((res) => {
+        const fontResponse = await fetch(u);
+        if (!fontResponse.ok) throw new Error("Brand font file unavailable");
+        const blob = await fontResponse.blob();
+        const data = await new Promise<string>((res, reject) => {
           const r = new FileReader();
           r.onload = () => res(r.result as string);
+          r.onerror = () => reject(new Error("Failed to read brand font"));
           r.readAsDataURL(blob);
         });
         out = out.split(u).join(data);
       }),
     );
     return out;
-  })();
+  })().catch((error) => {
+    // Keep export available when external font CDN fails; the browser may use fallback fonts.
+    console.warn("Could not embed Noto Kufi Arabic in PDF capture", error);
+    fontCssCache = null;
+    return "";
+  });
   return fontCssCache;
 }
 
