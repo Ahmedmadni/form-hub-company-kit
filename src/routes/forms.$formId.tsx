@@ -2,7 +2,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, ChevronDown, ChevronLeft, FileDown, Info, Printer, RotateCcw } from "lucide-react";
 import { categories, getForm, type FormField, type FormSection } from "@/lib/forms";
-import { workflowsForForm } from "@/lib/workflows";
+import { workflows, workflowsForForm } from "@/lib/workflows";
 import { policyForForm, departmentLabels, informationClassLabels, conditionalReviews } from "@/lib/form-policies";
 import { AppHeader, Wordmark } from "@/components/Brand";
 import tyre from "@/assets/letterhead-tyre.png.asset.json";
@@ -12,6 +12,7 @@ import { localizedHRForm, type HRLanguage } from "@/lib/hr-localization";
 import { deriveFormValues, isDerivedField, isMoneyField, tableMoneyColumn, completeItemRow, SAR_SYMBOL } from "@/lib/form-calculations";
 import { isAutoNumberedForm, numberingConfig, reserveDocumentNumber } from "@/lib/document-numbering";
 import { canViewApproval, canViewField, defaultViewerRole, viewerRoleLabels, type FormViewerRole } from "@/lib/form-access";
+import { lastDocumentNumber, primaryParentDocument, rememberDocumentNumber } from "@/lib/document-linkage";
 
 export const Route = createFileRoute("/forms/$formId")({
   loader: ({ params }) => {
@@ -96,9 +97,11 @@ function FormPage() {
   const [language, setLanguage] = useState<HRLanguage>("ar");
   const form = useMemo(() => localizedHRForm(baseForm, language), [baseForm, language]);
   const workflowContexts = workflowsForForm(form.id);
+  const parentReference = useMemo(() => primaryParentDocument(form.id, workflows), [form.id]);
   const policy = policyForForm(form.id);
   const [viewerRole, setViewerRole] = useState<FormViewerRole>(() => defaultViewerRole(policy?.owner));
   const [values, setValues] = useState<Values>({});
+  const [sourceDocumentNumber, setSourceDocumentNumber] = useState<string>();
   const sheetsRef = useRef<HTMLDivElement>(null);
   const numberReservationRef = useRef<{ formId: string; number: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -124,8 +127,17 @@ function FormPage() {
     if (numberReservationRef.current?.formId === form.id) return;
     const number = reserveDocumentNumber(form.id);
     numberReservationRef.current = { formId: form.id, number };
+    rememberDocumentNumber(form.id, number);
     setValues((current) => current.request_number ? current : { ...current, request_number: number });
   }, [form.id]);
+
+  useEffect(() => {
+    if (!parentReference) {
+      setSourceDocumentNumber(undefined);
+      return;
+    }
+    setSourceDocumentNumber(lastDocumentNumber(parentReference.parentFormId));
+  }, [parentReference?.parentFormId]);
 
   const clearForm = () => setValues((current) => autoNumbered && current.request_number ? { request_number: current.request_number } : {});
 
@@ -137,6 +149,7 @@ function FormPage() {
       if (autoNumbered && !values.request_number) {
         const number = reserveDocumentNumber(form.id);
         numberReservationRef.current = { formId: form.id, number };
+        rememberDocumentNumber(form.id, number);
         setValues((current) => ({ ...current, request_number: number }));
       }
       const { exportFillablePdf } = await import("@/lib/fillable-pdf");
@@ -159,6 +172,7 @@ function FormPage() {
         </div>
         <h1>{form.title}</h1>
         <p>{form.description}</p>
+        {parentReference && <p className="mt-2 text-xs text-muted-foreground">المرحلة السابقة: <strong>{parentReference.parentTitle}</strong>{sourceDocumentNumber ? <> — المرجع التلقائي: <span dir="ltr" className="font-semibold">{sourceDocumentNumber}</span></> : " — سيظهر مرجعها تلقائيًا عند وجوده"}</p>}
       </div>
       <div className="form-overview-code" dir="ltr">
         <span>FORM CODE</span>
@@ -205,9 +219,7 @@ function FormPage() {
             <h3>مسار: {workflowInfo.workflow.title}</h3>
             <p className="text-sm text-muted-foreground">{workflowInfo.workflow.description}</p>
             <ol className="mt-3 flex flex-wrap gap-2">
-              {workflowInfo.workflow.steps.map((stage, index) => <li key={stage.id}
-                aria-current={stage.id === workflowInfo.step.id ? "step" : undefined}
-                className={`rounded-lg border px-3 py-2 text-xs ${stage.id === workflowInfo.step.id ? "border-gold bg-secondary font-semibold" : "border-border"}`}>
+              {workflowInfo.workflow.steps.map((stage, index) => <li key={stage.id} aria-current={stage.id === workflowInfo.step.id ? "step" : undefined} className={`rounded-lg border px-3 py-2 text-xs ${stage.id === workflowInfo.step.id ? "border-gold bg-secondary font-semibold" : "border-border"}`}>
                 {index + 1}. {stage.title}
               </li>)}
             </ol>
@@ -247,6 +259,7 @@ function FormPage() {
         <main className="document-body">
           <div className={`form-meta form-grid ${pageIndex === 1 ? "review-meta" : ""}`}>
             <Field field={{ ...textField("request_number", numberConfig ? (english ? numberConfig.labelEn : numberConfig.label) : english ? "Document Reference" : "مرجع المعاملة"), readOnly: true }} values={effectiveValues} set={set} />
+            {parentReference && <Field field={{ ...textField("source_document_number", english ? `Preceding ${parentReference.parentTitle} reference` : `مرجع ${parentReference.parentTitle} السابق`), readOnly: true }} values={{ ...effectiveValues, source_document_number: sourceDocumentNumber ?? "" }} set={set} />}
             {pageIndex === 0 && <Field field={{ name: "request_date", label: english ? "Request date" : "تاريخ الطلب", type: "date" }} values={effectiveValues} set={set} />}
           </div>
           {pageIndex === 0 ? sections.map(renderSection) : <>
