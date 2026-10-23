@@ -33,6 +33,7 @@ describe("Saudi bilingual HR and financial templates", () => {
   it("calculates arithmetic totals but not legal severance entitlement", () => {
     expect(deriveFormValues("business-trip", { travel_cost:"100.5", housing_cost:"80", allowance:"20" }).total).toBe("200.5");
     expect(deriveFormValues("cash-advance", { amount:"1200", installments:"6" }).installment_amount).toBe("200");
+    expect(deriveFormValues("expense-settlement", { detail_1:"1350", detail_2:"1200" }).detail_22).toBe("150");
     expect(deriveFormValues("cash-advance", { amount:"1200", installments:"0" }).installment_amount).toBeUndefined();
     expect(deriveFormValues("asset-financial-assessment", { original_cost:"100000", accumulated_depreciation:"60000", impairment:"5000" }).book_value).toBe("35000");
     expect(deriveFormValues("asset-sale-close", { original_cost:"100000", accumulated_depreciation:"60000", impairment:"5000", net_sale_proceeds:"40000" }).gain_loss).toBe("5000");
