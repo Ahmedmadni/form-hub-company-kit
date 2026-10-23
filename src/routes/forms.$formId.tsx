@@ -1,5 +1,5 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, ChevronDown, ChevronLeft, FileDown, Info, Printer, RotateCcw } from "lucide-react";
 import { categories, getForm, type FormField, type FormSection } from "@/lib/forms";
 import { workflowsForForm } from "@/lib/workflows";
@@ -10,6 +10,7 @@ import tyreLight from "@/assets/letterhead-tyre-light.png.asset.json";
 import { Button } from "@/components/ui/button";
 import { localizedHRForm, type HRLanguage } from "@/lib/hr-localization";
 import { deriveFormValues, isDerivedField, isMoneyField, tableMoneyColumn, completeItemRow, SAR_SYMBOL } from "@/lib/form-calculations";
+import { isAutoNumberedForm, numberingConfig, reserveDocumentNumber } from "@/lib/document-numbering";
 
 export const Route = createFileRoute("/forms/$formId")({
   loader: ({ params }) => {
@@ -97,21 +98,40 @@ function FormPage() {
   const policy = policyForForm(form.id);
   const [values, setValues] = useState<Values>({});
   const sheetsRef = useRef<HTMLDivElement>(null);
+  const numberReservationRef = useRef<{ formId: string; number: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = (name: string, value: unknown) => setValues((s) => ({ ...s, [name]: value }));
   const calculated = useMemo(() => deriveFormValues(form.id, values), [form.id, values]);
   const effectiveValues = { ...values, ...calculated };
   const english = form.category === "hr" && language === "en";
+  const autoNumbered = isAutoNumberedForm(form.id);
+  const numberConfig = numberingConfig(form.id);
   const pages = [form.sections.filter((s) => s.page !== 2), form.sections.filter((s) => s.page === 2)];
   const detailsCount = pages[0]?.length ?? 0;
+
+  useEffect(() => {
+    if (!isAutoNumberedForm(form.id)) return;
+    if (numberReservationRef.current?.formId === form.id) return;
+    const number = reserveDocumentNumber(form.id);
+    numberReservationRef.current = { formId: form.id, number };
+    setValues((current) => current.request_number ? current : { ...current, request_number: number });
+  }, [form.id]);
+
+  const clearForm = () => setValues((current) => autoNumbered && current.request_number ? { request_number: current.request_number } : {});
+
   const download = async () => {
     const sheets = sheetsRef.current;
     if (!sheets || busy) return;
     setBusy(true); setError("");
     try {
+      if (autoNumbered && !values.request_number) {
+        const number = reserveDocumentNumber(form.id);
+        numberReservationRef.current = { formId: form.id, number };
+        setValues((current) => ({ ...current, request_number: number }));
+      }
       const { exportFillablePdf } = await import("@/lib/fillable-pdf");
-      await exportFillablePdf(sheets, `${form.title}_${form.code}.pdf`);
+      await exportFillablePdf(sheets, `${form.title}_${form.code}_${String(effectiveValues.request_number ?? values.request_number ?? "draft")}.pdf`);
     } catch (e) {
       console.error(e); setError("تعذّر إنشاء ملف PDF، حاول مرة أخرى.");
     } finally { setBusy(false); }
@@ -191,7 +211,7 @@ function FormPage() {
       <Button asChild variant="ghost" size="sm"><Link to="/"><ArrowRight />العودة للنماذج</Link></Button>
       <div className="flex flex-wrap gap-2">
         {form.category === "hr" && <Button variant="outline" aria-label="تغيير لغة نموذج الموارد البشرية" onClick={() => setLanguage((current) => current === "ar" ? "en" : "ar")}>{english ? "العربية" : "English"}</Button>}
-        <Button variant="outline" size="icon" title="مسح الحقول" aria-label="مسح الحقول" onClick={() => setValues({})}><RotateCcw /></Button>
+        <Button variant="outline" size="icon" title="مسح الحقول" aria-label="مسح الحقول" onClick={clearForm}><RotateCcw /></Button>
         <Button variant="outline" disabled={busy} onClick={download}><FileDown />{busy ? "جارٍ التجهيز..." : "تنزيل PDF لاستكماله إلكترونيًا"}</Button>
         <Button size="icon" title="طباعة" aria-label="طباعة" onClick={() => window.print()}><Printer /></Button>
       </div>
@@ -210,9 +230,8 @@ function FormPage() {
         </div>
         <main className="document-body">
           <div className={`form-meta form-grid ${pageIndex === 1 ? "review-meta" : ""}`}>
-            <Field field={textField("request_number", form.id === "payment-request" ? "رقم طلب الصرف" : form.id === "purchase-order" ? "رقم أمر الشراء" : form.id === "price-quotation" ? "رقم العرض" : form.id === "internal-memo" ? "رقم المذكرة" : english ? "Request Reference" : "رقم الطلب")} values={values} set={set} />
-            {pageIndex === 0 && <><Field field={{ name: "request_date", label: english ? "Request date" : "تاريخ الطلب", type: "date" }} values={effectiveValues} set={set} />
-            <Field field={{ name: "priority", label: english ? "Priority" : "الأولوية", type: "select", options: ["عادي", "عاجل"], optionsEn: english ? ["Normal","Urgent"] : undefined }} values={effectiveValues} set={set} /></>}
+            <Field field={{ ...textField("request_number", numberConfig ? (english ? numberConfig.labelEn : numberConfig.label) : form.id === "internal-memo" ? (english ? "Memo Reference" : "رقم المذكرة") : english ? "Request Reference" : "رقم الطلب"), readOnly: autoNumbered }} values={effectiveValues} set={set} />
+            {pageIndex === 0 && <Field field={{ name: "request_date", label: english ? "Request date" : "تاريخ الطلب", type: "date" }} values={effectiveValues} set={set} />}
           </div>
           {pageIndex === 0 ? sections.map(renderSection) : <>
             {sections.filter((s) => !s.approval).map((s, i) => renderSection(s, detailsCount + i))}
