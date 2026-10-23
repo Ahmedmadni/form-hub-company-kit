@@ -10,8 +10,14 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as WorkflowsRouteImport } from './routes/workflows'
 import { Route as FormsFormIdRouteImport } from './routes/forms.$formId'
 
+const WorkflowsRoute = WorkflowsRouteImport.update({
+  id: '/workflows',
+  path: '/workflows',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -25,6 +31,7 @@ const FormsFormIdRoute = FormsFormIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/workflows': typeof WorkflowsRoute
   '/forms/$formId': typeof FormsFormIdRoute
 }
 export interface FileRoutesByTo {
@@ -38,14 +45,15 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/forms/$formId'
+  fullPaths: '/' | '/workflows' | '/forms/$formId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/forms/$formId'
-  id: '__root__' | '/' | '/forms/$formId'
+  to: '/' | '/workflows' | '/forms/$formId'
+  id: '__root__' | '/' | '/workflows' | '/forms/$formId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  WorkflowsRoute: typeof WorkflowsRoute
   FormsFormIdRoute: typeof FormsFormIdRoute
 }
 
@@ -56,6 +64,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workflows': {
+      id: '/workflows'
+      path: '/workflows'
+      fullPath: '/workflows'
+      preLoaderRoute: typeof WorkflowsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forms/$formId': {
@@ -70,6 +85,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  WorkflowsRoute: WorkflowsRoute,
   FormsFormIdRoute: FormsFormIdRoute,
 }
 export const routeTree = rootRouteImport
