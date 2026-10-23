@@ -8,27 +8,34 @@ const monetaryNames = new Set([
   "accumulated_depreciation", "impairment", "book_value", "appraised_value", "offer_value",
   "sale_price", "net_sale_proceeds", "gain_loss", "estimated_market_value", "estimated_salvage",
   "total_estimate", "capitalized_cost", "purchase_price", "payment_amount", "balance_due",
+  "basic_salary", "housing_allowance", "transport_allowance", "other_allowances", "total_wage",
+  "budgeted_salary", "recruitment_budget", "approved_price", "collected", "approved_amount",
+  "refund", "reimbursement", "limit", "requested", "previous_balance", "loans", "custody_due",
+  "lawful_deductions", "net_settlement", "unpaid_wages", "leave_due", "eosb", "other_entitlements",
+  "estimated_damage", "parts", "labor", "total_estimate", "purchase_price", "transport",
+  "installation", "other_direct", "capitalized_cost", "net_proceeds", "expected_gain_loss",
+  "sale_price", "vat", "completion_percent",
 ]);
 export function isMoneyField(field: FormField): boolean {
   if (field.type !== "number") return false;
   if (field.monetary !== undefined) return field.monetary;
-  if (["vat_rate", "useful_life", "employee_id", "days", "installments", "hours", "quantity", "count"].includes(field.name)) return false;
-  if (/عدد|كمية|الكمية|ساعة|ساعات|أيام|مدة|نسبة|%|كيلومتر|المسافة|الوزن|الوحدات|years|days|hours|quantity|count|percentage/i.test(field.label)) return false;
+  if (["vat_rate", "useful_life", "employee_id", "days", "installments", "hours", "quantity", "count", "headcount", "total_experience", "relevant_experience", "graduation_year", "odometer", "meter", "cargo_weight", "distance", "fuel", "requested_quantity", "reference_consumption", "completion_percent"].includes(field.name)) return false;
+  if (/عدد|كمية|الكمية|ساعة|ساعات|أيام|مدة|نسبة|%|كيلومتر|المسافة|الوزن|الوحدات|years|days|hours|quantity|count|percentage|headcount/i.test(field.label)) return false;
   return /\(ر\.س\)|\(SAR\)|أجر |أجرة|راتب|مبلغ|تكلفة|قيمة (?!مئوية)|حصيلة|تعويضات|حسميات/.test(field.label) || monetaryNames.has(field.name);
 }
 
 const n = (value: unknown): number | undefined => {
-  const text = typeof value === "string" || typeof value === "number" ? String(value).trim().replace(/,/g,"") : "";
+  const text = typeof value === "string" || typeof value === "number" ? String(value).trim().replace(/,/g, "") : "";
   if (!text || !/^-?\d+(\.\d+)?$/.test(text)) return undefined;
   const parsed = Number(text);
   return Number.isFinite(parsed) ? parsed : undefined;
 };
 const roundMoney = (value: number) => String(Math.round((value + Number.EPSILON) * 100) / 100);
-export type FormInputValues = Readonly<Record<string,unknown>>;
+export type FormInputValues = Readonly<Record<string, unknown>>;
 
 /** Arithmetic only: never determine legal entitlement, VAT tax treatment or final payment authorization. */
-export function deriveFormValues(formId: string, input: FormInputValues): Record<string,string> {
-  const result: Record<string,string> = {};
+export function deriveFormValues(formId: string, input: FormInputValues): Record<string, string> {
+  const result: Record<string, string> = {};
   const get = (key: string) => n(result[key] ?? input[key]);
   const calculate = (key: string, dependencies: string[], op: (...values: number[]) => number) => {
     const values = dependencies.map(get);
@@ -37,42 +44,70 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
       if (Number.isFinite(value)) result[key] = roundMoney(value);
     }
   };
-  if (formId === "expense-settlement") calculate("detail_22", ["detail_1","detail_2"], (spent,approved) => spent-approved);
-  if (formId === "business-trip") calculate("total", ["travel_cost","housing_cost","allowance"], (a,b,c) => a+b+c);
-  if (formId === "cash-advance") calculate("installment_amount", ["amount","installments"], (amount, installments) => installments > 0 ? amount/installments : NaN);
-  if (["asset-financial-assessment","asset-sale-close","asset-sale"].includes(formId)) {
-    calculate("book_value", ["original_cost","accumulated_depreciation","impairment"], (a,b,c) => a-b-c);
+
+  if (formId === "expense-settlement") {
+    calculate("difference", ["advanced_amount", "approved_amount"], (advanced, approved) => advanced - approved);
+    calculate("refund", ["advanced_amount", "approved_amount"], (advanced, approved) => Math.max(advanced - approved, 0));
+    calculate("reimbursement", ["advanced_amount", "approved_amount"], (advanced, approved) => Math.max(approved - advanced, 0));
   }
-  if (formId === "asset-sale-close") calculate("gain_loss", ["net_sale_proceeds","book_value"], (a,b) => a-b);
-  if (formId === "purchase-order" || formId === "price-quotation") {
+  if (formId === "business-trip") calculate("total", ["travel_cost", "housing_cost", "allowance"], (a, b, c) => a + b + c);
+  if (formId === "cash-advance") calculate("installment_amount", ["amount", "installments"], (amount, installments) => installments > 0 ? amount / installments : NaN);
+
+  if (["asset-financial-assessment", "asset-sale-close"].includes(formId)) {
+    calculate("book_value", ["original_cost", "accumulated_depreciation", "impairment"], (a, b, c) => a - b - c);
+  }
+  if (formId === "asset-financial-assessment") calculate("expected_gain_loss", ["estimated_value", "book_value"], (value, book) => value - book);
+  if (formId === "asset-sale-close") calculate("gain_loss", ["net_proceeds", "book_value"], (a, b) => a - b);
+  if (formId === "asset-maintenance") calculate("total", ["parts", "labor"], (a, b) => a + b);
+  if (formId === "asset-acquisition") calculate("capitalized_cost", ["purchase_price", "transport", "installation", "other_direct"], (a, b, c, d) => a + b + c + d);
+
+  if (["purchase-order", "price-quotation"].includes(formId)) {
     const rows = input.items;
     if (Array.isArray(rows)) {
       const valid = rows.filter((row): row is string[] => Array.isArray(row) && row.some((v) => String(v).trim() !== ""));
       if (valid.length && valid.every((row) => n(row[2]) !== undefined && n(row[3]) !== undefined)) {
-        result.subtotal = roundMoney(valid.reduce((sum,row) => sum + n(row[2])! * n(row[3])!, 0));
+        result.subtotal = roundMoney(valid.reduce((sum, row) => sum + n(row[2])! * n(row[3])!, 0));
       }
     }
     const subtotal = get("subtotal");
     const discount = get("discount") ?? 0;
-    const vat = get("vat_rate");
-    if (subtotal !== undefined && vat !== undefined && subtotal >= discount) {
-      result.vat_amount = roundMoney((subtotal-discount)*vat/100);
-      result.total=roundMoney(subtotal-discount+Number(result.vat_amount));
+    const vatRate = get("vat_rate");
+    if (subtotal !== undefined && vatRate !== undefined && subtotal >= discount) {
+      result.vat_amount = roundMoney((subtotal - discount) * vatRate / 100);
+      result.total = roundMoney(subtotal - discount + Number(result.vat_amount));
     }
   }
-  if (formId === "job-offer") calculate("hr_3_8", ["hr_3_5","hr_3_6","hr_3_7"], (a,b,c) => a+b+c);
-  if (formId === "final-settlement") calculate("hr_11_8", ["hr_11_3","hr_11_4","hr_11_5","hr_11_6","hr_11_7"], (a,b,c,d,e) => a+b+c+d-e);
+
+  if (formId === "purchase-request") {
+    const rows = input.items;
+    if (Array.isArray(rows)) {
+      const valid = rows.filter((row): row is string[] => Array.isArray(row) && row.some((v) => String(v).trim() !== ""));
+      if (valid.length && valid.every((row) => n(row[2]) !== undefined && n(row[3]) !== undefined)) {
+        result.estimated_total = roundMoney(valid.reduce((sum, row) => sum + n(row[2])! * n(row[3])!, 0));
+      }
+    }
+  }
+
+  if (formId === "job-offer") calculate("total_wage", ["basic_salary", "housing_allowance", "transport_allowance", "other_allowances"], (a, b, c, d) => a + b + c + d);
+  if (formId === "final-settlement") calculate("net_settlement", ["unpaid_wages", "leave_due", "eosb", "other_entitlements", "loans", "custody_due", "lawful_deductions"], (a, b, c, d, e, f, g) => a + b + c + d - e - f - g);
+
   return result;
 }
 
 export function isDerivedField(formId: string, name: string): boolean {
-  const map: Record<string,string[]> = {
-    "business-trip":["total"], "cash-advance":["installment_amount"], "expense-settlement":["detail_22"],
-    "asset-financial-assessment":["book_value"], "asset-sale":["book_value"],
-    "asset-sale-close":["book_value","gain_loss"],
-    "purchase-order":["subtotal","vat_amount","total"],
-    "price-quotation":["subtotal","vat_amount","total"],
-    "job-offer":["hr_3_8"], "final-settlement":["hr_11_8"],
+  const map: Record<string, string[]> = {
+    "business-trip": ["total"],
+    "cash-advance": ["installment_amount"],
+    "expense-settlement": ["difference", "refund", "reimbursement"],
+    "asset-financial-assessment": ["book_value", "expected_gain_loss"],
+    "asset-sale-close": ["book_value", "gain_loss"],
+    "asset-acquisition": ["capitalized_cost"],
+    "asset-maintenance": ["total"],
+    "purchase-request": ["estimated_total"],
+    "purchase-order": ["subtotal", "vat_amount", "total"],
+    "price-quotation": ["subtotal", "vat_amount", "total"],
+    "job-offer": ["total_wage"],
+    "final-settlement": ["net_settlement"],
   };
   return map[formId]?.includes(name) ?? false;
 }
@@ -88,7 +123,7 @@ export function completeItemRow(columns: readonly string[], row: readonly string
   if (qtyIndex >= 0 && unitIndex >= 0 && totalIndex >= 0) {
     const qty = n(row[qtyIndex]);
     const unit = n(row[unitIndex]);
-    next[totalIndex] = qty !== undefined && unit !== undefined ? roundMoney(qty*unit) : "";
+    next[totalIndex] = qty !== undefined && unit !== undefined ? roundMoney(qty * unit) : "";
   }
   return next;
 }
