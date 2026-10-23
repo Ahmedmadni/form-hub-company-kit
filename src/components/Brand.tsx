@@ -1,4 +1,6 @@
 import type React from "react";
+import { Link } from "@tanstack/react-router";
+import { Layers3, Workflow } from "lucide-react";
 import logo from "@/assets/alostool-logo.png.asset.json";
 
 export function Wordmark({ className = "h-[30mm]" }: { className?: string }) {
@@ -7,12 +9,25 @@ export function Wordmark({ className = "h-[30mm]" }: { className?: string }) {
 
 export function AppHeader() {
   return (
-    <header className="no-print border-b-2 border-gold bg-card">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-2">
-        <a href="/" className="flex items-center gap-3">
-          <img src={logo.url} alt="شعار الأسطول الآلي" className="h-14 w-auto" />
-        </a>
-        <span className="font-heading text-sm font-semibold text-charcoal">منصة النماذج الإدارية</span>
+    <header className="no-print app-header">
+      <div className="app-header-inner">
+        <Link to="/" className="app-brand-link" aria-label="الأسطول الآلي — مكتبة النماذج">
+          <img src={logo.url} alt="شعار الأسطول الآلي" className="app-brand-logo" />
+          <span className="app-brand-name">
+            <strong>الأسطول الآلي</strong>
+            <small>منصة النماذج الإدارية</small>
+          </span>
+        </Link>
+        <nav className="app-main-nav" aria-label="التنقل الرئيسي">
+          <Link to="/" activeOptions={{ exact: true }} className="app-nav-link">
+            <Layers3 size={17} aria-hidden="true" />
+            <span>مكتبة النماذج</span>
+          </Link>
+          <Link to="/workflows" className="app-nav-link">
+            <Workflow size={17} aria-hidden="true" />
+            <span>مسارات المعاملات</span>
+          </Link>
+        </nav>
       </div>
     </header>
   );
