@@ -114,16 +114,32 @@ export function canStartStep(workflow: Workflow, stepId: string, completed: Read
  * Never distribute a full combined form/document to actors outside its readers.
  * Do not call this a security check when run in an unauthenticated browser.
  */
+/**
+ * Explicit output field allowlists. Never accept an allowlist supplied by
+ * a browser/client, since that would let callers expose restricted fields.
+ * Unknown workflows and unknown stage fields produce an empty document.
+ */
+export const packetFieldAllowlist: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  "asset-sale": {
+    request: ["asset_number", "asset_name", "asset_category", "serial_number", "location", "custodian", "current_status", "reason", "reason_details"],
+    inspection: ["asset_number", "asset_name", "condition", "hours", "defects", "repair_feasibility", "technical_opinion", "technical_reason"],
+    recommendation: ["asset_number", "technical_report_ref", "recommended_action", "technical_summary", "recommendation"],
+    financial: ["asset_number", "asset_name", "recommendation_ref", "original_cost", "accumulated_depreciation", "impairment", "book_value", "estimated_market_value", "accounting_effect"],
+    authorization: ["asset_number", "asset_name", "original_cost", "accumulated_depreciation", "book_value", "offer_value", "sale_method", "buyer", "buyer_id", "offers_reference", "sale_justification"],
+    sale: ["asset_number", "asset_name", "sale_approval_ref", "buyer", "buyer_cr", "buyer_contact", "sale_date", "sale_price", "vat_amount", "total_collected", "payment_reference", "handover_date", "condition_on_handover"],
+    close: ["asset_number", "sale_record_ref", "payment_reference", "original_cost", "accumulated_depreciation", "impairment", "book_value", "net_sale_proceeds", "gain_loss", "journal_reference"],
+  },
+};
+
 export function projectWorkflowPacket(
   workflow: Workflow,
   stepId: string,
   recipient: DepartmentRole,
   stepDocuments: Readonly<Record<string, Readonly<Record<string, unknown>>>>,
-  permittedFields: Readonly<Record<string, readonly string[]>>,
 ): Record<string, unknown> | null {
   const step = workflow.steps.find((item) => item.id === stepId);
   if (!step || !step.readers.includes(recipient)) return null;
   const available = stepDocuments[stepId] ?? {};
-  const fields = permittedFields[stepId] ?? [];
+  const fields = packetFieldAllowlist[workflow.id]?.[stepId] ?? [];
   return Object.fromEntries(fields.filter((key) => Object.prototype.hasOwnProperty.call(available, key)).map((key) => [key, available[key]]));
 }
