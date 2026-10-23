@@ -56,6 +56,10 @@ describe("Detailed administrative forms", () => {
       for (const section of form.sections.filter((section) => section.approval)) {
         expect(section.fields.some((field) => field.name.endsWith("_name") && field.type === "text")).toBe(true);
         expect(section.fields.some((field) => field.name.endsWith("_capacity") && field.type === "text")).toBe(true);
+        const capacity = section.fields.find((field) => field.name.endsWith("_capacity"));
+        // A suggestion is not an already completed answer: recipients must be able to fill it.
+        expect(capacity?.defaultValue).toBeUndefined();
+        expect(capacity?.placeholder).toBe(section.title);
       }
     }
   });
