@@ -55,7 +55,7 @@ export const workflows: readonly Workflow[] = [
       },
       {
         id: "authorization", title: "اعتماد طريقة البيع وشروطه", formId: "asset-sale",
-        owner: "management", readers: ["management", "finance", "sales", "legal"], requires: ["financial"],
+        owner: "management", readers: ["management", "finance"], requires: ["financial"],
         evidence: ["الموافقة على البيع", "عرض أو مزايدة وفق السياسة"], sensitivity: "commercial",
       },
       {
