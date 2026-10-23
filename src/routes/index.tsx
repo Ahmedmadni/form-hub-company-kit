@@ -33,7 +33,7 @@ function Index() {
           <Tag>منصة داخلية للموظفين</Tag>
           <h1 className="text-3xl font-bold text-charcoal">النماذج الإدارية للشركة</h1>
           <p className="mt-2 text-muted-foreground">اختر النموذج، عبّئ بياناته، ثم اطبعه أو احفظه PDF على الورقة الرسمية.</p>
-          <Link to="/workflows" className="mt-4 inline-flex items-center rounded-md border border-gold bg-secondary px-4 py-2 text-sm font-semibold text-charcoal transition hover:bg-muted">استعراض ومحاكاة مسارات المعاملات التسعة (تجريبي)</Link>
+          <Link to="/workflows" className="mt-4 inline-flex items-center rounded-md border border-gold bg-secondary px-4 py-2 text-sm font-semibold text-charcoal transition hover:bg-muted">استعراض ومحاكاة مسارات المعاملات المختلفة (تجريبي)</Link>
           <div className="relative mt-6 max-w-md">
             <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
