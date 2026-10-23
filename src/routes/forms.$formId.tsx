@@ -131,9 +131,9 @@ function FormPage() {
       </div>
       {(conditionalReviews[form.id]?.length ?? 0) > 0 && <div className="mt-3 rounded-md bg-secondary px-3 py-2">
         <h3 className="mb-1 text-xs font-semibold">استثناءات ومراجعات إضافية حسب حالة المعاملة</h3>
-        <ul className="list-disc pr-5 text-xs leading-6">{conditionalReviews[form.id]?.map((item) =>
-          <li key={item.trigger}><strong>{item.trigger}:</strong> {item.action} ({departmentLabels[item.owner]})</li>,
-        )}</ul>
+        <ul className="list-disc pr-5 text-xs leading-6">{conditionalReviews[form.id]?.map((item) => (
+          <li key={item.trigger}><strong>{item.trigger}:</strong> {item.action} ({departmentLabels[item.owner]})</li>
+        ))}</ul>
       </div>}
       <p className="mt-3 text-xs text-destructive">هذه قواعد وإرشادات مسار العمل، وليست نظامًا لإثبات الموافقات أو إخفاء البيانات؛ لا تشارك ملفات PDF التي تتضمن معلومات غير مصرح للمتلقي بها. تنفيذ الصلاحيات الفعلية يتطلب مصادقة وحماية على الخادم.</p>
     </section>}
