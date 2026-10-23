@@ -1,4 +1,5 @@
 import { policyForForm } from "@/lib/form-policies";
+import { additionalHRForms } from "@/lib/hr-extras";
 export type FieldType = "text" | "textarea" | "number" | "date" | "select" | "checkboxes" | "table";
 
 export interface FormField {
@@ -12,10 +13,13 @@ export interface FormField {
   rows?: number;
   defaultValue?: string;
   placeholder?: string;
+  labelEn?: string;
+  optionsEn?: string[];
 }
 
 export interface FormSection {
   title: string;
+  titleEn?: string;
   fields: FormField[];
   page?: number;
   approval?: boolean;
@@ -26,10 +30,14 @@ export interface FormDef {
   code: string;
   title: string;
   description: string;
+  descriptionEn?: string;
+  titleEn?: string;
   category: string;
   sections: FormSection[];
   signatures: string[];
+  signaturesEn?: string[];
   notice?: string;
+  noticeEn?: string;
 }
 
 export interface Category {
@@ -714,6 +722,8 @@ export const forms: FormDef[] = [
   },
 
 ];
+
+forms.push(...additionalHRForms);
 
 for (const form of forms) {
   const policy = policyForForm(form.id);
