@@ -1,3 +1,4 @@
+import { policyForForm } from "@/lib/form-policies";
 export type FieldType = "text" | "textarea" | "number" | "date" | "select" | "checkboxes" | "table";
 
 export interface FormField {
@@ -91,7 +92,7 @@ const additionalDetails: Record<string, FormField[]> = {
   "leave-request": [text("job_title", "المسمى الوظيفي"), text("work_location", "موقع العمل"), date("balance_date", "تاريخ بيان رصيد الإجازة"), text("previous_leave", "آخر إجازة / تاريخ العودة"), text("handover_reference", "مرجع محضر تسليم المهام"), text("pending_tasks", "الأعمال المعلقة والمتابعات"), text("travel_destination", "وجهة السفر (إن وجدت)"), text("contact_alternative", "وسيلة التواصل البديلة")],
   "business-trip": [text("assignment_reference", "رقم خطاب التكليف / المرجع"), text("travel_booking", "مرجع حجز السفر"), text("hotel_booking", "مرجع حجز الإقامة"), text("daily_allowance", "البدل اليومي المطلوب (ر.س)"), number("advance_amount", "السلفة المطلوبة للمهمة (ر.س)"), date("settlement_deadline", "تاريخ تقديم تسوية المصروفات"), text("companions", "المرافقون / فريق المهمة"), text("report_recipient", "الجهة المستلمة لتقرير المهمة")],
   "internal-memo": [text("project", "المشروع / موقع العمل"), text("related_policy", "السياسة / القرار المرتبط"), text("coordination", "الجهات المطلوب التنسيق معها"), text("resources", "الموارد / التكلفة المتوقعة"), text("risks", "المخاطر والآثار المحتملة"), text("success_criteria", "معيار إتمام الإجراء"), text("followup_reference", "مرجع المتابعة / سجل الإجراء"), text("response_due", "الموعد المطلوب للرد")],
-  "asset-disposal": [text("disposal_reference", "مرجع قرار الاستبعاد"), text("technical_report_ref", "مرجع تقرير الفحص"), text("disposal_cost", "التكاليف المتوقعة للاستبعاد"), text("register_status", "حالة الأصل في السجل")],
+  "asset-disposal": [text("study_request_ref", "مرجع طلب الدراسة"), text("prior_maintenance", "آخر صيانة أو عطل"), text("inspection_requested_by", "الجهة الطالبة للفحص"), text("handoff_reference", "مرجع إحالة التقرير الفني")],
   "asset-sale": [text("sale_authorization", "مرجع الموافقة على البيع"), text("buyer_contact", "بيانات التواصل مع المشتري"), text("collection_reference", "مرجع التحصيل بعد البيع"), text("handover_reference", "مرجع محضر التسليم")],
   "asset-transfer": [text("asset_register_ref", "مرجع السجل"), text("transfer_authority", "مرجع اعتماد النقل"), text("meter_reading", "قراءة العداد / ساعات التشغيل"), text("handover_reference", "مرجع التسليم")],
   "asset-acquisition": [text("warranty_expiry", "انتهاء الضمان"), text("register_reference", "مرجع التسجيل"), text("depreciation_start", "تاريخ بدء الإهلاك"), text("invoice_reference", "مرجع الفاتورة")],
@@ -715,6 +716,21 @@ export const forms: FormDef[] = [
 ];
 
 for (const form of forms) {
+  const policy = policyForForm(form.id);
+  if (!policy) throw new Error(`Missing workflow policy for form: ${form.id}`);
+
+  // Preserve each form's actual data sections, but NEVER reuse a generic
+  // approval chain. The required signoffs are explicitly defined per form.
+  const contentSections = form.sections.filter((section) => !section.approval);
+  const routedApprovals = policy.approvals.map((route, index) => approval(
+    `route_${route.id}`, route.title,
+    index === policy.approvals.length - 1
+      ? [...policy.outcomes]
+      : ["مستوفٍ للإحالة", "يحتاج استكمال", "غير موصى به"],
+    ["payment-request", "asset-sale"].includes(form.id) && index === 0,
+  ));
+  form.sections.splice(0, form.sections.length, ...contentSections, ...routedApprovals);
+
   const detailFields = additionalDetails[form.id] ?? [text("supplement_reference", "المرجع التكميلي"), text("supplement_contact", "مسؤول المتابعة"), date("supplement_due", "الموعد المتوقع"), area("supplement_notes", "ملاحظات التوثيق", 2)];
   const attachmentIndex = form.sections.findIndex((section) => section.page === 2);
   form.sections.splice(attachmentIndex, 0, { title: "البيانات التكميلية والتوثيق", fields: detailFields });

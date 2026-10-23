@@ -2,7 +2,8 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { ArrowRight, FileDown, Printer, RotateCcw } from "lucide-react";
 import { getForm, type FormField, type FormSection } from "@/lib/forms";
-import { workflowForForm } from "@/lib/workflows";
+import { workflowsForForm } from "@/lib/workflows";
+import { policyForForm, departmentLabels, informationClassLabels, conditionalReviews } from "@/lib/form-policies";
 import { AppHeader, Wordmark } from "@/components/Brand";
 import tyre from "@/assets/letterhead-tyre.png.asset.json";
 import tyreLight from "@/assets/letterhead-tyre-light.png.asset.json";
@@ -80,7 +81,8 @@ function textField(name: string, label: string): FormField { return { name, labe
 
 function FormPage() {
   const { form } = Route.useLoaderData();
-  const workflowInfo = workflowForForm(form.id);
+  const workflowContexts = workflowsForForm(form.id);
+  const policy = policyForForm(form.id);
   const [values, setValues] = useState<Values>({});
   const sheetsRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
@@ -105,8 +107,8 @@ function FormPage() {
   </section>;
   return <div className="min-h-screen bg-muted print:bg-paper">
     <AppHeader />
-    {workflowInfo && <section className="no-print mx-auto mt-4 max-w-6xl rounded-lg border border-border bg-card px-5 py-4" aria-label="تسلسل المعاملة">
-      <h2 className="font-bold text-charcoal">تسلسل المعاملة: {workflowInfo.workflow.title}</h2>
+    {workflowContexts.map((workflowInfo) => <section key={workflowInfo.workflow.id} className="no-print mx-auto mt-4 max-w-6xl rounded-lg border border-border bg-card px-5 py-4" aria-label="تسلسل المعاملة">
+      <h2 className="font-bold text-charcoal">مسار محتمل: {workflowInfo.workflow.title}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{workflowInfo.workflow.description}</p>
       <ol className="mt-3 flex flex-wrap gap-2">
         {workflowInfo.workflow.steps.map((stage, index) => <li key={stage.id}
@@ -115,8 +117,25 @@ function FormPage() {
           {index + 1}. {stage.title}
         </li>)}
       </ol>
-      <p className="mt-2 text-xs text-muted-foreground">الخطوة الحالية تتطلب: {workflowInfo.step.evidence.join("، ")}.</p>
+      <p className="mt-2 text-xs text-muted-foreground">إذا استُخدم هذا المسار، فالخطوة الحالية تتطلب: {workflowInfo.step.evidence.join("، ")}. {workflowInfo.step.when && `ولا تبدأ إلا بعد نتيجة: ${workflowInfo.step.when.anyOf.join(" أو ")}.`}</p>
       <p className="mt-2 text-xs font-semibold text-destructive">تنبيه: هذا العرض يشرح التسلسل فقط، ولا يفرض صلاحيات الوصول أو اعتماد المستندات. يجب ألا تُرسل النماذج المالية أو التجارية إلى الإدارات غير المخولة، حتى يكتمل نظام الصلاحيات الخادمي.</p>
+    </section>)}
+    {policy && <section className="no-print mx-auto my-3 max-w-6xl rounded-lg border border-border bg-card px-5 py-4" aria-label="متطلبات وموافقات النموذج">
+      <h2 className="font-bold text-charcoal">متطلبات ومسار هذا النموذج</h2>
+      <p className="mt-1 text-xs text-muted-foreground">المسؤول المختص: {departmentLabels[policy.owner]} — طبيعة المعلومات: {informationClassLabels[policy.sensitivity]}</p>
+      <p className="mt-1 text-xs text-muted-foreground">الجهات ذات العلاقة المقترحة: {policy.readers.map((role) => departmentLabels[role]).join("، ")}</p>
+      <div className="mt-3 grid gap-4 sm:grid-cols-3">
+        <div><h3 className="mb-2 text-sm font-semibold">قبل بدء الإجراء</h3><ul className="list-disc pr-5 text-xs leading-6">{policy.evidence.map((item) => <li key={item}>{item}</li>)}</ul></div>
+        <div><h3 className="mb-2 text-sm font-semibold">المراجعات والاعتمادات</h3><ol className="list-decimal pr-5 text-xs leading-6">{policy.approvals.map((item) => <li key={item.id}>{item.title}</li>)}</ol></div>
+        <div><h3 className="mb-2 text-sm font-semibold">نتائج الإجراء الممكنة</h3><ul className="list-disc pr-5 text-xs leading-6">{policy.outcomes.map((item) => <li key={item}>{item}</li>)}</ul></div>
+      </div>
+      {(conditionalReviews[form.id]?.length ?? 0) > 0 && <div className="mt-3 rounded-md bg-secondary px-3 py-2">
+        <h3 className="mb-1 text-xs font-semibold">استثناءات ومراجعات إضافية حسب حالة المعاملة</h3>
+        <ul className="list-disc pr-5 text-xs leading-6">{conditionalReviews[form.id]?.map((item) => (
+          <li key={item.trigger}><strong>{item.trigger}:</strong> {item.action} ({departmentLabels[item.owner]})</li>
+        ))}</ul>
+      </div>}
+      <p className="mt-3 text-xs text-destructive">هذه قواعد وإرشادات مسار العمل، وليست نظامًا لإثبات الموافقات أو إخفاء البيانات؛ لا تشارك ملفات PDF التي تتضمن معلومات غير مصرح للمتلقي بها. تنفيذ الصلاحيات الفعلية يتطلب مصادقة وحماية على الخادم.</p>
     </section>}
     <div className="no-print form-toolbar">
       <Button asChild variant="ghost" size="sm"><Link to="/"><ArrowRight />العودة للنماذج</Link></Button>
