@@ -15,6 +15,8 @@ export interface FormField {
   placeholder?: string;
   labelEn?: string;
   optionsEn?: string[];
+  monetary?: boolean;
+  readOnly?: boolean;
 }
 
 export interface FormSection {
