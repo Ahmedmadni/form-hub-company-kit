@@ -194,7 +194,7 @@ export const forms: FormDef[] = [
     ], signatures: ["مُعد المذكرة", "مسؤول الاستلام"], notice: "تُحفظ المذكرة ومرفقاتها ويُتابع تنفيذ التوجيهات وفق إجراءات الشركة المعتمدة.",
   },
   {
-    id: "asset-disposal", code: "AST-DP-01", title: "طلب استبعاد أصل ثابت", category: "assets",
+    id: "asset-disposal", code: "AST-DP-01", title: "طلب دراسة استبعاد أصل ثابت", category: "assets",
     description: "بدء دراسة استبعاد الأصل دون كشف بياناته المحاسبية أو المشتري للإدارة الفنية",
     sections: [requester,
       { title: "تعريف الأصل وموقعه", fields: [text("asset_number", "رقم الأصل / الملصق"), text("asset_name", "اسم الأصل"), text("asset_category", "فئة الأصل"), text("serial_number", "الرقم التسلسلي / لوحة المركبة"), text("location", "الموقع / المشروع"), text("custodian", "مسؤول العهدة"), date("purchase_date", "تاريخ الاقتناء"), date("in_service_date", "تاريخ بدء الاستخدام")] },
@@ -206,7 +206,7 @@ export const forms: FormDef[] = [
     notice: "هذا طلب بدء دراسة فقط. التقرير الفني والتوصية والتقييم المالي واعتماد التصرف تتم في مستندات منفصلة قبل أي بيع أو شطب.",
   },
   {
-    id: "asset-sale", code: "AST-SL-02", title: "طلب بيع أصل ثابت", category: "assets",
+    id: "asset-sale", code: "AST-SL-02", title: "طلب اعتماد بيع أصل ثابت", category: "assets",
     description: "طلب بيع أصل مع تقييم السعر والعروض والمراجعة المالية واعتماد البيع",
     sections: [requester,
       { title: "بيانات الأصل المعروض للبيع", fields: [text("asset_number", "رقم الأصل"), text("asset_name", "وصف الأصل / المركبة"), text("serial_number", "الرقم التسلسلي / لوحة المركبة"), text("location", "مكان الأصل"), text("custodian", "مسؤول العهدة"), date("purchase_date", "تاريخ الاقتناء")] },
