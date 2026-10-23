@@ -5,7 +5,7 @@ import { workflows, workflowsForForm } from "@/lib/workflows";
 
 describe("Independent form-by-form process routes", () => {
   it("defines a different explicit process contract for every one of the 47 forms", () => {
-    expect(forms).toHaveLength(59);
+    expect(forms).toHaveLength(61);
     expect(Object.keys(formPolicies)).toHaveLength(forms.length);
     for (const form of forms) {
       const route = policyForForm(form.id);
