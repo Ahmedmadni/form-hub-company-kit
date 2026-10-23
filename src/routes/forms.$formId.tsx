@@ -119,7 +119,7 @@ function FormPage() {
           <Wordmark className="document-logo" />
         </header>
         <div className="document-title-row">
-          <div className="document-heading"><p>شركة الأسطول الآلي — شركة مساهمة مقفلة</p><h1>{form.title}</h1>{pageIndex === 1 && <span>المراجعة والاعتماد</span>}</div>
+          <div className="document-heading"><h1>{form.title}</h1>{pageIndex === 1 && <span>المراجعة والاعتماد</span>}</div>
           <div className="document-code"><span>رمز النموذج</span><strong dir="ltr">{form.code}</strong><small>الإصدار 01</small></div>
         </div>
         <main className="document-body">
