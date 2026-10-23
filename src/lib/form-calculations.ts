@@ -28,7 +28,7 @@ export type FormInputValues = Readonly<Record<string,unknown>>;
 /** Arithmetic only: never determine legal entitlement, VAT tax treatment or final payment authorization. */
 export function deriveFormValues(formId: string, input: FormInputValues): Record<string,string> {
   const result: Record<string,string> = {};
-  const get = (key: string) => n(input[key] ?? result[key]);
+  const get = (key: string) => n(result[key] ?? input[key]);
   const calculate = (key: string, dependencies: string[], op: (...values: number[]) => number) => {
     const values = dependencies.map(get);
     if (values.every((v) => v !== undefined)) {
@@ -38,7 +38,7 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
   };
   if (formId === "business-trip") calculate("total", ["travel_cost","housing_cost","allowance"], (a,b,c) => a+b+c);
   if (formId === "cash-advance") calculate("installment_amount", ["amount","installments"], (amount, installments) => installments > 0 ? amount/installments : NaN);
-  if (["asset-financial-assessment","asset-sale-close","asset-sale","asset-disposal","asset-damage-loss"].includes(formId)) {
+  if (["asset-financial-assessment","asset-sale-close","asset-sale"].includes(formId)) {
     calculate("book_value", ["original_cost","accumulated_depreciation","impairment"], (a,b,c) => a-b-c);
   }
   if (formId === "asset-sale-close") calculate("gain_loss", ["net_sale_proceeds","book_value"], (a,b) => a-b);
@@ -55,8 +55,7 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
     const vat = get("vat_rate");
     if (subtotal !== undefined && vat !== undefined && subtotal >= discount) {
       result.vat_amount = roundMoney((subtotal-discount)*vat/100);
-      calculate("total", ["subtotal","discount","vat_amount"], (a,b,c) => a-b+c);
-      if (!result.total) result.total=roundMoney(subtotal-discount+Number(result.vat_amount));
+      result.total=roundMoney(subtotal-discount+Number(result.vat_amount));
     }
   }
   if (formId === "job-offer") calculate("hr_3_8", ["hr_3_5","hr_3_6","hr_3_7"], (a,b,c) => a+b+c);
@@ -68,7 +67,7 @@ export function isDerivedField(formId: string, name: string): boolean {
   const map: Record<string,string[]> = {
     "business-trip":["total"], "cash-advance":["installment_amount"],
     "asset-financial-assessment":["book_value"], "asset-sale":["book_value"],
-    "asset-sale-close":["book_value","gain_loss"], "asset-damage-loss":["book_value"],
+    "asset-sale-close":["book_value","gain_loss"],
     "purchase-order":["subtotal","vat_amount","total"],
     "price-quotation":["subtotal","vat_amount","total"],
     "job-offer":["hr_3_8"], "final-settlement":["hr_11_8"],
