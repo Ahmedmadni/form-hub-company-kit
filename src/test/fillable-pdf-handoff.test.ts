@@ -73,5 +73,12 @@ describe("Electronically fillable PDF handoff", () => {
     expect(forwarded.getForm().getRadioGroup("review_decision").getSelected()).toBe("option_1");
     expect(forwarded.getForm().getCheckBox("contract").isChecked()).toBe(true);
     expect(forwarded.getForm().getTextField("sign_1_signature")).toBeDefined();
+
+    // A request number printed on both pages is the same editable PDF field.
+    root.querySelectorAll<HTMLInputElement>('[data-field="request_number"]').forEach((input) => {
+      input.value = "";
+    });
+    const blankRequest = await PDFDocument.load(await buildFillablePdfBytes(root, "طلب.pdf"));
+    expect(blankRequest.getForm().getTextField("request_number").acroField.getWidgets()).toHaveLength(2);
   });
 });
