@@ -464,3 +464,33 @@
 @media (prefers-reduced-motion: reduce) {
   .form-guidance-chevron { transition: none; }
 }
+
+/* Readability pass: Arabic interface labels remain legible on phones and desktops. */
+.catalog-eyebrow, .catalog-feature-caption { font-size: 12px; }
+.catalog-hero-copy > p { font-size: 14px; }
+.catalog-primary-action, .catalog-secondary-action { font-size: 13px; }
+.catalog-feature-name, .catalog-hero-stats span { font-size: 12px; }
+.catalog-feature-name small, .catalog-hero-stats .catalog-hero-status span { font-size: 11px; }
+.catalog-search-box input { font-size: 14px; }
+.catalog-search-meta { font-size: 12px; }
+.catalog-department { font-size: 12px; }
+.catalog-department small { font-size: 11px; }
+.catalog-sidebar-footnote p { font-size: 11px; }
+.catalog-section-eyebrow, .catalog-results-header p { font-size: 12px; }
+.catalog-count, .catalog-topics button, .catalog-tool-actions select { font-size: 12px; }
+.catalog-filter-summary, .catalog-group-heading > small { font-size: 11px; }
+.catalog-group-heading h3 { font-size: 15px; }
+.catalog-group-heading p { font-size: 11px; }
+.catalog-card-content h3 { font-size: 15px; }
+.catalog-card-english { font-size: 12px; }
+.catalog-card-description { font-size: 12px; }
+.catalog-card-bottom { font-size: 11px; }
+.catalog-empty p, .catalog-empty button, .catalog-footer { font-size: 12px; }
+@media (max-width: 600px) {
+  .catalog-hero-copy > p { font-size: 12px; }
+  .catalog-primary-action, .catalog-secondary-action { font-size: 11px; }
+  .catalog-feature-name { font-size: 11px; }
+  .catalog-feature-name small { font-size: 10px; }
+  .catalog-hero-stats span { font-size: 10px; }
+  .catalog-search-box input { font-size: 12px; }
+}
