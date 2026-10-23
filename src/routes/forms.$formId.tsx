@@ -34,7 +34,7 @@ function Field({ field: f, values, set }: FieldProps) {
     const multiple = f.type === "checkboxes";
     const selected = Array.isArray(value) ? value : [];
     return <fieldset className="form-field form-field-full">
-      <legend>{f.label} <small>{f.optionsEn ? (multiple ? "(Select any applicable)" : "(Select one)") : (multiple ? "(يمكن اختيار أكثر من مستند)" : "(حدد خيارًا واحدًا)")}</small></legend>
+      <legend>{f.label} <small>{f.labelEn ? (multiple ? "(Select any applicable)" : "(Select one)") : (multiple ? "(يمكن اختيار أكثر من مستند)" : "(حدد خيارًا واحدًا)")}</small></legend>
       <div className={`form-choices ${(f.options?.length ?? 0) > 10 ? "form-choices-dense" : ""}`}>
         {(f.options ?? []).map((option, i) => <label key={option} className="form-option">
           <input type={multiple ? "checkbox" : "radio"} name={f.name}
@@ -42,7 +42,7 @@ function Field({ field: f, values, set }: FieldProps) {
             data-checkbox={multiple ? `${f.name}_${i + 1}` : undefined}
             checked={multiple ? selected.includes(option) : value === option}
             onChange={() => set(f.name, multiple ? selected.includes(option) ? selected.filter((o) => o !== option) : [...selected, option] : option)} />
-          <span>{f.optionsEn?.[i] ?? option}</span>
+          <span>{f.labelEn ? (f.optionsEn?.[i] ?? option) : option}</span>
         </label>)}
       </div>
     </fieldset>;
