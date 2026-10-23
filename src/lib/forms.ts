@@ -10,6 +10,7 @@ export interface FormField {
   compact?: boolean;
   rows?: number;
   defaultValue?: string;
+  placeholder?: string;
 }
 
 export interface FormSection {
@@ -71,7 +72,7 @@ const approval = (name: string, title: string, options = ["موافقة", "مو�
   ...(amount ? [number(`${name}_amount`, "المبلغ الموصى به (ر.س)")] : []),
   choice(`${name}_decision`, "القرار / التوصية", options),
   area(`${name}_notes`, "الملاحظات والتوجيهات", 2),
-  text(`${name}_name`, "اسم الموقّع"), { ...text(`${name}_capacity`, "صفة الموقّع / المسمى الوظيفي"), defaultValue: title }, text(`${name}_signature`, "التوقيع"), date(`${name}_date`, "التاريخ"),
+  text(`${name}_name`, "اسم الموقّع"), { ...text(`${name}_capacity`, "صفة الموقّع / المسمى الوظيفي"), placeholder: title }, text(`${name}_signature`, "التوقيع"), date(`${name}_date`, "التاريخ"),
 ] });
 const financialApprovals = [
   approval("finance", "الإدارة المالية", ["مستوفٍ ومعتمد ماليًا", "يتطلب استكمالًا", "غير موصى به"], true),

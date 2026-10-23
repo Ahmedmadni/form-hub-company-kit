@@ -59,7 +59,7 @@ function Field({ field: f, values, set }: FieldProps) {
     <span>{f.label}</span>
     {f.type === "textarea" ? <textarea rows={f.rows ?? 3} data-field={f.name} data-multiline="1" value={typeof value === "string" ? value : ""} onChange={(e) => set(f.name, e.target.value)} /> :
       <input type={f.type === "date" ? "date" : "text"} inputMode={f.type === "number" ? "decimal" : undefined} dir={f.type === "number" || f.type === "date" || f.name.includes("iban") ? "ltr" : undefined}
-        data-field={f.name} value={typeof value === "string" ? value : ""} onChange={(e) => set(f.name, f.type === "number" ? e.target.value.replace(/[^0-9.,]/g, "") : e.target.value)} />}
+        data-field={f.name} placeholder={f.placeholder} value={typeof value === "string" ? value : ""} onChange={(e) => set(f.name, f.type === "number" ? e.target.value.replace(/[^0-9.,]/g, "") : e.target.value)} />}
   </label>;
 }
 
@@ -70,7 +70,7 @@ function SectionBar({ number, title }: { number: number; title: string }) {
 function Signature({ name, index, values, set }: { name: string; index: number; values: Values; set: FieldProps["set"] }) {
   return <div className="form-signature"><h3>التوثيق {index}</h3><div className="form-grid">
     <Field field={textField(`sign_${index}_name`, "اسم الموقّع")} values={values} set={set} />
-    <Field field={{ ...textField(`sign_${index}_capacity`, "صفة الموقّع / المسمى الوظيفي"), defaultValue: name }} values={values} set={set} />
+    <Field field={{ ...textField(`sign_${index}_capacity`, "صفة الموقّع / المسمى الوظيفي"), placeholder: name }} values={values} set={set} />
     <Field field={textField(`sign_${index}_signature`, "التوقيع")} values={values} set={set} />
     <Field field={{ name: `sign_${index}_date`, label: "التاريخ", type: "date" }} values={values} set={set} />
   </div></div>;
@@ -107,7 +107,7 @@ function FormPage() {
       <Button asChild variant="ghost" size="sm"><Link to="/"><ArrowRight />العودة للنماذج</Link></Button>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="icon" title="مسح الحقول" aria-label="مسح الحقول" onClick={() => setValues({})}><RotateCcw /></Button>
-        <Button variant="outline" disabled={busy} onClick={download}><FileDown />{busy ? "جارٍ التجهيز..." : "تنزيل PDF قابل للتعبئة"}</Button>
+        <Button variant="outline" disabled={busy} onClick={download}><FileDown />{busy ? "جارٍ التجهيز..." : "تنزيل PDF لاستكماله إلكترونيًا"}</Button>
         <Button size="icon" title="طباعة" aria-label="طباعة" onClick={() => window.print()}><Printer /></Button>
       </div>
       {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}

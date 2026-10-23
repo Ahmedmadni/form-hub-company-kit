@@ -31,11 +31,14 @@ function brandFontCss() {
 }
 
 /**
- * Renders the on-screen letterhead sheet as the PDF page artwork, then places
- * real AcroForm fields exactly over every element marked data-field / data-radio.
- * Completed entries are captured with browser-shaped Arabic; empty cells become widgets.
+ * Build a real interactive AcroForm, not just a printable screenshot.
+ *
+ * Previously completed values remain visible in the rendered page artwork
+ * (preserving Arabic shaping). Every unanswered text field, signature text
+ * box, table cell, radio group and checkbox becomes an editable PDF widget.
+ * The same saved PDF can be passed between reviewers without reprinting it.
  */
-export async function exportFillablePdf(sheet: HTMLElement, filename: string) {
+export async function buildFillablePdfBytes(sheet: HTMLElement, filename: string): Promise<Uint8Array> {
   const pages = sheet.matches("[data-pdf-page]") ? [sheet] : [...sheet.querySelectorAll<HTMLElement>("[data-pdf-page]")];
   if (!pages.length) throw new Error("No document pages found");
   const pdf = await PDFDocument.create();
@@ -99,17 +102,29 @@ export async function exportFillablePdf(sheet: HTMLElement, filename: string) {
         form.createCheckBox(name).addToPage(page, { ...toPdf(el), borderWidth: 0.7, borderColor: rgb(0.23, 0.23, 0.23) });
       }
     }
-    pdf.catalog.getOrCreateAcroForm().dict.set(PDFName.of("NeedAppearances"), PDFBool.True);
-    const bytes = await pdf.save();
-    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    // Let a PDF viewer regenerate appearances for values typed by the next party.
+    // In particular, do not flatten the AcroForm or serialize blank cells as artwork.
+    if (form.getFields().length > 0) {
+      pdf.catalog.getOrCreateAcroForm().dict.set(PDFName.of("NeedAppearances"), PDFBool.True);
+    }
+    return await pdf.save();
   } finally {
     sheet.classList.remove(CAPTURE);
     hiddenControls.forEach((el) => el.classList.remove("pdf-empty-choice"));
     selectedLabels.forEach((el) => el.classList.remove("pdf-selected-radio", "pdf-selected-checkbox"));
+  }
+}
+
+/** Download the interactive document; never flatten it while sending it onward. */
+export async function exportFillablePdf(sheet: HTMLElement, filename: string): Promise<void> {
+  const bytes = await buildFillablePdfBytes(sheet, filename);
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
 }
