@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { forms } from "@/lib/forms";
-import { formPolicies, policyForForm } from "@/lib/form-policies";
+import { conditionalReviews, formPolicies, policyForForm } from "@/lib/form-policies";
 import { workflows, workflowsForForm } from "@/lib/workflows";
 
 describe("Independent form-by-form process routes", () => {
@@ -43,6 +43,22 @@ describe("Independent form-by-form process routes", () => {
     expect(policyForForm("asset-financial-assessment")?.sensitivity).toBe("financial");
     expect(policyForForm("asset-technical-report")?.sensitivity).toBe("internal");
     expect(policyForForm("salary-certificate")?.sensitivity).toBe("personal");
+  });
+
+  it("models exceptional escalations only for the forms where they matter", () => {
+    const ids = new Set(forms.map((form) => form.id));
+    for (const [id, reviews] of Object.entries(conditionalReviews)) {
+      expect(ids.has(id)).toBe(true);
+      expect(reviews.length).toBeGreaterThan(0);
+      for (const rule of reviews) {
+        expect(rule.trigger.length).toBeGreaterThan(8);
+        expect(rule.action.length).toBeGreaterThan(8);
+        expect(formPolicies[id]?.readers.includes(rule.owner) ||
+          ["finance", "legal", "management", "technical", "hse"].includes(rule.owner)).toBe(true);
+      }
+    }
+    expect(conditionalReviews["asset-maintenance"]?.[0]?.owner).toBe("finance");
+    expect(conditionalReviews["meeting-minutes"]).toBeUndefined();
   });
 
   it("permits one form to participate in different transaction contexts", () => {
