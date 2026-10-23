@@ -36,9 +36,9 @@ describe("domain calculations", () => {
     expect(deriveFormValues("asset-maintenance", { parts: "1200", labor: "800" }).total).toBe("2000");
   });
 
-  it("uses the Saudi Riyal symbol for explicit monetary fields", () => {
+  it("uses the Saudi Riyal sign code for explicit monetary fields", () => {
     const field: FormField = { name: "total_wage", label: "إجمالي الأجر (ر.س)", type: "number", monetary: true };
     expect(isMoneyField(field)).toBe(true);
-    expect(SAR_SYMBOL).toBe("₁");
+    expect(SAR_SYMBOL.codePointAt(0)).toBe(0x20c1);
   });
 });
