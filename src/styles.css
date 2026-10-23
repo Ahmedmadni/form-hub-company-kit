@@ -123,10 +123,11 @@
 .form-workspace { overflow-x: auto; padding: 0 16px 32px; }
 .form-pages { width: 794px; margin: auto; }
 .document-sheet { width: 794px; height: 1123px; padding: 12px 46px 12px; background: var(--paper); color: var(--charcoal); box-shadow: var(--document-shadow); margin-bottom: 28px; display: flex; flex-direction: column; font-size: 10px; line-height: 1.4; }
-.document-header { position: relative; min-height: 108px; flex-shrink: 0; margin: 0 -46px 3px; }
-.letterhead-tyre { position: absolute; height: auto; object-fit: contain; pointer-events: none; }
-/* Follow the approved letterhead reference: keep the image's original soft fade. */
-.letterhead-top { top: 8px; left: 14px; width: calc(100% - 148px); height: 92px; object-fit: fill; object-position: left center; }
+.document-header { --header-art-height: 92px; position: relative; min-height: 108px; flex-shrink: 0; margin: 0 -46px 3px; }
+/* Crop the source's transparent vertical margins, not the original tyre artwork or fade. */
+.letterhead-artwork { position: absolute; overflow: hidden; pointer-events: none; }
+.letterhead-tyre { position: absolute; left: 0; top: -57.3034%; width: 100%; height: 162.9213%; max-width: none; object-fit: fill; }
+.letterhead-top { top: 12px; left: 14px; width: calc(100% - 148px); height: var(--header-art-height); }
 .document-logo { position: absolute; top: 8px; right: 24px; width: 88px; height: 96px; object-fit: contain; }
 .document-title-row { position: relative; min-height: 60px; padding: 0 134px 8px; margin-bottom: 6px; border-bottom: 2px solid var(--gold); flex-shrink: 0; }
 .document-heading { min-width: 0; text-align: center; }
@@ -196,10 +197,10 @@
 .review-sheet .form-notice { margin-top: 5px; padding-top: 3px; padding-bottom: 3px; }
 .review-sheet .document-header { margin-bottom: 3px; }
 .form-notice { font-size: 9px; border-right: 3px solid var(--gold); padding: 5px 10px; background: var(--secondary); margin-top: 10px; }
-/* The tyre band and the company's contact block occupy one aligned 80px row. */
-.document-footer { --contact-width: 255px; --contact-right: 30px; --tyre-left: 20px; --tyre-gap: 12px; --footer-row-height: 80px; --footer-row-bottom: 8px; position: relative; min-height: 96px; margin: 8px -46px 0; flex-shrink: 0; overflow: hidden; }
-.letterhead-bottom { left: var(--tyre-left); bottom: var(--footer-row-bottom); width: calc(100% - var(--tyre-left) - var(--contact-width) - var(--contact-right) - var(--tyre-gap)); height: var(--footer-row-height); object-fit: fill; object-position: left center; }
-.letterhead-contact { position: absolute; right: var(--contact-right); bottom: var(--footer-row-bottom); box-sizing: border-box; height: var(--footer-row-height); width: var(--contact-width); margin: 0; padding: 7px 0; display: flex; flex-direction: column; justify-content: center; text-align: left; background: var(--paper); }
+/* Match the visible tyre band to the contact text's height and baseline. */
+.document-footer { --contact-width: 255px; --contact-right: 30px; --tyre-left: 20px; --tyre-gap: 12px; --footer-row-height: 60px; --footer-row-bottom: 16px; position: relative; min-height: 96px; margin: 8px -46px 0; flex-shrink: 0; overflow: hidden; }
+.letterhead-bottom { left: var(--tyre-left); bottom: var(--footer-row-bottom); width: calc(100% - var(--tyre-left) - var(--contact-width) - var(--contact-right) - var(--tyre-gap)); height: var(--footer-row-height); }
+.letterhead-contact { position: absolute; right: var(--contact-right); bottom: var(--footer-row-bottom); box-sizing: border-box; height: var(--footer-row-height); width: var(--contact-width); margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: center; text-align: left; background: var(--paper); }
 .letterhead-contact p { font-family: Arial, sans-serif; font-size: 10px; line-height: 1.5; color: var(--charcoal); }
 .document-footer > span { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); font-size: 8px; line-height: 8px; color: var(--muted-foreground); }
 @media (max-width: 850px) { .form-toolbar { padding: 14px 16px; } .form-pages { margin: 0; } }
