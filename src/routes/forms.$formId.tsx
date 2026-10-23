@@ -1,6 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { ArrowRight, FileDown, Printer, RotateCcw } from "lucide-react";
+import { ArrowRight, ClipboardCheck, FileDown, Printer, RotateCcw } from "lucide-react";
+import { describePrintLayoutIssues, inspectPrintLayout } from "@/lib/print-layout";
 import { getForm, type FormField, type FormSection } from "@/lib/forms";
 import { AppHeader, Wordmark } from "@/components/Brand";
 import tyre from "@/assets/letterhead-tyre.png.asset.json";
@@ -83,12 +84,23 @@ function FormPage() {
   const sheetsRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [layoutNotice, setLayoutNotice] = useState("");
+  const checkLayout = () => {
+    const issues = sheetsRef.current ? inspectPrintLayout(sheetsRef.current) : [];
+    const message = issues.length ? describePrintLayoutIssues(issues) : "لم يُرصد تجاوز آلي لحدود الصفحات، وتظل المعاينة البصرية ضرورية.";
+    setLayoutNotice(message);
+    return issues.length ? message : "";
+  };
+  const confirmLayout = () => {
+    const warning = checkLayout();
+    return !warning || window.confirm(`${warning}\n\nهل تريد المتابعة رغم التحذير؟`);
+  };
   const set = (name: string, value: unknown) => setValues((s) => ({ ...s, [name]: value }));
   const pages = [form.sections.filter((s) => s.page !== 2), form.sections.filter((s) => s.page === 2)];
   const detailsCount = pages[0]?.length ?? 0;
   const download = async () => {
     const sheets = sheetsRef.current;
-    if (!sheets || busy) return;
+    if (!sheets || busy || !confirmLayout()) return;
     setBusy(true); setError("");
     try {
       const { exportFillablePdf } = await import("@/lib/fillable-pdf");
@@ -107,10 +119,12 @@ function FormPage() {
       <Button asChild variant="ghost" size="sm"><Link to="/"><ArrowRight />العودة للنماذج</Link></Button>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="icon" title="مسح الحقول" aria-label="مسح الحقول" onClick={() => setValues({})}><RotateCcw /></Button>
+        <Button variant="outline" size="sm" onClick={() => checkLayout()}><ClipboardCheck />فحص الطباعة</Button>
         <Button variant="outline" disabled={busy} onClick={download}><FileDown />{busy ? "جارٍ التجهيز..." : "تنزيل PDF قابل للتعبئة"}</Button>
-        <Button size="icon" title="طباعة" aria-label="طباعة" onClick={() => window.print()}><Printer /></Button>
+        <Button size="icon" title="طباعة" aria-label="طباعة" onClick={() => { if (confirmLayout()) window.print(); }}><Printer /></Button>
       </div>
       {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
+      {layoutNotice && <p role="status" className="w-full text-sm text-muted-foreground">{layoutNotice}</p>}
     </div>
     <div className="form-workspace"><div ref={sheetsRef} className="form-pages" key={form.id}>
       {pages.map((sections, pageIndex) => <div data-pdf-page className={`print-sheet document-sheet ${pageIndex === 1 ? "review-sheet" : ""}`} key={pageIndex}>
