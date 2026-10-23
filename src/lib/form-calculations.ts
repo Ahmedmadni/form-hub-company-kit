@@ -13,6 +13,7 @@ export function isMoneyField(field: FormField): boolean {
   if (field.type !== "number") return false;
   if (field.monetary !== undefined) return field.monetary;
   if (["vat_rate", "useful_life", "employee_id", "days", "installments", "hours", "quantity", "count"].includes(field.name)) return false;
+  if (/عدد|كمية|الكمية|ساعة|ساعات|أيام|مدة|نسبة|%|كيلومتر|المسافة|الوزن|الوحدات|years|days|hours|quantity|count|percentage/i.test(field.label)) return false;
   return /\(ر\.س\)|\(SAR\)|أجر |أجرة|راتب|مبلغ|تكلفة|قيمة (?!مئوية)|حصيلة|تعويضات|حسميات/.test(field.label) || monetaryNames.has(field.name);
 }
 
