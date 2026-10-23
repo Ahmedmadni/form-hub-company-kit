@@ -1,4 +1,5 @@
 import type { FormDef, FormField, FormSection } from "@/lib/forms";
+import { applyDomainSpec } from "@/lib/form-domain-specs";
 export type HRLanguage = "ar" | "en";
 const common: Record<string,string> = {
 "تعديل المدة": "Adjust leave dates",
@@ -130,95 +131,12 @@ const common: Record<string,string> = {
   "عدد الأيام المطلوبة": "Requested leave days"
 };
 const existing: Record<string, { title: string; fields: Record<string,string> }> = {
-  "leave-request": {
-    "title": "Leave Request",
-    "fields": {
-      "leave_type": "Leave type",
-      "from": "Start date",
-      "to": "End date",
-      "days": "Requested days",
-      "return_date": "Return-to-work date",
-      "leave_other": "Other leave details",
-      "substitute": "Covering employee",
-      "substitute_id": "Covering employee ID",
-      "phone": "Contact phone",
-      "address": "Contact address",
-      "handover": "Handed-over duties",
-      "reason": "Leave justification"
-    }
-  },
-  "business-trip": {
-    "title": "Business Trip Request",
-    "fields": {
-      "trip_type": "Assignment type",
-      "destination": "Destination",
-      "host": "Host contact",
-      "from": "Start date",
-      "to": "End date",
-      "days": "Trip days",
-      "return_date": "Expected return",
-      "transport": "Transport method",
-      "accommodation": "Accommodation",
-      "equipment": "Assigned vehicle or equipment",
-      "travel_cost": "Estimated travel cost",
-      "housing_cost": "Estimated accommodation cost",
-      "allowance": "Allowances",
-      "total": "Estimated total",
-      "mission": "Assignment objectives",
-      "deliverables": "Required deliverables"
-    }
-  },
-  "employee-onboarding": {
-    "title": "Employee Joining Confirmation",
-    "fields": {
-      "detail_1": "Employee name",
-      "detail_2": "Employee ID",
-      "detail_3": "Job title",
-      "detail_4": "Joining date",
-      "detail_10": "Work location",
-      "detail_11": "Line manager",
-      "detail_20": "Devices and assets received",
-      "detail_21": "Onboarding notes"
-    }
-  },
-  "overtime-request": {
-    "title": "Overtime Request",
-    "fields": {
-      "detail_1": "Employee name",
-      "detail_2": "Work date",
-      "detail_3": "Hours worked",
-      "detail_4": "Work location",
-      "detail_10": "Justification for overtime",
-      "detail_11": "Assigned duties",
-      "detail_20": "Eligibility review",
-      "detail_21": "Work authorization reference"
-    }
-  },
-  "clearance": {
-    "title": "Employee Clearance",
-    "fields": {
-      "detail_1": "Employee name",
-      "detail_2": "Employee ID",
-      "detail_3": "Last working day",
-      "detail_4": "Department",
-      "detail_10": "Returned assets and devices",
-      "detail_20": "Outstanding obligations",
-      "detail_21": "Reason for clearance"
-    }
-  },
-  "salary-certificate": {
-    "title": "Salary Certificate Request",
-    "fields": {
-      "detail_1": "Employee name",
-      "detail_2": "Employee ID",
-      "detail_3": "Addressee organization",
-      "detail_4": "Request date",
-      "detail_10": "Purpose of certificate",
-      "detail_11": "Letter language",
-      "detail_20": "Request notes",
-      "detail_21": "Delivery method"
-    }
-  }
+  "leave-request": { "title": "Leave Request", "fields": { "leave_type": "Leave type", "from": "Start date", "to": "End date", "days": "Requested days", "return_date": "Return-to-work date", "leave_other": "Other leave details", "substitute": "Covering employee", "substitute_id": "Covering employee ID", "phone": "Contact phone", "address": "Contact address", "handover": "Handed-over duties", "reason": "Leave justification" } },
+  "business-trip": { "title": "Business Trip Request", "fields": { "trip_type": "Assignment type", "destination": "Destination", "host": "Host contact", "from": "Start date", "to": "End date", "days": "Trip days", "return_date": "Expected return", "transport": "Transport method", "accommodation": "Accommodation", "equipment": "Assigned vehicle or equipment", "travel_cost": "Estimated travel cost", "housing_cost": "Estimated accommodation cost", "allowance": "Allowances", "total": "Estimated total", "mission": "Assignment objectives", "deliverables": "Required deliverables" } },
+  "employee-onboarding": { "title": "Employee Joining Confirmation", "fields": { "detail_1": "Employee name", "detail_2": "Employee ID", "detail_3": "Job title", "detail_4": "Joining date", "detail_10": "Work location", "detail_11": "Line manager", "detail_20": "Devices and assets received", "detail_21": "Onboarding notes" } },
+  "overtime-request": { "title": "Overtime Request", "fields": { "detail_1": "Employee name", "detail_2": "Work date", "detail_3": "Hours worked", "detail_4": "Work location", "detail_10": "Justification for overtime", "detail_11": "Assigned duties", "detail_20": "Eligibility review", "detail_21": "Work authorization reference" } },
+  "clearance": { "title": "Employee Clearance", "fields": { "detail_1": "Employee name", "detail_2": "Employee ID", "detail_3": "Last working day", "detail_4": "Department", "detail_10": "Returned assets and devices", "detail_20": "Outstanding obligations", "detail_21": "Reason for clearance" } },
+  "salary-certificate": { "title": "Salary Certificate Request", "fields": { "detail_1": "Employee name", "detail_2": "Employee ID", "detail_3": "Addressee organization", "detail_4": "Request date", "detail_10": "Purpose of certificate", "detail_11": "Letter language", "detail_20": "Request notes", "detail_21": "Delivery method" } }
 };
 const englishSection = (section: FormSection) => {
   const known = section.titleEn ?? common[section.title];
@@ -239,18 +157,19 @@ function enLabel(formId: string, field: FormField): string {
       field.name.endsWith("_date") ? "Approval date" :
       field.name.endsWith("_notes") ? "Review notes" : "Approved amount") : "Additional information");
 }
-export function localizedHRForm(form: FormDef, language: HRLanguage): FormDef {
-  if (form.category !== "hr" || language === "ar") return form;
+export function localizedHRForm(baseForm: FormDef, language: HRLanguage): FormDef {
+  const domainForm = applyDomainSpec(baseForm);
+  if (domainForm.category !== "hr" || language === "ar") return domainForm;
   return {
-    ...form,
-    title: form.titleEn || existing[form.id]?.title || "Human Resources Form",
-    description: form.descriptionEn || "HR administration form",
-    notice: form.noticeEn || "Administrative document: review current Saudi rules, contract terms and internal approvals before using.",
-    signatures: form.signaturesEn || form.signatures.map((x) => common[x] || "Authorized signatory"),
-    sections: form.sections.map((section) => ({
+    ...domainForm,
+    title: domainForm.titleEn || existing[domainForm.id]?.title || "Human Resources Form",
+    description: domainForm.descriptionEn || "HR administration form",
+    notice: domainForm.noticeEn || "Administrative document: review current Saudi rules, contract terms and internal approvals before using.",
+    signatures: domainForm.signaturesEn || domainForm.signatures.map((x) => common[x] || "Authorized signatory"),
+    sections: domainForm.sections.map((section) => ({
       ...section, title: englishSection(section),
       fields: section.fields.map((field) => ({
-        ...field, label: enLabel(form.id, field),
+        ...field, label: enLabel(domainForm.id, field),
         optionsEn: field.options?.map((value,i) => field.optionsEn?.[i] || common[value] || "Other / Requires translation"),
         columns: field.columns?.map((value) => common[value] || value),
         placeholder: field.placeholder ? common[field.placeholder] || "Authorized reviewer" : undefined,
