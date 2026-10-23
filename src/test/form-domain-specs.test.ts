@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { forms } from "@/lib/forms";
+import { applyDomainSpec, domainSpecIds } from "@/lib/form-domain-specs";
+import { catalogTopics } from "@/lib/catalog";
+
+describe("domain-specific form definitions", () => {
+  it("covers every catalog form with a dedicated domain definition", () => {
+    const catalogIds = new Set(catalogTopics.flatMap((topic) => topic.formIds));
+    expect(forms).toHaveLength(61);
+    expect(domainSpecIds).toHaveLength(61);
+    expect(new Set(domainSpecIds).size).toBe(61);
+    expect(new Set(domainSpecIds)).toEqual(catalogIds);
+    for (const form of forms) {
+      const specialized = applyDomainSpec(form);
+      expect(specialized.sections.length).toBeGreaterThanOrEqual(2);
+      expect(specialized.sections.flatMap((section) => section.fields).length).toBeGreaterThanOrEqual(6);
+    }
+  });
+
+  it("makes interview evaluation candidate-centric instead of using a generic priority field", () => {
+    const form = applyDomainSpec(forms.find((item) => item.id === "interview-evaluation")!);
+    const fields = form.sections.flatMap((section) => section.fields);
+    const names = new Set(fields.map((field) => field.name));
+    const labels = fields.map((field) => field.label).join(" ");
+    expect(names.has("priority")).toBe(false);
+    expect(names.has("highest_education")).toBe(true);
+    expect(names.has("certifications")).toBe(true);
+    expect(names.has("english_level")).toBe(true);
+    expect(names.has("total_experience")).toBe(true);
+    expect(names.has("relevant_experience")).toBe(true);
+    expect(names.has("communication")).toBe(true);
+    expect(names.has("teamwork")).toBe(true);
+    expect(names.has("problem_solving")).toBe(true);
+    expect(names.has("adaptability")).toBe(true);
+    expect(names.has("recommendation")).toBe(true);
+    expect(labels).toContain("المؤهلات");
+    expect(labels).toContain("اللغة الإنجليزية");
+    expect(labels).toContain("الخبرة");
+    expect(labels).toContain("المهارات");
+  });
+
+  it("keeps HR English labels available on the same specialized fields", () => {
+    const base = forms.find((item) => item.id === "interview-evaluation")!;
+    const form = applyDomainSpec(base);
+    const englishLabels = form.sections.flatMap((section) => section.fields.map((field) => field.labelEn));
+    expect(englishLabels).toContain("Education and certifications");
+    expect(englishLabels).toContain("English level");
+    expect(englishLabels).toContain("Relevant years of experience");
+    expect(englishLabels).toContain("Communication");
+  });
+});
