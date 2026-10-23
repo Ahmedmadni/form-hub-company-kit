@@ -2,14 +2,27 @@ import { describe, expect, it } from "vitest";
 import { categories, forms, getForm } from "@/lib/forms";
 
 describe("Detailed administrative forms", () => {
-  it("includes detailed fields and review sections for all forty-seven forms", () => {
-    expect(forms).toHaveLength(47);
+  it("includes detailed fields and review sections for all sixty-one forms", () => {
+    expect(forms).toHaveLength(61);
     for (const form of forms) {
       expect(form.sections.filter((s) => s.page !== 2).length).toBeGreaterThanOrEqual(3);
       expect(form.sections.filter((s) => s.approval).length).toBeGreaterThanOrEqual(1);
       expect(form.sections.flatMap((s) => s.fields).some((f) => f.type === "checkboxes")).toBe(true);
       const names = form.sections.flatMap((s) => s.fields.map((f) => f.name));
       expect(new Set(names).size).toBe(names.length);
+    }
+  });
+  it("includes recruitment, interview, discipline and termination templates with separate HR review routes", () => {
+    const hrIds = ["recruitment-requisition","interview-evaluation","job-offer","probation-evaluation",
+      "written-warning","disciplinary-hearing","mutual-termination","termination-notice",
+      "dismissal-review","resignation-acknowledgement","final-settlement","exit-interview","appointment-decision","nonrenewal-notice"];
+    for (const id of hrIds) {
+      const form = getForm(id);
+      expect(form?.category).toBe("hr");
+      expect(form?.titleEn).toBeTruthy();
+      expect(form?.sections.filter((section) => section.approval).length).toBeGreaterThan(0);
+      expect(form?.sections.some((section) => section.fields.some((field) => field.labelEn))).toBe(true);
+      expect(form?.notice).toBeTruthy();
     }
   });
   it("includes fixed asset workflow forms with accounting and approval information", () => {

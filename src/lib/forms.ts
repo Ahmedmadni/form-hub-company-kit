@@ -1,4 +1,5 @@
 import { policyForForm } from "@/lib/form-policies";
+import { additionalHRForms } from "@/lib/hr-extras";
 export type FieldType = "text" | "textarea" | "number" | "date" | "select" | "checkboxes" | "table";
 
 export interface FormField {
@@ -12,10 +13,15 @@ export interface FormField {
   rows?: number;
   defaultValue?: string;
   placeholder?: string;
+  labelEn?: string;
+  optionsEn?: string[];
+  monetary?: boolean;
+  readOnly?: boolean;
 }
 
 export interface FormSection {
   title: string;
+  titleEn?: string;
   fields: FormField[];
   page?: number;
   approval?: boolean;
@@ -26,10 +32,14 @@ export interface FormDef {
   code: string;
   title: string;
   description: string;
+  descriptionEn?: string;
+  titleEn?: string;
   category: string;
   sections: FormSection[];
   signatures: string[];
+  signaturesEn?: string[];
   notice?: string;
+  noticeEn?: string;
 }
 
 export interface Category {
@@ -84,6 +94,7 @@ const standardNotice = "تُستكمل المراجعة والاعتمادات �
 
 // Domain-specific detail is kept with each form, using the same shared document flow.
 const additionalDetails: Record<string, FormField[]> = {
+  "expense-settlement": [number("detail_22", "فرق المصروف عن المعتمد (ر.س)"), text("settlement_check_ref", "مرجع مراجعة الحسابات"), date("settlement_review_date", "تاريخ المطابقة"), area("settlement_variance_notes", "مبررات الفرق والإجراءات", 2)],
   "payment-request": [date("due_date", "تاريخ الاستحقاق"), text("invoice_reference", "رقم الفاتورة / المستند"), text("currency", "العملة"), text("budget_item", "بند الميزانية")],
   "cash-advance": [date("disbursement_date", "تاريخ الصرف المطلوب"), text("beneficiary", "اسم المستفيد"), text("previous_advance_ref", "مرجع آخر سلفة / عهدة"), text("settlement_reference", "مستند التسوية المرجعي"), text("employment_date", "تاريخ الالتحاق بالعمل"), text("other_deductions", "الاستقطاعات والالتزامات الأخرى"), text("advance_other", "تفاصيل نوع السلفة / أخرى"), text("repayment_other", "تفاصيل وسيلة السداد / أخرى")],
   "purchase-request": [text("stock_code", "رقم المادة / مرجع المخزون"), text("available_stock", "الرصيد المتاح بالمخزن"), text("budget_balance", "الرصيد المتاح للميزانية"), text("supplier_reason", "مبرر اختيار المورد المقترح"), text("delivery_window", "مواعيد / مراحل التوريد"), text("technical_contact", "مسؤول الاستلام الفني"), text("purchase_other", "تفاصيل نوع الاحتياج / أخرى"), text("alternatives", "بدائل الشراء / الاستئجار")],
@@ -714,6 +725,8 @@ export const forms: FormDef[] = [
   },
 
 ];
+
+forms.push(...additionalHRForms);
 
 for (const form of forms) {
   const policy = policyForForm(form.id);

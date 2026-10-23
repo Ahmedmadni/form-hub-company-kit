@@ -5,7 +5,7 @@ import { workflows, workflowsForForm } from "@/lib/workflows";
 
 describe("Independent form-by-form process routes", () => {
   it("defines a different explicit process contract for every one of the 47 forms", () => {
-    expect(forms).toHaveLength(47);
+    expect(forms).toHaveLength(61);
     expect(Object.keys(formPolicies)).toHaveLength(forms.length);
     for (const form of forms) {
       const route = policyForForm(form.id);
@@ -25,6 +25,16 @@ describe("Independent form-by-form process routes", () => {
     }
   });
 
+  it("keeps HR warning and termination procedures distinct from recruitment", () => {
+    const warning = policyForForm("written-warning")!;
+    const termination = policyForForm("termination-notice")!;
+    const interview = policyForForm("interview-evaluation")!;
+    expect(warning.sensitivity).toBe("restricted");
+    expect(termination.readers).toContain("legal");
+    expect(interview.approvals).toHaveLength(1);
+    expect(warning.approvals.map((step) => step.title).join(" ")).toContain("الموارد البشرية");
+    expect(termination.approvals.map((step) => step.title).join(" ")).toContain("القانونية");
+  });
   it("does not force all forms through the same fixed number of approvals", () => {
     const lengths = new Set(Object.values(formPolicies).map((policy) => policy.approvals.length));
     expect([...lengths].sort()).toEqual([1, 2, 3]);
