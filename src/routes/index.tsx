@@ -178,14 +178,14 @@ function Index() {
           </div>
         </aside>
 
-        <div className="catalog-content" aria-live="polite">
+        <div className="catalog-content">
           <div className="catalog-results-header">
             <div>
               <span className="catalog-section-eyebrow"><SlidersHorizontal size={15} aria-hidden="true" /> تصفّح المكتبة</span>
               <h2>{selectedCategory ? departmentNames[selectedCategory.id] : "جميع نماذج الشركة"}</h2>
               <p>{selectedCategory?.description ?? "اختَر الإدارة أو التخصص للوصول إلى النموذج الذي تحتاجه."}</p>
             </div>
-            <span className="catalog-count"><strong>{results.length}</strong> نتيجة</span>
+            <span className="catalog-count" aria-live="polite" aria-atomic="true"><strong>{results.length}</strong> نتيجة</span>
           </div>
 
           {topics.length > 0 && <div className="catalog-topics" aria-label="التخصصات الفرعية">
