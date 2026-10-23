@@ -226,7 +226,7 @@ export function localizedHRForm(form: FormDef, language: HRLanguage): FormDef {
       ...section, title: englishSection(section),
       fields: section.fields.map((field) => ({
         ...field, label: enLabel(form.id, field),
-        options: field.options?.map((value,i) => field.optionsEn?.[i] || common[value] || "Other / Requires translation"),
+        optionsEn: field.options?.map((value,i) => field.optionsEn?.[i] || common[value] || "Other / Requires translation"),
         columns: field.columns?.map((value) => common[value] || value),
         placeholder: field.placeholder ? common[field.placeholder] || "Authorized reviewer" : undefined,
       })),
