@@ -1,5 +1,5 @@
 import type { DepartmentRole, Workflow, WorkflowStep } from "@/lib/workflows";
-import { canViewField } from "@/lib/form-access";
+import { canViewApproval, canViewField } from "@/lib/form-access";
 import { formPolicies } from "@/lib/form-policies";
 import type { WorkflowSnapshot } from "@/lib/workflow-engine";
 
@@ -83,5 +83,7 @@ export function workflowRoleView(
 
 /** Identify a role's approval responsibility for the current form. */
 export function roleCanApproveForm(formId: string, role: DepartmentRole): boolean {
-  return formPolicies[formId]?.owner === role || formPolicies[formId]?.approvals.some((approval) => approval.owner === role) === true;
+  const policy = formPolicies[formId];
+  if (!policy) return false;
+  return policy.owner === role || policy.approvals.some((approval) => canViewApproval(approval.title, role));
 }
