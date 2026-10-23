@@ -1,6 +1,24 @@
 import type { FormDef, FormField, FormSection } from "@/lib/forms";
 export type HRLanguage = "ar" | "en";
 const common: Record<string,string> = {
+"تعديل المدة": "Adjust leave dates",
+"اعتماد وانتداب": "Approve assignment",
+"مباشرة": "Joined duty",
+"تأجيل": "Postpone",
+"اعتماد ساعات": "Approve hours",
+"إخلاء": "Clearance approved",
+"التزامات متبقية": "Outstanding obligations",
+"إصدار تعريف": "Issue certificate",
+"طلب تحديث": "Request update",
+"إقفال": "Close",
+"تعيين": "Appoint",
+"إعادة للتحقق": "Return for verification",
+"المدير المباشر — تنظيم العمل": "Line manager — Work coverage",
+"الموارد البشرية — اعتماد الرصيد": "HR — Leave balance check",
+"الموارد البشرية — مراجعة الشاغر": "HR — Vacancy review",
+"المواد الرئيسية": "Main materials",
+"التوثيق": "Acknowledgement",
+"مُعد النموذج": "Prepared by",
   "بيانات الطلب": "Requester Information",
   "البيانات الأساسية": "Basic Information",
   "التفاصيل التشغيلية": "Operational Details",
@@ -202,8 +220,14 @@ const existing: Record<string, { title: string; fields: Record<string,string> }>
     }
   }
 };
-const englishSection = (section: FormSection) => section.titleEn || common[section.title] ||
-  (/الاعتماد|المراجعة|مدير|الموارد البشرية|المحاسبة/.test(section.title) ? "Review / Approval" : "Details");
+const englishSection = (section: FormSection) => {
+  if (section.titleEn || common[section.title]) return section.titleEn || common[section.title];
+  if (/الشؤون القانونية/.test(section.title)) return "Legal review";
+  if (/المالية|المحاسبة/.test(section.title)) return "Finance review";
+  if (/الموارد البشرية/.test(section.title)) return "HR review";
+  if (/المدير المباشر|مدير الإدارة|صاحب الصلاحية|المخول/.test(section.title)) return "Manager / authorized approval";
+  return section.approval ? "Review and Approval" : "Details";
+};
 function enLabel(formId: string, field: FormField): string {
   return field.labelEn || existing[formId]?.fields[field.name] || common[field.label] ||
     (field.name.startsWith("route_") ? (
