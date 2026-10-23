@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import { forms, getForm } from "@/lib/forms";
+import { localizedHRForm } from "@/lib/hr-localization";
+import { deriveFormValues, isDerivedField, isMoneyField, tableMoneyColumn, completeItemRow, SAR_SYMBOL } from "@/lib/form-calculations";
+import { formPolicies } from "@/lib/form-policies";
+
+describe("Saudi bilingual HR and financial templates", () => {
+  it("covers all existing and new HR forms in both languages without mutating stored values", () => {
+    const hr = forms.filter((form) => form.category === "hr");
+    expect(hr).toHaveLength(18);
+    for (const form of hr) {
+      const originalName = form.title;
+      const english = localizedHRForm(form, "en");
+      const arabic = localizedHRForm(form, "ar");
+      expect(arabic).toBe(form);
+      expect(english.title).not.toBe(originalName);
+      expect(english.title).toMatch(/[A-Za-z]/);
+      expect(english.sections.length).toBe(form.sections.length);
+      for (let i = 0; i < form.sections.length; i++) {
+        const fields = english.sections[i]!.fields;
+        expect(fields.length).toBe(form.sections[i]!.fields.length);
+        expect(english.sections[i]!.title).toMatch(/[A-Za-z]/);
+        for (let j = 0; j < fields.length; j++) {
+          expect(fields[j]!.name).toBe(form.sections[i]!.fields[j]!.name);
+          expect(fields[j]!.label).toMatch(/[A-Za-z]/);
+          expect(fields[j]!.options?.length).toBe(form.sections[i]!.fields[j]!.options?.length);
+        }
+      }
+      expect(form.title).toBe(originalName);
+      expect(formPolicies[form.id]).toBeDefined();
+    }
+  });
+  it("calculates arithmetic totals but not legal severance entitlement", () => {
+    expect(deriveFormValues("business-trip", { travel_cost:"100.5", housing_cost:"80", allowance:"20" }).total).toBe("200.5");
+    expect(deriveFormValues("cash-advance", { amount:"1200", installments:"6" }).installment_amount).toBe("200");
+    expect(deriveFormValues("cash-advance", { amount:"1200", installments:"0" }).installment_amount).toBeUndefined();
+    expect(deriveFormValues("asset-financial-assessment", { original_cost:"100000", accumulated_depreciation:"60000", impairment:"5000" }).book_value).toBe("35000");
+    expect(deriveFormValues("asset-sale-close", { original_cost:"100000", accumulated_depreciation:"60000", impairment:"5000", net_sale_proceeds:"40000" }).gain_loss).toBe("5000");
+    expect(deriveFormValues("job-offer", { hr_3_5:"5000", hr_3_6:"1500", hr_3_7:"500" }).hr_3_8).toBe("7000");
+    expect(deriveFormValues("final-settlement", { hr_11_3:"3000", hr_11_4:"1000", hr_11_5:"4000", hr_11_6:"500", hr_11_7:"250" }).hr_11_8).toBe("8250");
+    expect(deriveFormValues("final-settlement", { hr_11_3:"3000" }).hr_11_8).toBeUndefined();
+    expect(isDerivedField("asset-damage-loss", "book_value")).toBe(false);
+  });
+  it("sums approved procurement line arithmetic while requiring a selected tax rate", () => {
+    const cols = ["الصنف", "الوحدة", "الكمية", "سعر الوحدة", "الإجمالي"];
+    expect(completeItemRow(cols, ["Oil", "L", "4", "20", ""])[4]).toBe("80");
+    expect(completeItemRow(cols, ["Oil", "L", "4", "", "75"])[4]).toBe("");
+    const values = {
+      items:[["Oil", "L", "4", "20", "80"],["Bolts", "pcs", "3", "15", "45"]],
+      discount:"25", vat_rate:"15",
+    };
+    expect(deriveFormValues("purchase-order", values)).toEqual(expect.objectContaining({
+      subtotal:"125",vat_amount:"15",total:"115",
+    }));
+    expect(deriveFormValues("purchase-order", { ...values, vat_rate:"" }).total).toBeUndefined();
+  });
+  it("shows U+20C1 only for money rather than all numeric identifiers, quantities or dates", () => {
+    expect(SAR_SYMBOL.codePointAt(0)).toBe(0x20c1);
+    expect(isMoneyField({ name:"amount",label:"المبلغ",type:"number" })).toBe(true);
+    expect(isMoneyField({ name:"hr_11_3",label:"Unpaid wages (SAR)",type:"number" })).toBe(true);
+    expect(isMoneyField({ name:"days",label:"عدد الأيام",type:"number" })).toBe(false);
+    expect(isMoneyField({ name:"vat_rate",label:"نسبة الضريبة (%)",type:"number" })).toBe(false);
+    expect(isMoneyField({ name:"employee_id",label:"Employee ID",type:"number" })).toBe(false);
+    expect(tableMoneyColumn("سعر الوحدة")).toBe(true);
+    expect(tableMoneyColumn("الكمية")).toBe(false);
+  });
+  it("keeps legal notices on disciplinary and termination drafts", () => {
+    for (const id of ["written-warning","disciplinary-hearing","mutual-termination","termination-notice","dismissal-review","final-settlement"]) {
+      const form = getForm(id)!;
+      expect(form.notice).toBeTruthy();
+      expect(form.noticeEn).toBeTruthy();
+    }
+  });
+});
