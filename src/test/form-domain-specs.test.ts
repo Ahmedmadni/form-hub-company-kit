@@ -18,6 +18,16 @@ describe("domain-specific form definitions", () => {
     }
   });
 
+  it("does not fall back to the old generic request/detail template", () => {
+    for (const form of forms) {
+      const specialized = applyDomainSpec(form);
+      const fields = specialized.sections.flatMap((section) => section.fields);
+      expect(specialized.sections.map((section) => section.title)).not.toContain("بيانات الطلب");
+      expect(specialized.sections.map((section) => section.title)).not.toContain("البيانات التكميلية والتوثيق");
+      expect(fields.some((field) => /^detail_(1|2|3|4|10|11|20|21)$/.test(field.name))).toBe(false);
+    }
+  });
+
   it("makes interview evaluation candidate-centric instead of using a generic priority field", () => {
     const form = applyDomainSpec(forms.find((item) => item.id === "interview-evaluation")!);
     const fields = form.sections.flatMap((section) => section.fields);
