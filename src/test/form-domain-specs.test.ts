@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { forms } from "@/lib/forms";
 import { applyDomainSpec, domainSpecIds } from "@/lib/form-domain-specs";
+import { deepenInterviewEvaluation } from "@/lib/hr-interview-spec";
 import { catalogTopics } from "@/lib/catalog";
 
 describe("domain-specific form definitions", () => {
@@ -37,6 +38,12 @@ describe("domain-specific form definitions", () => {
     expect(labels).toContain("اللغة الإنجليزية");
     expect(labels).toContain("الخبرة");
     expect(labels).toContain("المهارات");
+  });
+
+  it("adds separate English reading, writing and speaking levels", () => {
+    const form = deepenInterviewEvaluation(applyDomainSpec(forms.find((item) => item.id === "interview-evaluation")!));
+    const fields = form.sections.flatMap((section) => section.fields);
+    expect(fields.map((field) => field.name)).toEqual(expect.arrayContaining(["english_reading", "english_writing", "english_speaking"]));
   });
 
   it("keeps HR English labels available on the same specialized fields", () => {
