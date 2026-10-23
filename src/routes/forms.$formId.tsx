@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { ArrowRight, FileDown, Printer, RotateCcw } from "lucide-react";
 import { getForm, type FormField, type FormSection } from "@/lib/forms";
 import { workflowsForForm } from "@/lib/workflows";
-import { policyForForm, departmentLabels, informationClassLabels } from "@/lib/form-policies";
+import { policyForForm, departmentLabels, informationClassLabels, conditionalReviews } from "@/lib/form-policies";
 import { AppHeader, Wordmark } from "@/components/Brand";
 import tyre from "@/assets/letterhead-tyre.png.asset.json";
 import tyreLight from "@/assets/letterhead-tyre-light.png.asset.json";
@@ -129,6 +129,12 @@ function FormPage() {
         <div><h3 className="mb-2 text-sm font-semibold">المراجعات والاعتمادات</h3><ol className="list-decimal pr-5 text-xs leading-6">{policy.approvals.map((item) => <li key={item.id}>{item.title}</li>)}</ol></div>
         <div><h3 className="mb-2 text-sm font-semibold">نتائج الإجراء الممكنة</h3><ul className="list-disc pr-5 text-xs leading-6">{policy.outcomes.map((item) => <li key={item}>{item}</li>)}</ul></div>
       </div>
+      {(conditionalReviews[form.id]?.length ?? 0) > 0 && <div className="mt-3 rounded-md bg-secondary px-3 py-2">
+        <h3 className="mb-1 text-xs font-semibold">استثناءات ومراجعات إضافية حسب حالة المعاملة</h3>
+        <ul className="list-disc pr-5 text-xs leading-6">{conditionalReviews[form.id]?.map((item) =>
+          <li key={item.trigger}><strong>{item.trigger}:</strong> {item.action} ({departmentLabels[item.owner]})</li>,
+        )}</ul>
+      </div>}
       <p className="mt-3 text-xs text-destructive">هذه قواعد وإرشادات مسار العمل، وليست نظامًا لإثبات الموافقات أو إخفاء البيانات؛ لا تشارك ملفات PDF التي تتضمن معلومات غير مصرح للمتلقي بها. تنفيذ الصلاحيات الفعلية يتطلب مصادقة وحماية على الخادم.</p>
     </section>}
     <div className="no-print form-toolbar">
