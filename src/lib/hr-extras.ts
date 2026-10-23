@@ -353,8 +353,8 @@ export const additionalHRForms: FormDef[] = [
       "Employee / requester",
       "HR representative"
     ],
-    "notice": "عرض غير ملزم كعقد عمل موثق؛ يجب توثيق العقد عبر القنوات الرسمية المعتمدة.",
-    "noticeEn": "Administrative draft. Verify current contract terms and applicable Saudi regulations before signature."
+    "notice": "هذا العرض مسودة إدارية وليس عقد عمل موثقًا؛ تُراجع شروطه ويُوثق العقد وفق القنوات المعتمدة.",
+    "noticeEn": "This is an administrative offer draft, not an officially documented employment contract."
   },
   {
     "id": "probation-evaluation",
@@ -469,8 +469,8 @@ export const additionalHRForms: FormDef[] = [
       "Employee / requester",
       "HR representative"
     ],
-    "notice": "مسودة إدارية؛ تُراجع الشروط والسياسات المعتمدة قبل التوقيع.",
-    "noticeEn": "Administrative draft. Verify current contract terms and applicable Saudi regulations before signature."
+    "notice": "تحقق من النص الصريح لفترة التجربة في العقد ومدتها وأحكام المادتين 53 و54 قبل أي قرار.",
+    "noticeEn": "Confirm written probation terms and Labor Law Articles 53–54 before any decision."
   },
   {
     "id": "written-warning",
@@ -578,15 +578,15 @@ export const additionalHRForms: FormDef[] = [
       }
     ],
     "signatures": [
-      "الموظف / صاحب الطلب",
-      "مسؤول الموارد البشرية"
+      "مسؤول الموارد البشرية",
+      "العامل — إقرار الاستلام"
     ],
     "signaturesEn": [
-      "Employee / requester",
-      "HR representative"
+      "HR representative",
+      "Employee — acknowledgement of receipt"
     ],
-    "notice": "لا يجوز توقيع الجزاء قبل الإبلاغ والتحقيق وسماع الدفاع وفق نظام العمل ولائحة المنشأة.",
-    "noticeEn": "Administrative draft. Verify current contract terms and applicable Saudi regulations before signature."
+    "notice": "الإنذار لا يصدر إلا بعد التبليغ والتحقيق وسماع دفاع العامل وفق المواد 66 و71 و72 ولائحة تنظيم العمل.",
+    "noticeEn": "A warning requires written notice, employee defence, investigation and applicable disciplinary procedures."
   },
   {
     "id": "disciplinary-hearing",
@@ -701,8 +701,8 @@ export const additionalHRForms: FormDef[] = [
       "Employee / requester",
       "HR representative"
     ],
-    "notice": "لا يعد المحضر قرار فصل أو جزاء؛ تحفظ أدلة التحقيق وإفادة العامل.",
-    "noticeEn": "Administrative draft. Verify current contract terms and applicable Saudi regulations before signature."
+    "notice": "توثق أقوال العامل وأدلته دون افتراض ثبوت المخالفة؛ هذا المحضر ليس قرارًا بالفصل.",
+    "noticeEn": "Record the employee's defence impartially. This hearing is not a dismissal decision."
   },
   {
     "id": "mutual-termination",
@@ -810,15 +810,15 @@ export const additionalHRForms: FormDef[] = [
       }
     ],
     "signatures": [
-      "الموظف / صاحب الطلب",
-      "مسؤول الموارد البشرية"
+      "العامل — الموافقة الخطية",
+      "ممثل صاحب العمل"
     ],
     "signaturesEn": [
-      "Employee / requester",
-      "HR representative"
+      "Employee — written agreement",
+      "Employer representative"
     ],
-    "notice": "المادة 74 تشترط موافقة العامل كتابة؛ يلزم توقيع الطرفين ومراجعة المستحقات.",
-    "noticeEn": "Administrative draft. Verify current contract terms and applicable Saudi regulations before signature."
+    "notice": "إنهاء التراضي وفق المادة 74 يستلزم موافقة العامل كتابةً. لا يُسقط توقيع هذا النموذج الحقوق النظامية.",
+    "noticeEn": "Mutual termination under Article 74 requires the employee's written consent. This form does not waive statutory rights."
   },
   {
     "id": "termination-notice",
@@ -926,15 +926,15 @@ export const additionalHRForms: FormDef[] = [
       }
     ],
     "signatures": [
-      "الموظف / صاحب الطلب",
-      "مسؤول الموارد البشرية"
+      "ممثل صاحب العمل",
+      "العامل — إثبات الاستلام"
     ],
     "signaturesEn": [
-      "Employee / requester",
-      "HR representative"
+      "Employer representative",
+      "Employee — acknowledgement of receipt"
     ],
-    "notice": "فترة الإشعار تختلف بحسب العقد والطرف والسبب وفق المواد 74 و75 و76؛ راجع النظام قبل الإرسال.",
-    "noticeEn": "Administrative draft. Verify current contract terms and applicable Saudi regulations before signature."
+    "notice": "تحدد مدة الإشعار والأساس القانوني حسب نوع العقد والجهة والسبب؛ راجع المواد 74–77 والعقد قبل الإرسال.",
+    "noticeEn": "Notice periods depend on contract type, initiating party and legal grounds. Review Articles 74–77."
   },
   {
     "id": "dismissal-review",
@@ -1042,15 +1042,15 @@ export const additionalHRForms: FormDef[] = [
       }
     ],
     "signatures": [
-      "الموظف / صاحب الطلب",
-      "مسؤول الموارد البشرية"
+      "الموارد البشرية",
+      "الشؤون القانونية"
     ],
     "signaturesEn": [
-      "Employee / requester",
-      "HR representative"
+      "Human Resources",
+      "Legal review"
     ],
-    "notice": "المادة 80 حالات استثنائية، مع وجوب تمكين العامل من تقديم دفاعه وإثبات السبب.",
-    "noticeEn": "Administrative draft. Verify current contract terms and applicable Saudi regulations before signature."
+    "notice": "المادة 80 حالات استثنائية؛ يجب إثبات السبب وتمكين الموظف من الدفاع. هذا النموذج مراجعة وليس فصلًا نافذًا.",
+    "noticeEn": "Article 80 dismissal is exceptional and subject to proof and employee defence. This form is not a final dismissal."
   },
   {
     "id": "resignation-acknowledgement",
@@ -1159,8 +1159,8 @@ export const additionalHRForms: FormDef[] = [
       "Employee / requester",
       "HR representative"
     ],
-    "notice": "مجرد الاستلام لا يُثبت نفاذ الاستقالة أو إنهاء العقد.",
-    "noticeEn": "Administrative draft. Verify current contract terms and applicable Saudi regulations before signature."
+    "notice": "إثبات استلام الاستقالة لا يعني بالضرورة انتهاء علاقة العمل؛ يلزم اتباع قواعد الاستقالة السارية.",
+    "noticeEn": "Acknowledging receipt does not automatically terminate employment; apply the applicable resignation procedures."
   },
   {
     "id": "final-settlement",
@@ -1268,15 +1268,15 @@ export const additionalHRForms: FormDef[] = [
       }
     ],
     "signatures": [
-      "الموظف / صاحب الطلب",
-      "مسؤول الموارد البشرية"
+      "المراجع المالي",
+      "الموظف — إقرار الاستلام دون تنازل"
     ],
     "signaturesEn": [
-      "Employee / requester",
-      "HR representative"
+      "Finance reviewer",
+      "Employee — receipt, not waiver"
     ],
-    "notice": "مكافأة نهاية الخدمة والمدد والتعويضات لا تحدد تلقائيًا؛ راجع المواد 84 و85 والعقد.",
-    "noticeEn": "Administrative draft. Verify current contract terms and applicable Saudi regulations before signature."
+    "notice": "الأرقام هنا عمليات جمع وطرح فقط بعد مراجعة الاستحقاقات؛ لا تحسب مكافأة نهاية الخدمة تلقائيًا دون فحص العقد والمواد 84–85.",
+    "noticeEn": "Totals are arithmetic only after entitlements are verified; end-of-service rights require review of the contract and Articles 84–85."
   },
   {
     "id": "exit-interview",
@@ -1387,249 +1387,251 @@ export const additionalHRForms: FormDef[] = [
     ],
     "notice": "مسودة إدارية؛ تُراجع الشروط والسياسات المعتمدة قبل التوقيع.",
     "noticeEn": "Administrative draft. Verify current contract terms and applicable Saudi regulations before signature."
-  },{
-  "id": "appointment-decision",
-  "code": "HR-AP-19",
-  "title": "قرار تعيين ومباشرة",
-  "titleEn": "Appointment and Joining Decision",
-  "category": "hr",
-  "description": "قرار تعيين إداري مرتبط بعقد موثق",
-  "descriptionEn": "Administrative appointment, subject to a documented employment contract",
-  "sections": [
-    {
-      "title": "البيانات الأساسية",
-      "titleEn": "Employee Information",
-      "fields": [
-        {
-          "name": "appointment_employee",
-          "label": "اسم الموظف",
-          "labelEn": "Employee name",
-          "type": "text"
-        },
-        {
-          "name": "appointment_position",
-          "label": "المسمى الوظيفي",
-          "labelEn": "Job title",
-          "type": "text"
-        },
-        {
-          "name": "appointment_department",
-          "label": "الإدارة",
-          "labelEn": "Department",
-          "type": "text"
-        },
-        {
-          "name": "appointment_start",
-          "label": "تاريخ المباشرة",
-          "labelEn": "Start date",
-          "type": "date"
-        }
-      ]
-    },
-    {
-      "title": "مرجع التعاقد",
-      "titleEn": "Contract Documentation",
-      "fields": [
-        {
-          "name": "appointment_contract",
-          "label": "رقم العقد الموثق",
-          "labelEn": "Documented contract reference",
-          "type": "text"
-        },
-        {
-          "name": "appointment_location",
-          "label": "موقع العمل",
-          "labelEn": "Work location",
-          "type": "text"
-        },
-        {
-          "name": "appointment_probation",
-          "label": "فترة التجربة المنصوص عليها بالعقد",
-          "labelEn": "Contractual probation period",
-          "type": "text"
-        }
-      ]
-    },
-    {
-      "title": "قرار التعيين",
-      "titleEn": "Appointment Decision",
-      "fields": [
-        {
-          "name": "appointment_salary",
-          "label": "الأجر الشهري المتفق عليه (ر.س)",
-          "labelEn": "Agreed monthly wage (SAR)",
-          "type": "number"
-        },
-        {
-          "name": "appointment_approval",
-          "label": "مرجع اعتماد العرض",
-          "labelEn": "Offer approval reference",
-          "type": "text"
-        },
-        {
-          "name": "appointment_notes",
-          "label": "ملاحظات",
-          "labelEn": "Notes",
-          "type": "textarea"
-        }
-      ]
-    },
-    {
-      "title": "المرفقات المؤيدة",
-      "titleEn": "Supporting Documents",
-      "page": 2,
-      "fields": [
-        {
-          "name": "attachments",
-          "label": "المستندات",
-          "labelEn": "Documents",
-          "type": "checkboxes",
-          "options": [
-            "العقد الموثق",
-            "إشعار المباشرة",
-            "العرض"
-          ],
-          "optionsEn": [
-            "Documented contract",
-            "Joining acknowledgement",
-            "Offer"
-          ]
-        }
-      ]
-    }
-  ],
-  "signatures": [
-    "مسؤول الموارد البشرية",
-    "المدير المباشر"
-  ],
-  "signaturesEn": [
-    "HR representative",
-    "Line manager"
-  ],
-  "notice": "قرار تعيين إداري لا يُنشئ عقدًا بديلًا عن العقد الموثق وفق الأنظمة السعودية.",
-  "noticeEn": "Administrative record only. Not a replacement for an officially documented employment contract."
-},{
-  "id": "nonrenewal-notice",
-  "code": "HR-NR-20",
-  "title": "إشعار بعدم تجديد عقد محدد المدة",
-  "titleEn": "Fixed-Term Contract Non-Renewal Notice",
-  "category": "hr",
-  "description": "مسودة إشعار تتطلب مراجعة شرط التجديد",
-  "descriptionEn": "Draft non-renewal notice subject to contract renewal terms",
-  "sections": [
-    {
-      "title": "معلومات العقد",
-      "titleEn": "Contract Information",
-      "fields": [
-        {
-          "name": "nonrenew_employee",
-          "label": "اسم الموظف",
-          "labelEn": "Employee name",
-          "type": "text"
-        },
-        {
-          "name": "nonrenew_ref",
-          "label": "رقم العقد",
-          "labelEn": "Contract number",
-          "type": "text"
-        },
-        {
-          "name": "nonrenew_start",
-          "label": "تاريخ بداية العقد",
-          "labelEn": "Contract start date",
-          "type": "date"
-        },
-        {
-          "name": "nonrenew_expiry",
-          "label": "تاريخ نهاية العقد",
-          "labelEn": "Contract expiry date",
-          "type": "date"
-        }
-      ]
-    },
-    {
-      "title": "مراجعة شروط التجديد",
-      "titleEn": "Renewal Terms Review",
-      "fields": [
-        {
-          "name": "nonrenew_clause",
-          "label": "شرط التجديد التلقائي والإشعار",
-          "labelEn": "Automatic renewal and notice clause",
-          "type": "textarea"
-        },
-        {
-          "name": "nonrenew_limit",
-          "label": "المهلة المتفق عليها للإشعار",
-          "labelEn": "Contractual notice period",
-          "type": "text"
-        },
-        {
-          "name": "nonrenew_notice",
-          "label": "تاريخ إشعار الطرف الآخر",
-          "labelEn": "Notice served date",
-          "type": "date"
-        }
-      ]
-    },
-    {
-      "title": "التبليغ والإجراءات",
-      "titleEn": "Service and Actions",
-      "fields": [
-        {
-          "name": "nonrenew_reason",
-          "label": "بيان عدم التجديد دون وصف فصل تأديبي",
-          "labelEn": "Non-renewal statement (not disciplinary dismissal)",
-          "type": "textarea"
-        },
-        {
-          "name": "nonrenew_delivery",
-          "label": "طريقة إثبات التبليغ",
-          "labelEn": "Proof of delivery",
-          "type": "text"
-        },
-        {
-          "name": "nonrenew_review",
-          "label": "مرجع المراجعة النظامية",
-          "labelEn": "Legal review reference",
-          "type": "text"
-        }
-      ]
-    },
-    {
-      "title": "المرفقات المؤيدة",
-      "titleEn": "Supporting Documents",
-      "page": 2,
-      "fields": [
-        {
-          "name": "attachments",
-          "label": "المستندات",
-          "labelEn": "Documents",
-          "type": "checkboxes",
-          "options": [
-            "العقد",
-            "شرط التجديد",
-            "إثبات الإشعار"
-          ],
-          "optionsEn": [
-            "Contract",
-            "Renewal clause",
-            "Notice delivery"
-          ]
-        }
-      ]
-    }
-  ],
-  "signatures": [
-    "مسؤول الموارد البشرية",
-    "المخول بالاعتماد"
-  ],
-  "signaturesEn": [
-    "HR representative",
-    "Authorized officer"
-  ],
-  "notice": "يلزم فحص بند التجديد ونوع العقد والقواعد النظامية قبل إصدار الإشعار. عدم التجديد ليس بديلًا عن إجراءات الفصل.",
-  "noticeEn": "Review contract renewal provisions and applicable law. Non-renewal must not be used to bypass dismissal safeguards."
-}
+  },
+  {
+    "id": "appointment-decision",
+    "code": "HR-AP-19",
+    "title": "قرار تعيين ومباشرة",
+    "titleEn": "Appointment and Joining Decision",
+    "category": "hr",
+    "description": "قرار تعيين إداري مرتبط بعقد موثق",
+    "descriptionEn": "Administrative appointment, subject to a documented employment contract",
+    "sections": [
+      {
+        "title": "البيانات الأساسية",
+        "titleEn": "Employee Information",
+        "fields": [
+          {
+            "name": "appointment_employee",
+            "label": "اسم الموظف",
+            "labelEn": "Employee name",
+            "type": "text"
+          },
+          {
+            "name": "appointment_position",
+            "label": "المسمى الوظيفي",
+            "labelEn": "Job title",
+            "type": "text"
+          },
+          {
+            "name": "appointment_department",
+            "label": "الإدارة",
+            "labelEn": "Department",
+            "type": "text"
+          },
+          {
+            "name": "appointment_start",
+            "label": "تاريخ المباشرة",
+            "labelEn": "Start date",
+            "type": "date"
+          }
+        ]
+      },
+      {
+        "title": "مرجع التعاقد",
+        "titleEn": "Contract Documentation",
+        "fields": [
+          {
+            "name": "appointment_contract",
+            "label": "رقم العقد الموثق",
+            "labelEn": "Documented contract reference",
+            "type": "text"
+          },
+          {
+            "name": "appointment_location",
+            "label": "موقع العمل",
+            "labelEn": "Work location",
+            "type": "text"
+          },
+          {
+            "name": "appointment_probation",
+            "label": "فترة التجربة المنصوص عليها بالعقد",
+            "labelEn": "Contractual probation period",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "title": "قرار التعيين",
+        "titleEn": "Appointment Decision",
+        "fields": [
+          {
+            "name": "appointment_salary",
+            "label": "الأجر الشهري المتفق عليه (ر.س)",
+            "labelEn": "Agreed monthly wage (SAR)",
+            "type": "number"
+          },
+          {
+            "name": "appointment_approval",
+            "label": "مرجع اعتماد العرض",
+            "labelEn": "Offer approval reference",
+            "type": "text"
+          },
+          {
+            "name": "appointment_notes",
+            "label": "ملاحظات",
+            "labelEn": "Notes",
+            "type": "textarea"
+          }
+        ]
+      },
+      {
+        "title": "المرفقات المؤيدة",
+        "titleEn": "Supporting Documents",
+        "page": 2,
+        "fields": [
+          {
+            "name": "attachments",
+            "label": "المستندات",
+            "labelEn": "Documents",
+            "type": "checkboxes",
+            "options": [
+              "العقد الموثق",
+              "إشعار المباشرة",
+              "العرض"
+            ],
+            "optionsEn": [
+              "Documented contract",
+              "Joining acknowledgement",
+              "Offer"
+            ]
+          }
+        ]
+      }
+    ],
+    "signatures": [
+      "مسؤول الموارد البشرية",
+      "المدير المباشر"
+    ],
+    "signaturesEn": [
+      "HR representative",
+      "Line manager"
+    ],
+    "notice": "هذا قرار إداري لا يستبدل العقد الموثق في الجهة المختصة ولا يكفي منفردًا لإنشاء شروط عمل مخالفة للنظام.",
+    "noticeEn": "This administrative appointment is not a substitute for an officially documented contract."
+  },
+  {
+    "id": "nonrenewal-notice",
+    "code": "HR-NR-20",
+    "title": "إشعار بعدم تجديد عقد محدد المدة",
+    "titleEn": "Fixed-Term Contract Non-Renewal Notice",
+    "category": "hr",
+    "description": "مسودة إشعار تتطلب مراجعة شرط التجديد",
+    "descriptionEn": "Draft non-renewal notice subject to contract renewal terms",
+    "sections": [
+      {
+        "title": "معلومات العقد",
+        "titleEn": "Contract Information",
+        "fields": [
+          {
+            "name": "nonrenew_employee",
+            "label": "اسم الموظف",
+            "labelEn": "Employee name",
+            "type": "text"
+          },
+          {
+            "name": "nonrenew_ref",
+            "label": "رقم العقد",
+            "labelEn": "Contract number",
+            "type": "text"
+          },
+          {
+            "name": "nonrenew_start",
+            "label": "تاريخ بداية العقد",
+            "labelEn": "Contract start date",
+            "type": "date"
+          },
+          {
+            "name": "nonrenew_expiry",
+            "label": "تاريخ نهاية العقد",
+            "labelEn": "Contract expiry date",
+            "type": "date"
+          }
+        ]
+      },
+      {
+        "title": "مراجعة شروط التجديد",
+        "titleEn": "Renewal Terms Review",
+        "fields": [
+          {
+            "name": "nonrenew_clause",
+            "label": "شرط التجديد التلقائي والإشعار",
+            "labelEn": "Automatic renewal and notice clause",
+            "type": "textarea"
+          },
+          {
+            "name": "nonrenew_limit",
+            "label": "المهلة المتفق عليها للإشعار",
+            "labelEn": "Contractual notice period",
+            "type": "text"
+          },
+          {
+            "name": "nonrenew_notice",
+            "label": "تاريخ إشعار الطرف الآخر",
+            "labelEn": "Notice served date",
+            "type": "date"
+          }
+        ]
+      },
+      {
+        "title": "التبليغ والإجراءات",
+        "titleEn": "Service and Actions",
+        "fields": [
+          {
+            "name": "nonrenew_reason",
+            "label": "بيان عدم التجديد دون وصف فصل تأديبي",
+            "labelEn": "Non-renewal statement (not disciplinary dismissal)",
+            "type": "textarea"
+          },
+          {
+            "name": "nonrenew_delivery",
+            "label": "طريقة إثبات التبليغ",
+            "labelEn": "Proof of delivery",
+            "type": "text"
+          },
+          {
+            "name": "nonrenew_review",
+            "label": "مرجع المراجعة النظامية",
+            "labelEn": "Legal review reference",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "title": "المرفقات المؤيدة",
+        "titleEn": "Supporting Documents",
+        "page": 2,
+        "fields": [
+          {
+            "name": "attachments",
+            "label": "المستندات",
+            "labelEn": "Documents",
+            "type": "checkboxes",
+            "options": [
+              "العقد",
+              "شرط التجديد",
+              "إثبات الإشعار"
+            ],
+            "optionsEn": [
+              "Contract",
+              "Renewal clause",
+              "Notice delivery"
+            ]
+          }
+        ]
+      }
+    ],
+    "signatures": [
+      "الموارد البشرية",
+      "الجهة المخولة"
+    ],
+    "signaturesEn": [
+      "HR representative",
+      "Authorized official"
+    ],
+    "notice": "عدم التجديد يحتاج مراجعة الشرط التعاقدي والتجديد النظامي وإثبات الإشعار، وليس فصلًا تأديبيًا.",
+    "noticeEn": "Non-renewal requires review of contractual renewal terms and service of notice. It is not disciplinary dismissal."
+  }
 ];
 export const additionalHRPolicies: FormPolicy[] = [
   {
@@ -1980,65 +1982,67 @@ export const additionalHRPolicies: FormPolicy[] = [
       "hr",
       "management"
     ]
-  },{
-  "id": "appointment-decision",
-  "owner": "hr",
-  "sensitivity": "personal",
-  "evidence": [
-    "عقد عمل موثق",
-    "عرض معتمد"
-  ],
-  "approvals": [
-    {
-      "id": "stage_1",
-      "title": "الموارد البشرية — صحة العقد"
-    },
-    {
-      "id": "stage_2",
-      "title": "المدير المختص — قرار التعيين"
-    }
-  ],
-  "outcomes": [
-    "تعيين",
-    "إعادة للتحقق",
-    "إلغاء"
-  ],
-  "readers": [
-    "hr",
-    "management"
-  ]
-},{
-  "id": "nonrenewal-notice",
-  "owner": "hr",
-  "sensitivity": "restricted",
-  "evidence": [
-    "نسخة العقد",
-    "بند التجديد والإشعار",
-    "تحقق قانوني"
-  ],
-  "approvals": [
-    {
-      "id": "stage_1",
-      "title": "الموارد البشرية — مراجعة المدة"
-    },
-    {
-      "id": "stage_2",
-      "title": "الشؤون القانونية — مراجعة نظامية"
-    },
-    {
-      "id": "stage_3",
-      "title": "المخول — إقرار الإشعار"
-    }
-  ],
-  "outcomes": [
-    "إشعار معتمد",
-    "تصحيح",
-    "إلغاء"
-  ],
-  "readers": [
-    "hr",
-    "legal",
-    "management"
-  ]
-}
+  },
+  {
+    "id": "appointment-decision",
+    "owner": "hr",
+    "sensitivity": "personal",
+    "evidence": [
+      "عقد عمل موثق",
+      "عرض معتمد"
+    ],
+    "approvals": [
+      {
+        "id": "stage_1",
+        "title": "الموارد البشرية — صحة العقد"
+      },
+      {
+        "id": "stage_2",
+        "title": "المدير المختص — قرار التعيين"
+      }
+    ],
+    "outcomes": [
+      "تعيين",
+      "إعادة للتحقق",
+      "إلغاء"
+    ],
+    "readers": [
+      "hr",
+      "management"
+    ]
+  },
+  {
+    "id": "nonrenewal-notice",
+    "owner": "hr",
+    "sensitivity": "restricted",
+    "evidence": [
+      "نسخة العقد",
+      "بند التجديد والإشعار",
+      "تحقق قانوني"
+    ],
+    "approvals": [
+      {
+        "id": "stage_1",
+        "title": "الموارد البشرية — مراجعة المدة"
+      },
+      {
+        "id": "stage_2",
+        "title": "الشؤون القانونية — مراجعة نظامية"
+      },
+      {
+        "id": "stage_3",
+        "title": "المخول — إقرار الإشعار"
+      }
+    ],
+    "outcomes": [
+      "إشعار معتمد",
+      "تصحيح",
+      "إلغاء"
+    ],
+    "readers": [
+      "hr",
+      "legal",
+      "management"
+    ]
+  }
 ];
