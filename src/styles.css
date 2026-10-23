@@ -125,7 +125,8 @@
 .document-sheet { width: 794px; height: 1123px; padding: 12px 46px 12px; background: var(--paper); color: var(--charcoal); box-shadow: var(--document-shadow); margin-bottom: 28px; display: flex; flex-direction: column; font-size: 10px; line-height: 1.4; }
 .document-header { position: relative; min-height: 80px; flex-shrink: 0; margin: 0 -46px 3px; }
 .letterhead-tyre { position: absolute; height: auto; object-fit: contain; pointer-events: none; }
-.letterhead-top { top: -20px; left: 0; width: 600px; }
+/* Match the logo height while keeping the artwork\u0027s existing built-in fade. */
+.letterhead-top { top: 0; left: 0; width: 660px; height: 80px; object-fit: fill; }
 .document-logo { position: absolute; top: 0; right: 40px; width: 72px; height: 80px; object-fit: contain; }
 .document-title-row { position: relative; min-height: 60px; padding: 0 134px 8px; margin-bottom: 6px; border-bottom: 2px solid var(--gold); flex-shrink: 0; }
 .document-heading { min-width: 0; text-align: center; }
@@ -195,9 +196,10 @@
 .review-sheet .form-notice { margin-top: 5px; padding-top: 3px; padding-bottom: 3px; }
 .review-sheet .document-header { margin-bottom: 3px; }
 .form-notice { font-size: 9px; border-right: 3px solid var(--gold); padding: 5px 10px; background: var(--secondary); margin-top: 10px; }
-.document-footer { position: relative; min-height: 75px; margin: 8px -46px 0; flex-shrink: 0; overflow: hidden; }
-.letterhead-bottom { left: 0; bottom: -8px; width: 100%; }
-.letterhead-contact { position: relative; margin-left: auto; margin-right: 30px; width: 255px; text-align: left; padding-top: 7px; background: var(--paper); }
+.document-footer { --contact-width: 255px; --contact-right: 30px; --tyre-gap: 14px; position: relative; min-height: 75px; margin: 8px -46px 0; flex-shrink: 0; overflow: hidden; }
+/* Stop the tread before the contact details, rather than painting underneath them. */
+.letterhead-bottom { left: 0; bottom: -8px; width: calc(100% - var(--contact-width) - var(--contact-right) - var(--tyre-gap)); height: 75px; object-fit: cover; object-position: left center; }
+.letterhead-contact { position: relative; margin-left: auto; margin-right: var(--contact-right); width: var(--contact-width); text-align: left; padding-top: 7px; background: var(--paper); }
 .letterhead-contact p { font-family: Arial, sans-serif; font-size: 10px; line-height: 1.5; color: var(--charcoal); }
 .document-footer > span { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); font-size: 8px; color: var(--muted-foreground); }
 @media (max-width: 850px) { .form-toolbar { padding: 14px 16px; } .form-pages { margin: 0; } }
