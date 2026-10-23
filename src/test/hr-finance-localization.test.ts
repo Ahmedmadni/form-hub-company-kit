@@ -30,6 +30,19 @@ describe("Saudi bilingual HR and financial templates", () => {
       expect(formPolicies[form.id]).toBeDefined();
     }
   });
+  it("keeps Arabic HR choice labels Arabic and English options aligned to their saved Arabic values", () => {
+    const form = getForm("leave-request")!;
+    const ar = localizedHRForm(form, "ar");
+    const en = localizedHRForm(form, "en");
+    const original = ar.sections.flatMap((section) => section.fields).find((field) => field.name === "leave_type")!;
+    const translated = en.sections.flatMap((section) => section.fields).find((field) => field.name === "leave_type")!;
+    expect(original.labelEn).toBeUndefined();
+    expect(original.options).toEqual(translated.options);
+    expect(translated.optionsEn?.length).toBe(original.options?.length);
+    expect(translated.optionsEn?.[0]).not.toBe(original.options?.[0]);
+    expect(original.options?.[0]).toMatch(/[ء-ي]/);
+    expect(translated.optionsEn?.[0]).toMatch(/[A-Za-z]/);
+  });
   it("calculates arithmetic totals but not legal severance entitlement", () => {
     expect(deriveFormValues("business-trip", { travel_cost:"100.5", housing_cost:"80", allowance:"20" }).total).toBe("200.5");
     expect(deriveFormValues("cash-advance", { amount:"1200", installments:"6" }).installment_amount).toBe("200");
