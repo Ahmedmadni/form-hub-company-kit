@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { localizedHRForm, type HRLanguage } from "@/lib/hr-localization";
 import { deriveFormValues, isDerivedField, isMoneyField, tableMoneyColumn, completeItemRow, SAR_SYMBOL } from "@/lib/form-calculations";
 import { isAutoNumberedForm, numberingConfig, reserveDocumentNumber } from "@/lib/document-numbering";
+import { canViewApproval, canViewField, defaultViewerRole, viewerRoleLabels, type FormViewerRole } from "@/lib/form-access";
 
 export const Route = createFileRoute("/forms/$formId")({
   loader: ({ params }) => {
@@ -96,6 +97,7 @@ function FormPage() {
   const form = useMemo(() => localizedHRForm(baseForm, language), [baseForm, language]);
   const workflowContexts = workflowsForForm(form.id);
   const policy = policyForForm(form.id);
+  const [viewerRole, setViewerRole] = useState<FormViewerRole>(() => defaultViewerRole(policy?.owner));
   const [values, setValues] = useState<Values>({});
   const sheetsRef = useRef<HTMLDivElement>(null);
   const numberReservationRef = useRef<{ formId: string; number: string } | null>(null);
@@ -107,8 +109,15 @@ function FormPage() {
   const english = form.category === "hr" && language === "en";
   const autoNumbered = isAutoNumberedForm(form.id);
   const numberConfig = numberingConfig(form.id);
-  const pages = [form.sections.filter((s) => s.page !== 2), form.sections.filter((s) => s.page === 2)];
+  const visibleSections = useMemo(() => form.sections
+    .map((section) => ({ ...section, fields: section.fields.filter((field) => canViewField(form.id, field.name, viewerRole)) }))
+    .filter((section) => section.fields.length > 0 && (!section.approval || canViewApproval(section.title, viewerRole))), [form, viewerRole]);
+  const pages = [visibleSections.filter((s) => s.page !== 2), visibleSections.filter((s) => s.page === 2)];
   const detailsCount = pages[0]?.length ?? 0;
+
+  useEffect(() => {
+    setViewerRole(defaultViewerRole(policy?.owner));
+  }, [form.id, policy?.owner]);
 
   useEffect(() => {
     if (!isAutoNumberedForm(form.id)) return;
@@ -154,10 +163,11 @@ function FormPage() {
       <div className="form-overview-code" dir="ltr">
         <span>FORM CODE</span>
         <strong>{form.code}</strong>
+        {numberConfig && <small>{numberConfig.labelEn}</small>}
       </div>
     </div>
     <div className="no-print form-guidance-wrap">
-      {policy && <details className="form-guidance">
+      {policy && <details className="form-guidance" open>
         <summary>
           <span className="form-guidance-heading">
             <Info size={18} aria-hidden="true" />
@@ -209,7 +219,13 @@ function FormPage() {
     </div>
     <div className="no-print form-toolbar">
       <Button asChild variant="ghost" size="sm"><Link to="/"><ArrowRight />العودة للنماذج</Link></Button>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {policy && <label className="flex items-center gap-2 text-xs font-semibold">
+          <span>عرض البيانات كـ</span>
+          <select aria-label="الدور الحالي" value={viewerRole} onChange={(event) => setViewerRole(event.target.value as FormViewerRole)} className="h-9 rounded-md border bg-background px-2 text-xs">
+            {Object.entries(viewerRoleLabels).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
+          </select>
+        </label>}
         {form.category === "hr" && <Button variant="outline" aria-label="تغيير لغة نموذج الموارد البشرية" onClick={() => setLanguage((current) => current === "ar" ? "en" : "ar")}>{english ? "العربية" : "English"}</Button>}
         <Button variant="outline" size="icon" title="مسح الحقول" aria-label="مسح الحقول" onClick={clearForm}><RotateCcw /></Button>
         <Button variant="outline" disabled={busy} onClick={download}><FileDown />{busy ? "جارٍ التجهيز..." : "تنزيل PDF لاستكماله إلكترونيًا"}</Button>
@@ -218,7 +234,7 @@ function FormPage() {
       {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
     </div>
     <div className="no-print form-mobile-hint">يمكنك تمرير الورقة أفقيًا على الهاتف لمراجعة جميع الحقول.</div>
-    <div className="form-workspace"><div ref={sheetsRef} dir={english ? "ltr" : "rtl"} lang={english ? "en" : "ar"} className="form-pages" key={form.id}>
+    <div className="form-workspace"><div ref={sheetsRef} dir={english ? "ltr" : "rtl"} lang={english ? "en" : "ar"} className="form-pages" key={`${form.id}-${viewerRole}`}>
       {pages.map((sections, pageIndex) => <div data-pdf-page className={`print-sheet document-sheet ${pageIndex === 1 ? "review-sheet" : ""}`} key={pageIndex}>
         <header className="document-header">
           <div className="letterhead-artwork letterhead-top" aria-hidden="true"><img src={tyreLight.url} alt="" className="letterhead-tyre" /></div>
@@ -226,19 +242,19 @@ function FormPage() {
         </header>
         <div className="document-title-row">
           <div className="document-heading"><h1>{form.title}</h1>{pageIndex === 1 && <span>{english ? "Review and Approval" : "المراجعة والاعتماد"}</span>}</div>
-          <div className="document-code"><span>{english ? "Form Code" : "رمز النموذج"}</span><strong dir="ltr">{form.code}</strong><small>{english ? "Version 01" : "الإصدار 01"}</small></div>
+          <div className="document-code"><span>FORM CODE</span><strong dir="ltr">{form.code}</strong><small>{numberConfig?.labelEn ?? (english ? "Document reference" : "مرجع المعاملة")}</small></div>
         </div>
         <main className="document-body">
           <div className={`form-meta form-grid ${pageIndex === 1 ? "review-meta" : ""}`}>
-            <Field field={{ ...textField("request_number", numberConfig ? (english ? numberConfig.labelEn : numberConfig.label) : form.id === "internal-memo" ? (english ? "Memo Reference" : "رقم المذكرة") : english ? "Request Reference" : "رقم الطلب"), readOnly: autoNumbered }} values={effectiveValues} set={set} />
+            <Field field={{ ...textField("request_number", numberConfig ? (english ? numberConfig.labelEn : numberConfig.label) : english ? "Document Reference" : "مرجع المعاملة"), readOnly: true }} values={effectiveValues} set={set} />
             {pageIndex === 0 && <Field field={{ name: "request_date", label: english ? "Request date" : "تاريخ الطلب", type: "date" }} values={effectiveValues} set={set} />}
           </div>
           {pageIndex === 0 ? sections.map(renderSection) : <>
             {sections.filter((s) => !s.approval).map((s, i) => renderSection(s, detailsCount + i))}
-            <div className="form-signatures">{form.signatures.map((name, index) => <Signature key={name} name={name} index={index + 1} values={values} set={set} english={english} />)}</div>
+            {form.signatures.length > 0 && <div className="form-signatures">{form.signatures.map((name, index) => <Signature key={name} name={name} index={index + 1} values={values} set={set} english={english} />)}</div>}
             <SectionBar number={detailsCount + 2} title={english ? "Review and Approval" : "المراجعة والاعتماد"} />
             <div className="form-approvals">{sections.filter((s) => s.approval).map((s, i) => <section className="form-approval" key={s.title}>
-              <h3><span>{i + 1}</span>{english ? (i === sections.filter((section) => section.approval).length - 1 ? "Final Decision" : `Review ${i + 1}`) : (i === sections.filter((section) => section.approval).length - 1 ? "الاعتماد النهائي" : `المراجعة والتوصية ${i + 1}`)}</h3><div className="form-grid">{s.fields.map((field) => <Field key={field.name} field={field} values={values} set={set} />)}</div>
+              <h3><span>{i + 1}</span>{english ? (i === sections.filter((section) => section.approval).length - 1 ? "Final Decision" : `Review ${i + 1}`) : (i === sections.filter((section) => section.approval).length - 1 ? "الاعتماد النهائي" : `المراجعة والتوصية ${i + 1}`)}</h3><div className="form-grid">{s.fields.map((field) => <Field key={field.name} field={{ ...field, readOnly: isDerivedField(form.id, field.name) }} values={effectiveValues} set={set} />)}</div>
             </section>)}</div>
             <p className="form-notice">{form.notice}</p>
           </>}
