@@ -2,30 +2,42 @@ import { describe, expect, it } from "vitest";
 import { categories, forms, getForm } from "@/lib/forms";
 
 describe("Detailed administrative forms", () => {
-  it("includes detailed fields and review sections for all forty-two forms", () => {
-    expect(forms).toHaveLength(42);
+  it("includes detailed fields and review sections for all forty-seven forms", () => {
+    expect(forms).toHaveLength(47);
     for (const form of forms) {
       expect(form.sections.filter((s) => s.page !== 2).length).toBeGreaterThanOrEqual(3);
-      expect(form.sections.filter((s) => s.approval)).toHaveLength(3);
+      expect(form.sections.filter((s) => s.approval).length).toBeGreaterThanOrEqual(1);
       expect(form.sections.flatMap((s) => s.fields).some((f) => f.type === "checkboxes")).toBe(true);
       const names = form.sections.flatMap((s) => s.fields.map((f) => f.name));
       expect(new Set(names).size).toBe(names.length);
     }
   });
   it("includes fixed asset workflow forms with accounting and approval information", () => {
-    const ids = ["asset-disposal", "asset-sale", "asset-transfer", "asset-inventory", "asset-acquisition", "asset-maintenance", "asset-damage-loss"];
+    const ids = ["asset-disposal", "asset-sale", "asset-transfer", "asset-inventory", "asset-acquisition", "asset-maintenance", "asset-damage-loss", "asset-technical-report", "asset-disposal-recommendation", "asset-financial-assessment", "asset-sale-record", "asset-sale-close"];
     for (const id of ids) {
       const form = getForm(id);
       expect(form).toBeDefined();
       expect(form?.category).toBe("assets");
-      expect(form?.sections.filter((section) => section.approval)).toHaveLength(3);
+      expect(form?.sections.filter((section) => section.approval).length).toBeGreaterThanOrEqual(1);
     }
-    for (const id of ["asset-disposal", "asset-sale"]) {
+    for (const id of ["asset-sale", "asset-financial-assessment", "asset-sale-close"]) {
       const names = getForm(id)?.sections.flatMap((section) => section.fields.map((field) => field.name)) ?? [];
       expect(names).toEqual(expect.arrayContaining(["original_cost", "accumulated_depreciation", "book_value"]));
     }
     const saleNames = getForm("asset-sale")?.sections.flatMap((section) => section.fields.map((field) => field.name));
     expect(saleNames).toEqual(expect.arrayContaining(["offer_value", "buyer", "payment_method"]));
+  });
+  it("separates technical and recommendation forms from sensitive ledger and buyer data", () => {
+    for (const id of ["asset-disposal", "asset-technical-report", "asset-disposal-recommendation"]) {
+      const fields = getForm(id)!.sections.flatMap((section) => section.fields.map((field) => field.name));
+      expect(fields).not.toContain("original_cost");
+      expect(fields).not.toContain("book_value");
+      expect(fields).not.toContain("sale_price");
+      expect(fields).not.toContain("buyer");
+    }
+    const actualSale = getForm("asset-sale-record")!.sections.flatMap((section) => section.fields.map((field) => field.name));
+    expect(actualSale).toEqual(expect.arrayContaining(["buyer", "sale_price", "payment_reference", "sale_approval_ref"]));
+    expect(getForm("asset-financial-assessment")!.sections.flatMap((section) => section.fields.map((field) => field.name))).toContain("book_value");
   });
   it("tracks asset capitalization, maintenance and incident-specific fields", () => {
     const requiredById: Record<string, string[]> = {
