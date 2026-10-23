@@ -67,7 +67,7 @@ function WorkflowPreview() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-charcoal">معاينة وتسلسل المعاملات</h1>
-          <p className="mt-2 text-sm text-muted-foreground">جرّب السيناريوهات التسعة والنتائج المختلفة لفهم متى تُفتح كل مرحلة ومتى تتوقف.</p>
+          <p className="mt-2 text-sm text-muted-foreground">جرّب السيناريوهات الأربعة عشر والنتائج المختلفة لفهم متى تُفتح كل مرحلة ومتى تتوقف.</p>
         </div>
         <Button variant="outline" asChild><Link to="/">العودة لمكتبة النماذج</Link></Button>
       </div>
