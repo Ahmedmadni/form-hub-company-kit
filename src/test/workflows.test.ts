@@ -27,8 +27,9 @@ describe("Multi-department workflow definitions", () => {
     expect(canStartStep(workflow, "sale", new Set(["request", "inspection"]))).toBe(false);
     expect(canStartStep(workflow, "financial", new Set(["request", "inspection", "recommendation"]))).toBe(false);
     expect(canStartStep(workflow, "financial", new Set(["request", "inspection", "recommendation"]), { recommendation: "إصلاح" })).toBe(false);
-    expect(canStartStep(workflow, "financial", new Set(["request", "inspection", "recommendation"]), { recommendation: "بيع" })).toBe(true);
-    expect(canStartStep(workflow, "sale", new Set(["request", "inspection", "recommendation", "financial", "authorization"]), { recommendation: "بيع" })).toBe(true);
+    expect(canStartStep(workflow, "financial", new Set(["request", "inspection", "recommendation"]), { request: "طلب فحص", inspection: "ترشيح للاستبعاد", recommendation: "بيع" })).toBe(true);
+    expect(canStartStep(workflow, "sale", new Set(["request", "inspection", "recommendation", "financial", "authorization"]), { request: "طلب فحص", inspection: "ترشيح للاستبعاد", recommendation: "بيع", financial: "إحالة لاعتماد البيع", authorization: "اعتماد بيع" })).toBe(true);
+    expect(canStartStep(workflow, "sale", new Set(["request", "inspection", "recommendation", "financial", "authorization"]), { request: "طلب فحص", inspection: "إصلاح", recommendation: "بيع", financial: "إحالة لاعتماد البيع", authorization: "اعتماد بيع" })).toBe(false);
     expect(canStartStep(workflow, "close", new Set(["request", "inspection", "recommendation", "financial", "authorization"]))).toBe(false);
   });
 
@@ -38,7 +39,7 @@ describe("Multi-department workflow definitions", () => {
     expect(canStartStep(procurement, "rfq", new Set(["request"]), { request: "تغطية من المخزن" })).toBe(false);
     expect(canStartStep(procurement, "rfq", new Set(["request"]), { request: "طرح طلب عروض" })).toBe(true);
     expect(canStartStep(procurement, "order", new Set(["request", "rfq", "evaluation"]), { evaluation: "إعادة منافسة" })).toBe(false);
-    expect(canStartStep(procurement, "order", new Set(["request", "rfq", "evaluation"]), { evaluation: "ترسية" })).toBe(true);
+    expect(canStartStep(procurement, "order", new Set(["request", "rfq", "evaluation"]), { request: "طرح طلب عروض", rfq: "استقبال عروض", evaluation: "ترسية" })).toBe(true);
     expect(canStartStep(trip, "dispatch", new Set(["inspection"]), { inspection: "إيقاف" })).toBe(false);
     expect(canStartStep(trip, "dispatch", new Set(["inspection"]), { inspection: "جاهزة" })).toBe(true);
   });
