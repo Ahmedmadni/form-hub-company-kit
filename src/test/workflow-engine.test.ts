@@ -30,7 +30,7 @@ describe("workflow state and decision validation", () => {
     }
   });
 
-  it("completes the approved route of each of the nine transaction processes", () => {
+  it("completes the approved route of each of the fourteen transaction processes", () => {
     for (const workflow of workflows) {
       let snapshot: WorkflowSnapshot = {};
       for (const stage of workflow.steps) {
