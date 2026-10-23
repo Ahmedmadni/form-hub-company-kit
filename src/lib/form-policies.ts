@@ -7,6 +7,17 @@
  */
 export type DepartmentRole = "assets" | "technical" | "finance" | "management" | "procurement" | "sales" | "warehouse" | "operations" | "legal" | "hr" | "admin" | "fleet" | "hse" | "projects" | "it";
 export type InformationClass = "internal" | "financial" | "commercial" | "personal" | "restricted";
+export const departmentLabels: Readonly<Record<DepartmentRole, string>> = {
+  assets: "إدارة الأصول", technical: "الإدارة الفنية والصيانة", finance: "الإدارة المالية",
+  management: "الإدارة العليا / صاحب الصلاحية", procurement: "المشتريات", sales: "المبيعات",
+  warehouse: "المخازن", operations: "العمليات", legal: "الشؤون القانونية",
+  hr: "الموارد البشرية", admin: "الشؤون الإدارية", fleet: "الأسطول",
+  hse: "السلامة والجودة", projects: "المشاريع", it: "تقنية المعلومات",
+};
+export const informationClassLabels: Readonly<Record<InformationClass, string>> = {
+  internal: "تشغيلي داخلي", financial: "مالي مقيد", commercial: "تجاري",
+  personal: "بيانات موظفين", restricted: "مقيد / حساس",
+};
 export interface FormApprovalRoute { id: string; title: string }
 export interface FormPolicy {
   id: string;
