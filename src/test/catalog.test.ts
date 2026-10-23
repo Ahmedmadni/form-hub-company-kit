@@ -42,7 +42,7 @@ describe("Company library taxonomy and search", () => {
   it("searches Arabic, English, numeric codes, departments and topic synonyms", () => {
     expect(filterCatalog({ query: "warning" }).map((form) => form.id)).toContain("written-warning");
     expect(filterCatalog({ query: "مقابله" }).map((form) => form.id)).toContain("interview-evaluation");
-    expect(filterCatalog({ query: "hire interview" }).map((form) => form.id).length).toBeGreaterThanOrEqual(0);
+    expect(filterCatalog({ query: "interview" }).map((form) => form.id)).toContain("interview-evaluation");
     expect(filterCatalog({ query: "انهاء" }).map((form) => form.id)).toContain("termination-notice");
     expect(filterCatalog({ query: "fin pr 01" }).map((form) => form.id)).toContain("payment-request");
     expect(filterCatalog({ query: "هذا الطلب غير موجود" })).toHaveLength(0);
