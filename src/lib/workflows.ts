@@ -7,7 +7,8 @@
  */
 export type DepartmentRole =
   | "assets" | "technical" | "finance" | "management"
-  | "procurement" | "sales" | "warehouse" | "operations" | "legal";
+  | "procurement" | "sales" | "warehouse" | "operations" | "legal"
+  | "hr" | "it" | "hse" | "projects" | "fleet" | "admin";
 
 export interface WorkflowStep {
   id: string;
