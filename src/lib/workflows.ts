@@ -16,6 +16,8 @@ export interface WorkflowStep {
   owner: DepartmentRole;
   readers: readonly DepartmentRole[];
   requires: readonly string[];
+  /** Conditional branch: only the selected prior outcome allows this step. */
+  when?: { step: string; anyOf: readonly string[] };
   evidence: readonly string[];
   sensitivity: "operational" | "financial" | "commercial";
 }
@@ -50,7 +52,7 @@ export const workflows: readonly Workflow[] = [
       },
       {
         id: "financial", title: "التقييم المحاسبي والمالي", formId: "asset-financial-assessment",
-        owner: "finance", readers: ["finance", "management"], requires: ["recommendation"],
+        owner: "finance", readers: ["finance", "management"], requires: ["recommendation"], when: { step: "recommendation", anyOf: ["بيع"] },
         evidence: ["التكلفة", "مجمع الإهلاك", "صافي القيمة الدفترية", "تقييم مالي"], sensitivity: "financial",
       },
       {
@@ -76,9 +78,9 @@ export const workflows: readonly Workflow[] = [
     description: "من إثبات الاحتياج والفحص الفني للموردين إلى الاستلام، ثم إجراء الصرف.",
     steps: [
       { id: "request", title: "طلب شراء", formId: "purchase-request", owner: "operations", readers: ["operations", "procurement", "warehouse"], requires: [], evidence: ["وصف الاحتياج"], sensitivity: "operational" },
-      { id: "rfq", title: "طلب عروض", formId: "rfq", owner: "procurement", readers: ["procurement", "operations"], requires: ["request"], evidence: ["طلب شراء معتمد"], sensitivity: "operational" },
+      { id: "rfq", title: "طلب عروض", formId: "rfq", owner: "procurement", readers: ["procurement", "operations"], requires: ["request"], when: { step: "request", anyOf: ["طرح طلب عروض"] }, evidence: ["طلب شراء معتمد"], sensitivity: "operational" },
       { id: "evaluation", title: "مقارنة وترسية", formId: "bid-comparison", owner: "procurement", readers: ["procurement", "finance", "management"], requires: ["rfq"], evidence: ["عروض الموردين"], sensitivity: "commercial" },
-      { id: "order", title: "إصدار أمر شراء", formId: "purchase-order", owner: "procurement", readers: ["procurement", "finance", "management"], requires: ["evaluation"], evidence: ["اعتماد الترسية"], sensitivity: "commercial" },
+      { id: "order", title: "إصدار أمر شراء", formId: "purchase-order", owner: "procurement", readers: ["procurement", "finance", "management"], requires: ["evaluation"], when: { step: "evaluation", anyOf: ["ترسية"] }, evidence: ["اعتماد الترسية"], sensitivity: "commercial" },
       { id: "receipt", title: "الاستلام والفحص", formId: "goods-receipt", owner: "warehouse", readers: ["warehouse", "procurement", "finance"], requires: ["order"], evidence: ["محضر استلام"], sensitivity: "operational" },
       { id: "payment", title: "طلب الصرف", formId: "payment-request", owner: "finance", readers: ["finance", "management"], requires: ["receipt"], evidence: ["فاتورة مطابقة", "محضر استلام"], sensitivity: "financial" },
     ],
@@ -89,7 +91,7 @@ export const workflows: readonly Workflow[] = [
     description: "فحص المركبة ثم التكليف والتسليم والتقرير الختامي.",
     steps: [
       { id: "inspection", title: "فحص المركبة", formId: "vehicle-inspection", owner: "technical", readers: ["technical", "operations"], requires: [], evidence: ["فحص السلامة"], sensitivity: "operational" },
-      { id: "dispatch", title: "أمر تشغيل الرحلة", formId: "trip-order", owner: "operations", readers: ["operations", "technical"], requires: ["inspection"], evidence: ["صلاحية المركبة"], sensitivity: "operational" },
+      { id: "dispatch", title: "أمر تشغيل الرحلة", formId: "trip-order", owner: "operations", readers: ["operations", "technical"], requires: ["inspection"], when: { step: "inspection", anyOf: ["جاهزة"] }, evidence: ["صلاحية المركبة"], sensitivity: "operational" },
       { id: "delivery", title: "محضر تسليم الشحنة", formId: "cargo-delivery", owner: "operations", readers: ["operations"], requires: ["dispatch"], evidence: ["إقرار المستلم"], sensitivity: "operational" },
       { id: "report", title: "تقرير الرحلة", formId: "trip-report", owner: "operations", readers: ["operations", "finance"], requires: ["delivery"], evidence: ["الرحلة المنجزة"], sensitivity: "operational" },
     ],
@@ -104,9 +106,14 @@ export function workflowForForm(formId: string): { workflow: Workflow; step: Wor
   return undefined;
 }
 
-export function canStartStep(workflow: Workflow, stepId: string, completed: ReadonlySet<string>): boolean {
+export function canStartStep(
+  workflow: Workflow, stepId: string, completed: ReadonlySet<string>,
+  decisions: Readonly<Record<string, string>> = {},
+): boolean {
   const step = workflow.steps.find((item) => item.id === stepId);
-  return !!step && !completed.has(stepId) && step.requires.every((required) => completed.has(required));
+  return !!step && !completed.has(stepId)
+    && step.requires.every((required) => completed.has(required))
+    && (!step.when || (completed.has(step.when.step) && step.when.anyOf.includes(decisions[step.when.step] ?? "")));
 }
 
 /**
