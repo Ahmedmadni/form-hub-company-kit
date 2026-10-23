@@ -30,6 +30,34 @@ describe("workflow state and decision validation", () => {
     }
   });
 
+  it("completes the approved route of each of the nine transaction processes", () => {
+    for (const workflow of workflows) {
+      let snapshot: WorkflowSnapshot = {};
+      for (const stage of workflow.steps) {
+        const started = simulateWorkflowEvent(workflow, snapshot, { kind: "start", stepId: stage.id });
+        expect(started.ok, `Start failed: ${workflow.id} / ${stage.id}: ${started.message}`).toBe(true);
+        snapshot = started.snapshot;
+        for (const evidence of stage.evidence) {
+          const attached = simulateWorkflowEvent(workflow, snapshot, {
+            kind: "evidence", stepId: stage.id, item: evidence, selected: true,
+          });
+          expect(attached.ok).toBe(true);
+          snapshot = attached.snapshot;
+        }
+        const submitted = simulateWorkflowEvent(workflow, snapshot, { kind: "submit", stepId: stage.id });
+        expect(submitted.ok).toBe(true);
+        const outcome = allowedForwardOutcomes[workflow.id]![stage.id]![0]!;
+        const approved = simulateWorkflowEvent(workflow, submitted.snapshot, {
+          kind: "complete", stepId: stage.id, outcome,
+        });
+        expect(approved.ok, `Decision failed: ${workflow.id} / ${stage.id}: ${approved.message}`).toBe(true);
+        snapshot = approved.snapshot;
+      }
+      expect(Object.values(snapshot).every((record) => record.status === "completed")).toBe(true);
+      expect(Object.keys(snapshot)).toHaveLength(workflow.steps.length);
+    }
+  });
+
   it("blocks a sale if an ANCESTOR's inspection was repair rather than disposal", () => {
     const correct = history(Object.fromEntries(Object.entries(goodOutcomes).filter(([id]) => id !== "sale")));
     expect(evaluateStepReadiness(asset, "sale", correct).ready).toBe(true);
