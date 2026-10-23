@@ -36,6 +36,7 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
       if (Number.isFinite(value)) result[key] = roundMoney(value);
     }
   };
+  if (formId === "expense-settlement") calculate("detail_22", ["detail_1","detail_2"], (spent,approved) => spent-approved);
   if (formId === "business-trip") calculate("total", ["travel_cost","housing_cost","allowance"], (a,b,c) => a+b+c);
   if (formId === "cash-advance") calculate("installment_amount", ["amount","installments"], (amount, installments) => installments > 0 ? amount/installments : NaN);
   if (["asset-financial-assessment","asset-sale-close","asset-sale"].includes(formId)) {
@@ -65,7 +66,7 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
 
 export function isDerivedField(formId: string, name: string): boolean {
   const map: Record<string,string[]> = {
-    "business-trip":["total"], "cash-advance":["installment_amount"],
+    "business-trip":["total"], "cash-advance":["installment_amount"], "expense-settlement":["detail_22"],
     "asset-financial-assessment":["book_value"], "asset-sale":["book_value"],
     "asset-sale-close":["book_value","gain_loss"],
     "purchase-order":["subtotal","vat_amount","total"],
