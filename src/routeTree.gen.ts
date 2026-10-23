@@ -36,11 +36,13 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/workflows': typeof WorkflowsRoute
   '/forms/$formId': typeof FormsFormIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/workflows': typeof WorkflowsRoute
   '/forms/$formId': typeof FormsFormIdRoute
 }
 export interface FileRouteTypes {
