@@ -31,13 +31,13 @@ describe("workflow state and decision validation", () => {
   });
 
   it("blocks a sale if an ANCESTOR's inspection was repair rather than disposal", () => {
-    const correct = history(goodOutcomes);
+    const correct = history(Object.fromEntries(Object.entries(goodOutcomes).filter(([id]) => id !== "sale")));
     expect(evaluateStepReadiness(asset, "sale", correct).ready).toBe(true);
     const bad = history({ ...goodOutcomes, inspection: "إصلاح" });
     const readiness = evaluateStepReadiness(asset, "sale", bad);
     expect(readiness.ready).toBe(false);
     expect(readiness.reasons.some((reason) => reason.includes("تقرير الفحص الفني"))).toBe(true);
-    expect(canStartStep(asset, "sale", new Set(Object.keys(goodOutcomes)), { ...goodOutcomes, recommendation: "إصلاح" })).toBe(false);
+    expect(canStartStep(asset, "sale", new Set(Object.keys(goodOutcomes).filter((id) => id !== "sale")), { ...goodOutcomes, recommendation: "إصلاح" })).toBe(false);
   });
 
   it("refuses missing evidence, invalid outcomes and out-of-order approvals", () => {
