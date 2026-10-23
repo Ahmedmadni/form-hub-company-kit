@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { ArrowRight, FileDown, Printer, RotateCcw } from "lucide-react";
 import { getForm, type FormField, type FormSection } from "@/lib/forms";
 import { workflowsForForm } from "@/lib/workflows";
-import { policyForForm } from "@/lib/form-policies";
+import { policyForForm, departmentLabels, informationClassLabels } from "@/lib/form-policies";
 import { AppHeader, Wordmark } from "@/components/Brand";
 import tyre from "@/assets/letterhead-tyre.png.asset.json";
 import tyreLight from "@/assets/letterhead-tyre-light.png.asset.json";
@@ -122,7 +122,8 @@ function FormPage() {
     </section>)}
     {policy && <section className="no-print mx-auto my-3 max-w-6xl rounded-lg border border-border bg-card px-5 py-4" aria-label="متطلبات وموافقات النموذج">
       <h2 className="font-bold text-charcoal">متطلبات ومسار هذا النموذج</h2>
-      <p className="mt-1 text-xs text-muted-foreground">المسؤول المختص: {policy.owner} — تصنيف المعلومات: {policy.sensitivity}</p>
+      <p className="mt-1 text-xs text-muted-foreground">المسؤول المختص: {departmentLabels[policy.owner]} — طبيعة المعلومات: {informationClassLabels[policy.sensitivity]}</p>
+      <p className="mt-1 text-xs text-muted-foreground">الجهات ذات العلاقة المقترحة: {policy.readers.map((role) => departmentLabels[role]).join("، ")}</p>
       <div className="mt-3 grid gap-4 sm:grid-cols-3">
         <div><h3 className="mb-2 text-sm font-semibold">قبل بدء الإجراء</h3><ul className="list-disc pr-5 text-xs leading-6">{policy.evidence.map((item) => <li key={item}>{item}</li>)}</ul></div>
         <div><h3 className="mb-2 text-sm font-semibold">المراجعات والاعتمادات</h3><ol className="list-decimal pr-5 text-xs leading-6">{policy.approvals.map((item) => <li key={item.id}>{item.title}</li>)}</ol></div>
