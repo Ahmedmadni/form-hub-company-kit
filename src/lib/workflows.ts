@@ -5,6 +5,8 @@
  * Enforce recipient access, field visibility and prerequisites on a trusted
  * server before storing private records or distributing sensitive PDFs.
  */
+import { evaluateStepReadiness, type WorkflowSnapshot } from "@/lib/workflow-engine";
+
 export type DepartmentRole =
   | "assets" | "technical" | "finance" | "management"
   | "procurement" | "sales" | "warehouse" | "operations" | "legal"
@@ -167,14 +169,18 @@ export function workflowForForm(formId: string): { workflow: Workflow; step: Wor
   return workflowsForForm(formId)[0];
 }
 
+/** Compatibility helper: validate ALL ancestors, not only direct prerequisites.
+ * Completed stages without explicit, advancing decisions fail closed.
+ */
 export function canStartStep(
   workflow: Workflow, stepId: string, completed: ReadonlySet<string>,
   decisions: Readonly<Record<string, string>> = {},
 ): boolean {
-  const step = workflow.steps.find((item) => item.id === stepId);
-  return !!step && !completed.has(stepId)
-    && step.requires.every((required) => completed.has(required))
-    && (!step.when || (completed.has(step.when.step) && step.when.anyOf.includes(decisions[step.when.step] ?? "")));
+  const records: Record<string, WorkflowSnapshot[string]> = {};
+  for (const id of completed) {
+    records[id] = { status: "completed", evidence: [], outcome: decisions[id] };
+  }
+  return evaluateStepReadiness(workflow, stepId, records).ready;
 }
 
 /**
