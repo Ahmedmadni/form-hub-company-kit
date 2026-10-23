@@ -12,6 +12,13 @@ describe("Partially completed PDF export", () => {
     expect(state.completedText.has("empty")).toBe(false);
     expect(root.querySelector<HTMLInputElement>('[data-field="name"]')?.value).toBe("أحمد المدني");
   });
+  it("keeps whitespace-only inputs editable rather than fixing them into the page", () => {
+    const root = document.createElement("div");
+    root.innerHTML = '<input data-field="approval_capacity" placeholder="الإدارة المالية"><textarea data-field="notes"></textarea>';
+    root.querySelector<HTMLInputElement>('[data-field="approval_capacity"]')!.value = "  ";
+    root.querySelector<HTMLTextAreaElement>('[data-field="notes"]')!.value = "\\n  ";
+    expect(getPdfFieldState(root).completedText.size).toBe(0);
+  });
   it("preserves selected radio groups and keeps unanswered groups fillable", () => {
     const root = document.createElement("div");
     root.innerHTML = '<input type="radio" data-radio="priority" checked><input type="radio" data-radio="priority"><input type="radio" data-radio="decision">';
