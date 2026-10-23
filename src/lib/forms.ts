@@ -722,9 +722,12 @@ for (const form of forms) {
   // Preserve each form's actual data sections, but NEVER reuse a generic
   // approval chain. The required signoffs are explicitly defined per form.
   const contentSections = form.sections.filter((section) => !section.approval);
-  const routedApprovals = policy.approvals.map((route) => approval(
-    `route_${route.id}`, route.title, undefined,
-    ["payment-request", "asset-sale"].includes(form.id) && route.id === "stage_1",
+  const routedApprovals = policy.approvals.map((route, index) => approval(
+    `route_${route.id}`, route.title,
+    index === policy.approvals.length - 1
+      ? [...policy.outcomes]
+      : ["مستوفٍ للإحالة", "يحتاج استكمال", "غير موصى به"],
+    ["payment-request", "asset-sale"].includes(form.id) && index === 0,
   ));
   form.sections.splice(0, form.sections.length, ...contentSections, ...routedApprovals);
 
