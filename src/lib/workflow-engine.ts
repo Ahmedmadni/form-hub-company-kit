@@ -50,6 +50,14 @@ export const allowedForwardOutcomes: Readonly<Record<string, Readonly<Record<str
     asset: ["طلب إصلاح", "إحالة استبعاد"],
     technical: ["ترشيح للاستبعاد"],
   },
+  "hiring-cycle": {
+    requisition:["اعتماد الشاغر"],interview:["ترشيح"],offer:["إصدار"],
+    appointment:["تعيين"],joining:["مباشرة"],probation:["اجتياز"],
+  },
+  "disciplinary-warning": { investigation:["إنذار"],warning:["إنذار"] },
+  "disciplinary-dismissal-review": { investigation:["رفع للمخول"],review:["اعتماد مشروط بالنظام"] },
+  "mutual-exit": { agreement:["اتفاق موثق"],settlement:["اعتماد"] },
+  "notice-exit": { notice:["إشعار معتمد"],settlement:["اعتماد"] },
 };
 
 export interface StepReadiness { ready: boolean; reasons: readonly string[] }
