@@ -1372,3 +1372,28 @@ export const formPolicies: Readonly<Record<string, FormPolicy>> = Object.fromEnt
 ] as FormPolicy[]).map((policy) => [policy.id, policy]),
 );
 export function policyForForm(id: string): FormPolicy | undefined { return formPolicies[id]; }
+
+/** Exceptional reviews apply only when the stated business condition occurs.
+ * They are advisory rules until implemented and verified by the backend.
+ */
+export interface ConditionalReview {
+  trigger: string;
+  owner: DepartmentRole;
+  action: string;
+}
+export const conditionalReviews: Readonly<Record<string, readonly ConditionalReview[]>> = {
+  "purchase-request": [{ trigger: "المخزون يغطي الاحتياج", owner: "warehouse", action: "صرف من المخزن دون بدء منافسة شراء" }],
+  "purchase-order": [{ trigger: "القيمة تتجاوز سقف تفويض الشراء المعتمد", owner: "finance", action: "مراجعة الموازنة ورفع الاعتماد لصاحب الصلاحية الأعلى" }],
+  "asset-maintenance": [{ trigger: "الإصلاح يتجاوز الحد المالي المفوض أو يمثل تحسينًا رأسماليًا", owner: "finance", action: "فحص الرسملة والموازنة قبل الموافقة النهائية" }],
+  "asset-inventory": [{ trigger: "وجود فرق جرد غير مفسر", owner: "finance", action: "فتح تسوية أو تحقيق منفصل بدل إقفال الجرد تلقائيًا" }],
+  "asset-damage-loss": [{ trigger: "وجود مطالبة تأمين أو شبهة مسؤولية قانونية", owner: "legal", action: "مراجعة المسؤولية والتأمين بصورة منفصلة عن تقرير الحادث الفني" }],
+  "bank-transfer": [{ trigger: "تغير الآيبان أو المستفيد عن البيانات المعتمدة", owner: "finance", action: "تحقق مستقل قبل تنفيذ التحويل" }],
+  "bid-comparison": [{ trigger: "المواصفات تتطلب تقييمًا فنيًا تخصصيًا", owner: "technical", action: "تقييم فني مستقل دون اطلاع المقيم على الأسعار قبل اعتماد النتيجة" }],
+  "goods-receipt": [{ trigger: "وجود عجز أو تلف أو عدم تطابق", owner: "warehouse", action: "محضر تحفظ أو رفض واستكمال مطالبة المورد" }],
+  "clearance": [{ trigger: "وجود عهد أو مستحقات أو التزامات معلقة", owner: "finance", action: "إيقاف إخلاء الطرف النهائي حتى تسوية الالتزامات" }],
+  "it-access": [{ trigger: "الصلاحية مرتفعة أو تمنح قدرة على اعتماد أو تعديل بيانات حساسة", owner: "it", action: "مراجعة فصل الواجبات والموافقة الإضافية وتحديد تاريخ انتهاء" }],
+  "contract-review": [{ trigger: "العقد عالي القيمة أو يتضمن مخاطر غير اعتيادية", owner: "management", action: "رفع الاستثناء لجهة التفويض المناسبة" }],
+  "vehicle-inspection": [{ trigger: "المركبة غير آمنة أو بها عطل يؤثر في السلامة", owner: "technical", action: "إيقاف التشغيل وفتح طلب صيانة قبل أي أمر رحلة" }],
+  "incident-report": [{ trigger: "حادث جسيم أو إصابة تتطلب تبليغًا نظاميًا", owner: "hse", action: "اتباع مسار البلاغ النظامي والتحقيق بدل إغلاق البلاغ إداريًا" }],
+  "asset-disposal-recommendation": [{ trigger: "التوصية بالإصلاح أو الاستمرار بدل البيع", owner: "assets", action: "إنهاء مسار البيع وتحويل المعاملة للصيانة أو إبقاء الأصل" }],
+};
