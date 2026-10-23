@@ -36,18 +36,14 @@ describe("Multi-department workflow definitions", () => {
       financial: { asset_number: "A100", original_cost: 100000, book_value: 27000 },
       sale: { asset_number: "A100", buyer: "Customer", sale_price: 31000 },
     };
-    const whitelist = {
-      inspection: ["asset_number", "condition"],
-      financial: ["asset_number", "original_cost", "book_value"],
-      sale: ["asset_number", "buyer", "sale_price"],
-    };
-    expect(projectWorkflowPacket(workflow, "financial", "technical", docs, whitelist)).toBeNull();
-    expect(projectWorkflowPacket(workflow, "sale", "technical", docs, whitelist)).toBeNull();
-    expect(projectWorkflowPacket(workflow, "inspection", "technical", docs, whitelist)).toEqual({ asset_number: "A100", condition: "خارج الخدمة" });
-    expect(projectWorkflowPacket(workflow, "financial", "finance", docs, whitelist)).toEqual({ asset_number: "A100", original_cost: 100000, book_value: 27000 });
-    expect(projectWorkflowPacket(workflow, "inspection", "sales", docs, whitelist)).toBeNull();
-    expect(projectWorkflowPacket(workflow, "sale", "sales", docs, whitelist)).toEqual({ asset_number: "A100", buyer: "Customer", sale_price: 31000 });
-    expect(projectWorkflowPacket(workflow, "inspection", "technical", docs, {})).toEqual({});
+    expect(projectWorkflowPacket(workflow, "financial", "technical", docs)).toBeNull();
+    expect(projectWorkflowPacket(workflow, "sale", "technical", docs)).toBeNull();
+    expect(projectWorkflowPacket(workflow, "inspection", "technical", docs)).toEqual({ asset_number: "A100", condition: "خارج الخدمة" });
+    expect(projectWorkflowPacket(workflow, "financial", "finance", docs)).toEqual({ asset_number: "A100", original_cost: 100000, book_value: 27000 });
+    expect(projectWorkflowPacket(workflow, "inspection", "sales", docs)).toBeNull();
+    expect(projectWorkflowPacket(workflow, "sale", "sales", docs)).toEqual({ asset_number: "A100", buyer: "Customer", sale_price: 31000 });
+    // Unknown values must not leak into the technical handoff, even if supplied in data.
+    expect(projectWorkflowPacket(workflow, "inspection", "technical", docs)).not.toHaveProperty("original_cost");
   });
 
   it("finds the correct workflow for a form", () => {
