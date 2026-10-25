@@ -138,6 +138,10 @@
 .document-code span, .document-code small { display: block; color: var(--muted-foreground); font-size: 9px; }
 .document-code strong { display: block; font-size: 14px; line-height: 1.5; }
 .document-body { flex: 1; min-height: 0; }
+.document-measure { position: fixed; left: -10000px; top: 0; width: 794px; visibility: hidden; pointer-events: none; }
+.document-body > [data-document-block] { margin-bottom: 6px; }
+.document-body > [data-document-block] > .form-section > .form-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.document-body > [data-document-block] .form-choices-dense { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 13px; }
 .document-body > .form-section > .form-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .document-body > .form-section:first-of-type .form-choices-dense { grid-template-columns: repeat(6, minmax(0, 1fr)); }
