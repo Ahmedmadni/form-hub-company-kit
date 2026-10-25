@@ -524,11 +524,11 @@ export const formPolicies: Readonly<Record<string, FormPolicy>> = Object.fromEnt
     "approvals": [
       {
         "id": "stage_1",
-        "title": "مدير الإدارة — التوصية"
+        "title": "الإدارة المالية — مسؤول الموازنة / مراجعة التغطية"
       },
       {
         "id": "stage_2",
-        "title": "الإدارة المالية — اعتماد العهدة"
+        "title": "الإدارة المالية / صاحب الصلاحية — اعتماد العهدة"
       }
     ],
     "outcomes": [
