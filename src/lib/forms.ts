@@ -313,7 +313,7 @@ export const forms: FormDef[] = [
       approval("review", "المحاسبة — المراجعة"),
       approval("finance", "الإدارة المالية — التحقق عند اللزوم"),
       approval("authorized", "الخزينة — الاعتماد النهائي"),
-    ], signatures: ["مقدم الطلب", "مسؤول الاستلام"],
+    ], signatures: ["طالب العهدة"],
     notice: standardNotice,
   },
   {

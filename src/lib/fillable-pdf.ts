@@ -50,6 +50,10 @@ export async function buildFillablePdfBytes(sheet: HTMLElement, filename: string
   await document.fonts.ready;
   const hiddenControls: HTMLElement[] = [];
   const selectedLabels: HTMLElement[] = [];
+  // Native date controls serialize browser format hints into html-to-image.
+  // Capture ordinary text instead; the empty rectangle still becomes a widget.
+  const dateControls = [...sheet.querySelectorAll<HTMLInputElement>('input[type="date"]')];
+  dateControls.forEach((input) => { input.type = "text"; });
   sheet.querySelectorAll<HTMLInputElement>("[data-radio], [data-checkbox]").forEach((el) => {
     const completed = el.dataset["radio"] ? completedRadios.has(el.dataset["radio"]) : completedCheckboxes.has(el.dataset["checkbox"] ?? "");
     if (!completed) { el.classList.add("pdf-empty-choice"); hiddenControls.push(el); }
@@ -109,6 +113,7 @@ export async function buildFillablePdfBytes(sheet: HTMLElement, filename: string
     }
     return await pdf.save();
   } finally {
+    dateControls.forEach((input) => { input.type = "date"; });
     sheet.classList.remove(CAPTURE);
     hiddenControls.forEach((el) => el.classList.remove("pdf-empty-choice"));
     selectedLabels.forEach((el) => el.classList.remove("pdf-selected-radio", "pdf-selected-checkbox"));

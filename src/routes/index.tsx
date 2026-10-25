@@ -22,6 +22,7 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "مكتبة نماذج الأسطول الآلي" },
       { property: "og:description", content: "ابحث عن النموذج حسب الإدارة أو التخصص أو الاسم أو الرمز بالعربية والإنجليزية." },
       { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Index,

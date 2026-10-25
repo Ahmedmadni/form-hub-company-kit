@@ -12,7 +12,7 @@ import { summarizeWorkflow, workflowRoleView } from "@/lib/workflow-runtime";
 import { viewerRoleLabels, type FormViewerRole } from "@/lib/form-access";
 
 export const Route = createFileRoute("/workflows")({
-  head: () => ({ meta: [{ title: "معاينة مسارات النماذج | الأسطول الآلي" }] }),
+  head: () => ({ meta: [{ title: "معاينة مسارات النماذج | الأسطول الآلي" }, { name: "description", content: "معاينة مراحل المعاملات والمراجعات في نماذج الأسطول الآلي." }, { property: "og:title", content: "مسارات معاملات الأسطول الآلي" }, { property: "og:description", content: "مراجعة تسلسل مراحل المعاملات ومتطلبات كل مرحلة." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: WorkflowPreview,
 });
 
