@@ -12,6 +12,7 @@ import { localizedHRForm, type HRLanguage } from "@/lib/hr-localization";
 import { deriveFormValues, isDerivedField, isMoneyField, tableMoneyColumn, completeItemRow, SAR_SYMBOL } from "@/lib/form-calculations";
 import { isAutoNumberedForm, numberingConfig, reserveDocumentNumber } from "@/lib/document-numbering";
 import { canViewApproval, canViewField, defaultViewerRole, viewerRoleLabels, type FormViewerRole } from "@/lib/form-access";
+import { paginateDocumentBlocks } from "@/lib/document-pagination";
 import { lastDocumentNumber, primaryParentDocument, rememberDocumentNumber } from "@/lib/document-linkage";
 
 export const Route = createFileRoute("/forms/$formId")({
@@ -83,7 +84,7 @@ function SectionBar({ number, title }: { number: number; title: string }) {
 }
 
 function Signature({ name, index, values, set, english = false }: { name: string; index: number; values: Values; set: FieldProps["set"]; english?: boolean }) {
-  return <div className="form-signature"><h3>{english ? `Acknowledgement ${index}` : `التوثيق ${index}`}</h3><div className="form-grid">
+  return <div className="form-signature"><h3>{english ? `Acknowledgement ${index}` : name}</h3><div className="form-grid">
     <Field field={textField(`sign_${index}_name`, english ? "Signatory name" : "اسم الموقّع")} values={values} set={set} />
     <Field field={{ ...textField(`sign_${index}_capacity`, english ? "Job title / capacity" : "صفة الموقّع / المسمى الوظيفي"), placeholder: name }} values={values} set={set} />
     <Field field={textField(`sign_${index}_signature`, english ? "Signature" : "التوقيع")} values={values} set={set} />
@@ -115,8 +116,8 @@ function FormPage() {
   const visibleSections = useMemo(() => form.sections
     .map((section) => ({ ...section, fields: section.fields.filter((field) => canViewField(form.id, field.name, viewerRole)) }))
     .filter((section) => section.fields.length > 0 && (!section.approval || canViewApproval(section.title, viewerRole))), [form, viewerRole]);
-  const pages = [visibleSections.filter((s) => s.page !== 2), visibleSections.filter((s) => s.page === 2)];
-  const detailsCount = pages[0]?.length ?? 0;
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [pageBlocks, setPageBlocks] = useState<number[][]>([]);
 
   useEffect(() => {
     setViewerRole(defaultViewerRole(policy?.owner));
@@ -162,6 +163,39 @@ function FormPage() {
     <SectionBar number={si + 1} title={section.title} />
     <div className="form-grid">{section.fields.map((field) => <Field key={field.name} field={{ ...field, readOnly: isDerivedField(form.id, field.name) }} values={effectiveValues} set={set} />)}</div>
   </section>;
+  const contentSections = visibleSections.filter((section) => !section.approval);
+  const approvalSections = visibleSections.filter((section) => section.approval);
+  const blocks = [
+    ...contentSections.map(renderSection),
+    ...(form.signatures.length ? [<div className="form-signatures" key="signatures">{form.signatures.map((name, index) => <Signature key={name} name={name} index={index + 1} values={values} set={set} english={english} />)}</div>] : []),
+    ...approvalSections.map((section, i) => <div key={section.title}>
+      {i === 0 && <SectionBar number={contentSections.length + 1} title={english ? "Review and Approval" : "المراجعة والاعتماد"} />}
+      <section className="form-approval"><h3><span>{i + 1}</span>{section.title}</h3><div className="form-grid">{section.fields.map((field) => <Field key={field.name} field={{ ...field, readOnly: isDerivedField(form.id, field.name) }} values={effectiveValues} set={set} />)}</div></section>
+    </div>),
+    ...(form.notice ? [<p className="form-notice" key="notice">{form.notice}</p>] : []),
+  ];
+  const pages = pageBlocks.length ? pageBlocks : [blocks.map((_, index) => index)];
+  useEffect(() => {
+    const measure = measureRef.current;
+    if (!measure) return;
+    let active = true;
+    const update = () => {
+      if (!active) return;
+      const body = measure.querySelector<HTMLElement>(".document-body");
+      const meta = measure.querySelector<HTMLElement>(".form-meta");
+      if (!body || !meta) return;
+      const heights = [...body.querySelectorAll<HTMLElement>(":scope > [data-document-block]")].map((block) => block.getBoundingClientRect().height + 6);
+      const capacity = body.getBoundingClientRect().height - meta.getBoundingClientRect().height - 18;
+      const next = paginateDocumentBlocks(heights, capacity);
+      setPageBlocks((current) => JSON.stringify(current) === JSON.stringify(next) ? current : next);
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(measure);
+    measure.querySelectorAll("[data-document-block]").forEach((block) => observer.observe(block));
+    void document.fonts.ready.then(update);
+    update();
+    return () => { active = false; observer.disconnect(); };
+  }, [form, viewerRole]);
   return <div className="min-h-screen bg-muted print:bg-paper">
     <AppHeader />
     <div className="no-print form-overview">
@@ -247,13 +281,13 @@ function FormPage() {
     </div>
     <div className="no-print form-mobile-hint">يمكنك تمرير الورقة أفقيًا على الهاتف لمراجعة جميع الحقول.</div>
     <div className="form-workspace"><div ref={sheetsRef} dir={english ? "ltr" : "rtl"} lang={english ? "en" : "ar"} className="form-pages" key={`${form.id}-${viewerRole}`}>
-      {pages.map((sections, pageIndex) => <div data-pdf-page className={`print-sheet document-sheet ${pageIndex === 1 ? "review-sheet" : ""}`} key={pageIndex}>
+      {pages.map((indices, pageIndex) => <div data-pdf-page className={`print-sheet document-sheet ${pageIndex === 1 ? "review-sheet" : ""}`} key={pageIndex}>
         <header className="document-header">
           <div className="letterhead-artwork letterhead-top" aria-hidden="true"><img src={tyreLight.url} alt="" className="letterhead-tyre" /></div>
           <Wordmark className="document-logo" />
         </header>
         <div className="document-title-row">
-          <div className="document-heading"><h1>{form.title}</h1>{pageIndex === 1 && <span>{english ? "Review and Approval" : "المراجعة والاعتماد"}</span>}</div>
+          <div className="document-heading"><h1>{form.title}</h1>{pageIndex > 0 && <span>{english ? "Review and Approval" : "المراجعة والاعتماد"}</span>}</div>
           <div className="document-code"><span>FORM CODE</span><strong dir="ltr">{form.code}</strong><small>{numberConfig?.labelEn ?? (english ? "Document reference" : "مرجع المعاملة")}</small></div>
         </div>
         <main className="document-body">
@@ -262,15 +296,7 @@ function FormPage() {
             {parentReference && <Field field={{ ...textField("source_document_number", english ? `Preceding ${parentReference.parentTitle} reference` : `مرجع ${parentReference.parentTitle} السابق`), readOnly: true }} values={{ ...effectiveValues, source_document_number: sourceDocumentNumber ?? "" }} set={set} />}
             {pageIndex === 0 && <Field field={{ name: "request_date", label: english ? "Request date" : "تاريخ الطلب", type: "date" }} values={effectiveValues} set={set} />}
           </div>
-          {pageIndex === 0 ? sections.map(renderSection) : <>
-            {sections.filter((s) => !s.approval).map((s, i) => renderSection(s, detailsCount + i))}
-            {form.signatures.length > 0 && <div className="form-signatures">{form.signatures.map((name, index) => <Signature key={name} name={name} index={index + 1} values={values} set={set} english={english} />)}</div>}
-            <SectionBar number={detailsCount + 2} title={english ? "Review and Approval" : "المراجعة والاعتماد"} />
-            <div className="form-approvals">{sections.filter((s) => s.approval).map((s, i) => <section className="form-approval" key={s.title}>
-              <h3><span>{i + 1}</span>{english ? (i === sections.filter((section) => section.approval).length - 1 ? "Final Decision" : `Review ${i + 1}`) : (i === sections.filter((section) => section.approval).length - 1 ? "الاعتماد النهائي" : `المراجعة والتوصية ${i + 1}`)}</h3><div className="form-grid">{s.fields.map((field) => <Field key={field.name} field={{ ...field, readOnly: isDerivedField(form.id, field.name) }} values={effectiveValues} set={set} />)}</div>
-            </section>)}</div>
-            <p className="form-notice">{form.notice}</p>
-          </>}
+          {indices.map((index) => <div data-document-block key={index}>{blocks[index]}</div>)}
         </main>
         <footer className="document-footer">
           <div className="letterhead-artwork letterhead-bottom" aria-hidden="true"><img src={tyre.url} alt="" className="letterhead-tyre" /></div>
@@ -279,5 +305,16 @@ function FormPage() {
         </footer>
       </div>)}
     </div></div>
+    <div ref={measureRef} aria-hidden="true" inert className="document-measure no-print" dir={english ? "ltr" : "rtl"}>
+      <div className="document-sheet">
+        <header className="document-header" />
+        <div className="document-title-row" />
+        <main className="document-body">
+          <div className="form-meta form-grid"><Field field={textField("measure_reference", "مرجع المعاملة")} values={{}} set={() => {}} /><Field field={{ name: "measure_date", label: "تاريخ الطلب", type: "date" }} values={{}} set={() => {}} /></div>
+          {blocks.map((block, index) => <div data-document-block key={index}>{block}</div>)}
+        </main>
+        <footer className="document-footer" />
+      </div>
+    </div>
   </div>;
 }
