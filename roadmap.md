@@ -14,3 +14,9 @@
 - [x] Correct the header/footer placement against the official letterhead.
 - [x] Preserve entered text and selections in print/PDF while exporting blank fields as editable controls.
 - [x] Test partial-entry exports and verify printed pages and all form layouts.
+
+# Dates and space-aware signoffs
+- [ ] Remove date-entry instructions from fillable exports while preserving dates and empty widgets.
+- [ ] Place documentation and signoffs below data whenever the A4 page has space.
+- [ ] Add petty-cash expected expenses and requester → budget responsible → approval signoffs.
+- [ ] Verify populated and blank dates, page boundaries, and petty-cash export.
