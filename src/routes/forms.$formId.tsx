@@ -118,6 +118,7 @@ function FormPage() {
     .filter((section) => section.fields.length > 0 && (!section.approval || canViewApproval(section.title, viewerRole))), [form, viewerRole]);
   const measureRef = useRef<HTMLDivElement>(null);
   const [pageBlocks, setPageBlocks] = useState<number[][]>([]);
+  const [layoutReady, setLayoutReady] = useState(false);
 
   useEffect(() => {
     setViewerRole(defaultViewerRole(policy?.owner));
@@ -144,7 +145,7 @@ function FormPage() {
 
   const download = async () => {
     const sheets = sheetsRef.current;
-    if (!sheets || busy) return;
+    if (!sheets || busy || !layoutReady) return;
     setBusy(true); setError("");
     try {
       if (autoNumbered && !values["request_number"]) {
@@ -179,8 +180,10 @@ function FormPage() {
     const measure = measureRef.current;
     if (!measure) return;
     let active = true;
+    let fontsReady = false;
+    setLayoutReady(false);
     const update = () => {
-      if (!active) return;
+      if (!active || !fontsReady) return;
       const body = measure.querySelector<HTMLElement>(".document-body");
       const meta = measure.querySelector<HTMLElement>(".form-meta");
       if (!body || !meta) return;
@@ -188,12 +191,12 @@ function FormPage() {
       const capacity = body.getBoundingClientRect().height - meta.getBoundingClientRect().height - 18;
       const next = paginateDocumentBlocks(heights, capacity);
       setPageBlocks((current) => JSON.stringify(current) === JSON.stringify(next) ? current : next);
+      setLayoutReady(true);
     };
     const observer = new ResizeObserver(update);
     observer.observe(measure);
     measure.querySelectorAll("[data-document-block]").forEach((block) => observer.observe(block));
-    void document.fonts.ready.then(update);
-    update();
+    void document.fonts.ready.then(() => { fontsReady = true; update(); });
     return () => { active = false; observer.disconnect(); };
   }, [form, viewerRole]);
   return <div className="min-h-screen bg-muted print:bg-paper">
@@ -274,8 +277,8 @@ function FormPage() {
         </label>}
         {form.category === "hr" && <Button variant="outline" aria-label="تغيير لغة نموذج الموارد البشرية" onClick={() => setLanguage((current) => current === "ar" ? "en" : "ar")}>{english ? "العربية" : "English"}</Button>}
         <Button variant="outline" size="icon" title="مسح الحقول" aria-label="مسح الحقول" onClick={clearForm}><RotateCcw /></Button>
-        <Button variant="outline" disabled={busy} onClick={download}><FileDown />{busy ? "جارٍ التجهيز..." : "تنزيل PDF لاستكماله إلكترونيًا"}</Button>
-        <Button size="icon" title="طباعة" aria-label="طباعة" onClick={() => window.print()}><Printer /></Button>
+        <Button variant="outline" disabled={busy || !layoutReady} onClick={download}><FileDown />{busy ? "جارٍ التجهيز..." : "تنزيل PDF لاستكماله إلكترونيًا"}</Button>
+        <Button size="icon" disabled={!layoutReady} title="طباعة" aria-label="طباعة" onClick={() => window.print()}><Printer /></Button>
       </div>
       {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
     </div>
