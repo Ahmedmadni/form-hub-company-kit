@@ -281,17 +281,17 @@ function FormPage() {
     </div>
     <div className="no-print form-mobile-hint">يمكنك تمرير الورقة أفقيًا على الهاتف لمراجعة جميع الحقول.</div>
     <div className="form-workspace"><div ref={sheetsRef} dir={english ? "ltr" : "rtl"} lang={english ? "en" : "ar"} className="form-pages" key={`${form.id}-${viewerRole}`}>
-      {pages.map((indices, pageIndex) => <div data-pdf-page className={`print-sheet document-sheet ${pageIndex === 1 ? "review-sheet" : ""}`} key={pageIndex}>
+      {pages.map((indices, pageIndex) => <div data-pdf-page className="print-sheet document-sheet" key={pageIndex}>
         <header className="document-header">
-          <div className="letterhead-artwork letterhead-top" aria-hidden="true"><img src={tyreLight.url} alt="" className="letterhead-tyre" /></div>
+      <div className="letterhead-artwork letterhead-top" aria-hidden="true"><img src={tyreLight.url} alt="" className="letterhead-tyre" /></div>
           <Wordmark className="document-logo" />
         </header>
         <div className="document-title-row">
-          <div className="document-heading"><h1>{form.title}</h1>{pageIndex > 0 && <span>{english ? "Review and Approval" : "المراجعة والاعتماد"}</span>}</div>
+            <div className="document-heading"><h1>{form.title}</h1></div>
           <div className="document-code"><span>FORM CODE</span><strong dir="ltr">{form.code}</strong><small>{numberConfig?.labelEn ?? (english ? "Document reference" : "مرجع المعاملة")}</small></div>
         </div>
         <main className="document-body">
-          <div className={`form-meta form-grid ${pageIndex === 1 ? "review-meta" : ""}`}>
+          <div className="form-meta form-grid">
             <Field field={{ ...textField("request_number", numberConfig ? (english ? numberConfig.labelEn : numberConfig.label) : english ? "Document Reference" : "مرجع المعاملة"), readOnly: true }} values={effectiveValues} set={set} />
             {parentReference && <Field field={{ ...textField("source_document_number", english ? `Preceding ${parentReference.parentTitle} reference` : `مرجع ${parentReference.parentTitle} السابق`), readOnly: true }} values={{ ...effectiveValues, source_document_number: sourceDocumentNumber ?? "" }} set={set} />}
             {pageIndex === 0 && <Field field={{ name: "request_date", label: english ? "Request date" : "تاريخ الطلب", type: "date" }} values={effectiveValues} set={set} />}
@@ -308,7 +308,7 @@ function FormPage() {
     <div ref={measureRef} aria-hidden="true" inert className="document-measure no-print" dir={english ? "ltr" : "rtl"}>
       <div className="document-sheet">
         <header className="document-header" />
-        <div className="document-title-row" />
+        <div className="document-title-row"><div className="document-heading"><h1>{form.title}</h1></div></div>
         <main className="document-body">
           <div className="form-meta form-grid"><Field field={textField("measure_reference", "مرجع المعاملة")} values={{}} set={() => {}} /><Field field={{ name: "measure_date", label: "تاريخ الطلب", type: "date" }} values={{}} set={() => {}} /></div>
           {blocks.map((block, index) => <div data-document-block key={index}>{block}</div>)}
