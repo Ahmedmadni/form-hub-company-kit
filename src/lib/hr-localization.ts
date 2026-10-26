@@ -173,9 +173,9 @@ export function localizedHRForm(baseForm: FormDef, language: HRLanguage): FormDe
       ...section, title: englishSection(section),
       fields: section.fields.map((field) => ({
         ...field, label: enLabel(domainForm.id, field),
-        optionsEn: field.options?.map((value,i) => field.optionsEn?.[i] || common[value] || "Other / Requires translation"),
-        columns: field.columns?.map((value) => common[value] || value),
-        placeholder: field.placeholder ? common[field.placeholder] || "Authorized reviewer" : undefined,
+        ...(field.options ? { optionsEn: field.options.map((value,i) => field.optionsEn?.[i] || common[value] || "Other / Requires translation") } : {}),
+        ...(field.columns ? { columns: field.columns.map((value) => common[value] || value) } : {}),
+        ...(field.placeholder ? { placeholder: common[field.placeholder] || "Authorized reviewer" } : {}),
       })),
     })),
   };

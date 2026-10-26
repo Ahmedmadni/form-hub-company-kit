@@ -48,8 +48,8 @@ export function summarizeWorkflow(
     completed,
     total: workflow.steps.length,
     percent: workflow.steps.length ? Math.round((completed / workflow.steps.length) * 100) : 0,
-    current,
-    next,
+    ...(current ? { current } : {}),
+    ...(next ? { next } : {}),
     blocked,
   };
 }

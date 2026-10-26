@@ -301,7 +301,7 @@ export function canStartStep(
 ): boolean {
   const records: Record<string, WorkflowSnapshot[string]> = {};
   for (const id of completed) {
-    records[id] = { status: "completed", evidence: [], outcome: decisions[id] };
+    records[id] = { status: "completed", evidence: [], ...(decisions[id] === undefined ? {} : { outcome: decisions[id] }) };
   }
   return evaluateStepReadiness(workflow, stepId, records).ready;
 }

@@ -129,7 +129,7 @@ function FormPage() {
     const number = reserveDocumentNumber(form.id);
     numberReservationRef.current = { formId: form.id, number };
     rememberDocumentNumber(form.id, number);
-    setValues((current) => current.request_number ? current : { ...current, request_number: number });
+    setValues((current) => current["request_number"] ? current : { ...current, request_number: number });
   }, [form.id]);
 
   useEffect(() => {
@@ -140,21 +140,21 @@ function FormPage() {
     setSourceDocumentNumber(lastDocumentNumber(parentReference.parentFormId));
   }, [parentReference?.parentFormId]);
 
-  const clearForm = () => setValues((current) => autoNumbered && current.request_number ? { request_number: current.request_number } : {});
+  const clearForm = () => setValues((current) => autoNumbered && current["request_number"] ? { request_number: current["request_number"] } : {});
 
   const download = async () => {
     const sheets = sheetsRef.current;
     if (!sheets || busy) return;
     setBusy(true); setError("");
     try {
-      if (autoNumbered && !values.request_number) {
+      if (autoNumbered && !values["request_number"]) {
         const number = reserveDocumentNumber(form.id);
         numberReservationRef.current = { formId: form.id, number };
         rememberDocumentNumber(form.id, number);
         setValues((current) => ({ ...current, request_number: number }));
       }
       const { exportFillablePdf } = await import("@/lib/fillable-pdf");
-      await exportFillablePdf(sheets, `${form.title}_${form.code}_${String(effectiveValues.request_number ?? values.request_number ?? "draft")}.pdf`);
+      await exportFillablePdf(sheets, `${form.title}_${form.code}_${String(effectiveValues["request_number"] ?? values["request_number"] ?? "draft")}.pdf`);
     } catch (e) {
       console.error(e); setError("تعذّر إنشاء ملف PDF، حاول مرة أخرى.");
     } finally { setBusy(false); }

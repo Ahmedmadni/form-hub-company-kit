@@ -62,28 +62,28 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
   if (formId === "asset-acquisition") calculate("capitalized_cost", ["purchase_price", "transport", "installation", "other_direct"], (a, b, c, d) => a + b + c + d);
 
   if (["purchase-order", "price-quotation"].includes(formId)) {
-    const rows = input.items;
+    const rows = input["items"];
     if (Array.isArray(rows)) {
       const valid = rows.filter((row): row is string[] => Array.isArray(row) && row.some((v) => String(v).trim() !== ""));
       if (valid.length && valid.every((row) => n(row[2]) !== undefined && n(row[3]) !== undefined)) {
-        result.subtotal = roundMoney(valid.reduce((sum, row) => sum + n(row[2])! * n(row[3])!, 0));
+        result["subtotal"] = roundMoney(valid.reduce((sum, row) => sum + (n(row[2]) ?? 0) * (n(row[3]) ?? 0), 0));
       }
     }
     const subtotal = get("subtotal");
     const discount = get("discount") ?? 0;
     const vatRate = get("vat_rate");
     if (subtotal !== undefined && vatRate !== undefined && subtotal >= discount) {
-      result.vat_amount = roundMoney((subtotal - discount) * vatRate / 100);
-      result.total = roundMoney(subtotal - discount + Number(result.vat_amount));
+      result["vat_amount"] = roundMoney((subtotal - discount) * vatRate / 100);
+      result["total"] = roundMoney(subtotal - discount + Number(result["vat_amount"]));
     }
   }
 
   if (formId === "purchase-request") {
-    const rows = input.items;
+    const rows = input["items"];
     if (Array.isArray(rows)) {
       const valid = rows.filter((row): row is string[] => Array.isArray(row) && row.some((v) => String(v).trim() !== ""));
       if (valid.length && valid.every((row) => n(row[2]) !== undefined && n(row[3]) !== undefined)) {
-        result.estimated_total = roundMoney(valid.reduce((sum, row) => sum + n(row[2])! * n(row[3])!, 0));
+        result["estimated_total"] = roundMoney(valid.reduce((sum, row) => sum + (n(row[2]) ?? 0) * (n(row[3]) ?? 0), 0));
       }
     }
   }

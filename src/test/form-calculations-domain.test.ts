@@ -9,7 +9,7 @@ describe("domain calculations", () => {
       housing_allowance: "2500",
       transport_allowance: "1000",
       other_allowances: "500",
-    }).total_wage).toBe("14000");
+    })["total_wage"]).toBe("14000");
     expect(isDerivedField("job-offer", "total_wage")).toBe(true);
   });
 
@@ -22,7 +22,7 @@ describe("domain calculations", () => {
       loans: "2000",
       custody_due: "500",
       lawful_deductions: "500",
-    }).net_settlement).toBe("28000");
+    })["net_settlement"]).toBe("28000");
     expect(isDerivedField("final-settlement", "net_settlement")).toBe(true);
   });
 
@@ -32,8 +32,8 @@ describe("domain calculations", () => {
       transport: "5000",
       installation: "3000",
       other_direct: "2000",
-    }).capitalized_cost).toBe("110000");
-    expect(deriveFormValues("asset-maintenance", { parts: "1200", labor: "800" }).total).toBe("2000");
+    })["capitalized_cost"]).toBe("110000");
+    expect(deriveFormValues("asset-maintenance", { parts: "1200", labor: "800" })["total"]).toBe("2000");
   });
 
   it("uses the Saudi Riyal sign code for explicit monetary fields", () => {

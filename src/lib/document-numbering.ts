@@ -97,6 +97,7 @@ function storageKey(formId: AutoNumberedFormId, year: number): string {
  */
 export function reserveDocumentNumber(formId: AutoNumberedFormId, date = new Date()): string {
   const config = configs[formId];
+  if (!config) throw new Error(`Unknown numbered form: ${formId}`);
   const year = date.getFullYear();
   if (typeof window === "undefined") return `${config.prefix}-${year}-000001`;
 
@@ -109,6 +110,7 @@ export function reserveDocumentNumber(formId: AutoNumberedFormId, date = new Dat
 
 export function formatDocumentNumber(formId: AutoNumberedFormId, sequence: number, year = new Date().getFullYear()): string {
   const config = configs[formId];
+  if (!config) throw new Error(`Unknown numbered form: ${formId}`);
   return `${config.prefix}-${year}-${String(Math.max(1, Math.floor(sequence))).padStart(6, "0")}`;
 }
 
