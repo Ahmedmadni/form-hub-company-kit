@@ -7,7 +7,7 @@ describe("transaction domain", () => {
   it("creates a transaction at the first workflow stage", () => {
     const workflow = workflows.find((item) => item.id === "asset-sale")!;
     const tx = createDemoTransaction(workflow, "AST-DP-2026-000001", "2026-10-24T10:00:00.000Z");
-    expect(tx.currentStepId).toBe(workflow.steps[0].id);
+    expect(tx.currentStepId).toBe(workflow.steps[0]?.id);
     expect(tx.status).toBe("draft");
     expect(tx.transactionId).toBe("asset-sale:AST-DP-2026-000001");
   });

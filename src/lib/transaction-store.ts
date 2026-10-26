@@ -42,7 +42,7 @@ export function createTransactionState(workflow: Workflow, documentNumber: strin
 
 export function recordAction(state: TransactionState, action: TransactionAction, actorId: string, actorRole: string, outcome?: string, note?: string, evidenceRefs?: readonly string[], now = new Date().toISOString()): TransactionState {
   const record = { ...state.record, status: transitionStatus(action), updatedAt: now };
-  const event = buildAuditEvent({ transactionId: record.transactionId, documentNumber: record.documentNumber, stepId: record.currentStepId, actorId, actorRole, action, outcome, note, evidenceRefs, timestamp: now });
+  const event = buildAuditEvent({ transactionId: record.transactionId, documentNumber: record.documentNumber, stepId: record.currentStepId, actorId, actorRole, action, ...(outcome === undefined ? {} : { outcome }), ...(note === undefined ? {} : { note }), ...(evidenceRefs === undefined ? {} : { evidenceRefs }), timestamp: now });
   const next = { record, events: [...state.events, event], values: state.values };
   saveTransaction(next);
   return next;

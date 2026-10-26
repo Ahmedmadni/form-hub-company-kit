@@ -44,15 +44,15 @@ describe("Saudi bilingual HR and financial templates", () => {
     expect(translated.optionsEn?.[0]).toMatch(/[A-Za-z]/);
   });
   it("calculates arithmetic totals but not legal severance entitlement", () => {
-    expect(deriveFormValues("business-trip", { travel_cost:"100.5", housing_cost:"80", allowance:"20" }).total).toBe("200.5");
-    expect(deriveFormValues("cash-advance", { amount:"1200", installments:"6" }).installment_amount).toBe("200");
-    expect(deriveFormValues("expense-settlement", { detail_1:"1350", detail_2:"1200" }).detail_22).toBe("150");
-    expect(deriveFormValues("cash-advance", { amount:"1200", installments:"0" }).installment_amount).toBeUndefined();
-    expect(deriveFormValues("asset-financial-assessment", { original_cost:"100000", accumulated_depreciation:"60000", impairment:"5000" }).book_value).toBe("35000");
-    expect(deriveFormValues("asset-sale-close", { original_cost:"100000", accumulated_depreciation:"60000", impairment:"5000", net_sale_proceeds:"40000" }).gain_loss).toBe("5000");
-    expect(deriveFormValues("job-offer", { hr_3_5:"5000", hr_3_6:"1500", hr_3_7:"500" }).hr_3_8).toBe("7000");
-    expect(deriveFormValues("final-settlement", { hr_11_3:"3000", hr_11_4:"1000", hr_11_5:"4000", hr_11_6:"500", hr_11_7:"250" }).hr_11_8).toBe("8250");
-    expect(deriveFormValues("final-settlement", { hr_11_3:"3000" }).hr_11_8).toBeUndefined();
+    expect(deriveFormValues("business-trip", { travel_cost:"100.5", housing_cost:"80", allowance:"20" })["total"]).toBe("200.5");
+    expect(deriveFormValues("cash-advance", { amount:"1200", installments:"6" })["installment_amount"]).toBe("200");
+    expect(deriveFormValues("expense-settlement", { detail_1:"1350", detail_2:"1200" })["detail_22"]).toBe("150");
+    expect(deriveFormValues("cash-advance", { amount:"1200", installments:"0" })["installment_amount"]).toBeUndefined();
+    expect(deriveFormValues("asset-financial-assessment", { original_cost:"100000", accumulated_depreciation:"60000", impairment:"5000" })["book_value"]).toBe("35000");
+    expect(deriveFormValues("asset-sale-close", { original_cost:"100000", accumulated_depreciation:"60000", impairment:"5000", net_sale_proceeds:"40000" })["gain_loss"]).toBe("5000");
+    expect(deriveFormValues("job-offer", { hr_3_5:"5000", hr_3_6:"1500", hr_3_7:"500" })["hr_3_8"]).toBe("7000");
+    expect(deriveFormValues("final-settlement", { hr_11_3:"3000", hr_11_4:"1000", hr_11_5:"4000", hr_11_6:"500", hr_11_7:"250" })["hr_11_8"]).toBe("8250");
+    expect(deriveFormValues("final-settlement", { hr_11_3:"3000" })["hr_11_8"]).toBeUndefined();
     expect(isDerivedField("asset-damage-loss", "book_value")).toBe(false);
   });
   it("sums approved procurement line arithmetic while requiring a selected tax rate", () => {
@@ -66,7 +66,7 @@ describe("Saudi bilingual HR and financial templates", () => {
     expect(deriveFormValues("purchase-order", values)).toEqual(expect.objectContaining({
       subtotal:"125",vat_amount:"15",total:"115",
     }));
-    expect(deriveFormValues("purchase-order", { ...values, vat_rate:"" }).total).toBeUndefined();
+    expect(deriveFormValues("purchase-order", { ...values, vat_rate:"" })["total"]).toBeUndefined();
   });
   it("shows U+20C1 only for money rather than all numeric identifiers, quantities or dates", () => {
     expect(SAR_SYMBOL.codePointAt(0)).toBe(0x20c1);

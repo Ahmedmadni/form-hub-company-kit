@@ -79,7 +79,7 @@ export async function buildFillablePdfBytes(sheet: HTMLElement, filename: string
       for (const el of sheetPage.querySelectorAll<HTMLElement>("[data-field]")) {
         const name = el.dataset["field"];
         if (!name || completedText.has(name)) continue;
-        const multiline = el.dataset["multiline"] === "1";
+        const multiline = el.tagName === "TEXTAREA" || el.dataset["multiline"] === "1";
         const tf = form.getFieldMaybe(name) ? form.getTextField(name) : form.createTextField(name);
         if (multiline) tf.enableMultiline();
         tf.addToPage(page, { ...toPdf(el), borderWidth: 0 });

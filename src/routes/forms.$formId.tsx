@@ -118,6 +118,7 @@ function FormPage() {
     .filter((section) => section.fields.length > 0 && (!section.approval || canViewApproval(section.title, viewerRole))), [form, viewerRole]);
   const measureRef = useRef<HTMLDivElement>(null);
   const [pageBlocks, setPageBlocks] = useState<number[][]>([]);
+  const [layoutReady, setLayoutReady] = useState(false);
 
   useEffect(() => {
     setViewerRole(defaultViewerRole(policy?.owner));
@@ -129,7 +130,7 @@ function FormPage() {
     const number = reserveDocumentNumber(form.id);
     numberReservationRef.current = { formId: form.id, number };
     rememberDocumentNumber(form.id, number);
-    setValues((current) => current.request_number ? current : { ...current, request_number: number });
+    setValues((current) => current["request_number"] ? current : { ...current, request_number: number });
   }, [form.id]);
 
   useEffect(() => {
@@ -140,21 +141,21 @@ function FormPage() {
     setSourceDocumentNumber(lastDocumentNumber(parentReference.parentFormId));
   }, [parentReference?.parentFormId]);
 
-  const clearForm = () => setValues((current) => autoNumbered && current.request_number ? { request_number: current.request_number } : {});
+  const clearForm = () => setValues((current) => autoNumbered && current["request_number"] ? { request_number: current["request_number"] } : {});
 
   const download = async () => {
     const sheets = sheetsRef.current;
-    if (!sheets || busy) return;
+    if (!sheets || busy || !layoutReady) return;
     setBusy(true); setError("");
     try {
-      if (autoNumbered && !values.request_number) {
+      if (autoNumbered && !values["request_number"]) {
         const number = reserveDocumentNumber(form.id);
         numberReservationRef.current = { formId: form.id, number };
         rememberDocumentNumber(form.id, number);
         setValues((current) => ({ ...current, request_number: number }));
       }
       const { exportFillablePdf } = await import("@/lib/fillable-pdf");
-      await exportFillablePdf(sheets, `${form.title}_${form.code}_${String(effectiveValues.request_number ?? values.request_number ?? "draft")}.pdf`);
+      await exportFillablePdf(sheets, `${form.title}_${form.code}_${String(effectiveValues["request_number"] ?? values["request_number"] ?? "draft")}.pdf`);
     } catch (e) {
       console.error(e); setError("تعذّر إنشاء ملف PDF، حاول مرة أخرى.");
     } finally { setBusy(false); }
@@ -179,8 +180,10 @@ function FormPage() {
     const measure = measureRef.current;
     if (!measure) return;
     let active = true;
+    let fontsReady = false;
+    setLayoutReady(false);
     const update = () => {
-      if (!active) return;
+      if (!active || !fontsReady) return;
       const body = measure.querySelector<HTMLElement>(".document-body");
       const meta = measure.querySelector<HTMLElement>(".form-meta");
       if (!body || !meta) return;
@@ -188,12 +191,12 @@ function FormPage() {
       const capacity = body.getBoundingClientRect().height - meta.getBoundingClientRect().height - 18;
       const next = paginateDocumentBlocks(heights, capacity);
       setPageBlocks((current) => JSON.stringify(current) === JSON.stringify(next) ? current : next);
+      setLayoutReady(true);
     };
     const observer = new ResizeObserver(update);
     observer.observe(measure);
     measure.querySelectorAll("[data-document-block]").forEach((block) => observer.observe(block));
-    void document.fonts.ready.then(update);
-    update();
+    void document.fonts.ready.then(() => { fontsReady = true; update(); });
     return () => { active = false; observer.disconnect(); };
   }, [form, viewerRole]);
   return <div className="min-h-screen bg-muted print:bg-paper">
@@ -274,24 +277,24 @@ function FormPage() {
         </label>}
         {form.category === "hr" && <Button variant="outline" aria-label="تغيير لغة نموذج الموارد البشرية" onClick={() => setLanguage((current) => current === "ar" ? "en" : "ar")}>{english ? "العربية" : "English"}</Button>}
         <Button variant="outline" size="icon" title="مسح الحقول" aria-label="مسح الحقول" onClick={clearForm}><RotateCcw /></Button>
-        <Button variant="outline" disabled={busy} onClick={download}><FileDown />{busy ? "جارٍ التجهيز..." : "تنزيل PDF لاستكماله إلكترونيًا"}</Button>
-        <Button size="icon" title="طباعة" aria-label="طباعة" onClick={() => window.print()}><Printer /></Button>
+        <Button variant="outline" disabled={busy || !layoutReady} onClick={download}><FileDown />{busy ? "جارٍ التجهيز..." : "تنزيل PDF لاستكماله إلكترونيًا"}</Button>
+        <Button size="icon" disabled={!layoutReady} title="طباعة" aria-label="طباعة" onClick={() => window.print()}><Printer /></Button>
       </div>
       {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
     </div>
     <div className="no-print form-mobile-hint">يمكنك تمرير الورقة أفقيًا على الهاتف لمراجعة جميع الحقول.</div>
     <div className="form-workspace"><div ref={sheetsRef} dir={english ? "ltr" : "rtl"} lang={english ? "en" : "ar"} className="form-pages" key={`${form.id}-${viewerRole}`}>
-      {pages.map((indices, pageIndex) => <div data-pdf-page className={`print-sheet document-sheet ${pageIndex === 1 ? "review-sheet" : ""}`} key={pageIndex}>
+      {pages.map((indices, pageIndex) => <div data-pdf-page className="print-sheet document-sheet" key={pageIndex}>
         <header className="document-header">
-          <div className="letterhead-artwork letterhead-top" aria-hidden="true"><img src={tyreLight.url} alt="" className="letterhead-tyre" /></div>
+      <div className="letterhead-artwork letterhead-top" aria-hidden="true"><img src={tyreLight.url} alt="" className="letterhead-tyre" /></div>
           <Wordmark className="document-logo" />
         </header>
         <div className="document-title-row">
-          <div className="document-heading"><h1>{form.title}</h1>{pageIndex > 0 && <span>{english ? "Review and Approval" : "المراجعة والاعتماد"}</span>}</div>
+            <div className="document-heading"><h1>{form.title}</h1></div>
           <div className="document-code"><span>FORM CODE</span><strong dir="ltr">{form.code}</strong><small>{numberConfig?.labelEn ?? (english ? "Document reference" : "مرجع المعاملة")}</small></div>
         </div>
         <main className="document-body">
-          <div className={`form-meta form-grid ${pageIndex === 1 ? "review-meta" : ""}`}>
+          <div className="form-meta form-grid">
             <Field field={{ ...textField("request_number", numberConfig ? (english ? numberConfig.labelEn : numberConfig.label) : english ? "Document Reference" : "مرجع المعاملة"), readOnly: true }} values={effectiveValues} set={set} />
             {parentReference && <Field field={{ ...textField("source_document_number", english ? `Preceding ${parentReference.parentTitle} reference` : `مرجع ${parentReference.parentTitle} السابق`), readOnly: true }} values={{ ...effectiveValues, source_document_number: sourceDocumentNumber ?? "" }} set={set} />}
             {pageIndex === 0 && <Field field={{ name: "request_date", label: english ? "Request date" : "تاريخ الطلب", type: "date" }} values={effectiveValues} set={set} />}
@@ -308,7 +311,7 @@ function FormPage() {
     <div ref={measureRef} aria-hidden="true" inert className="document-measure no-print" dir={english ? "ltr" : "rtl"}>
       <div className="document-sheet">
         <header className="document-header" />
-        <div className="document-title-row" />
+        <div className="document-title-row"><div className="document-heading"><h1>{form.title}</h1></div></div>
         <main className="document-body">
           <div className="form-meta form-grid"><Field field={textField("measure_reference", "مرجع المعاملة")} values={{}} set={() => {}} /><Field field={{ name: "measure_date", label: "تاريخ الطلب", type: "date" }} values={{}} set={() => {}} /></div>
           {blocks.map((block, index) => <div data-document-block key={index}>{block}</div>)}

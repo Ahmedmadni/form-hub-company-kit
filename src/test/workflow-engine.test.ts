@@ -88,7 +88,7 @@ describe("workflow state and decision validation", () => {
     expect(simulateWorkflowEvent(asset, submitted.snapshot, { kind: "complete", stepId: "request", outcome: "اعتماد بيع" }).ok).toBe(false);
     const completed = simulateWorkflowEvent(asset, submitted.snapshot, { kind: "complete", stepId: "request", outcome: "طلب فحص" });
     expect(completed.ok).toBe(true);
-    expect(completed.snapshot.request?.outcome).toBe("طلب فحص");
+    expect(completed.snapshot["request"]?.outcome).toBe("طلب فحص");
     expect(evaluateStepReadiness(asset, "inspection", completed.snapshot).ready).toBe(true);
     expect(evaluateStepReadiness(asset, "financial", completed.snapshot).ready).toBe(false);
   });
@@ -106,7 +106,7 @@ describe("workflow state and decision validation", () => {
     expect(returned.ok).toBe(true);
     expect(evaluateStepReadiness(workflow, "custody", returned.snapshot).ready).toBe(true);
     const reopen = simulateWorkflowEvent(workflow, returned.snapshot, { kind: "start", stepId: "custody" });
-    expect(reopen.snapshot.custody?.evidence.length).toBe(workflow.steps[0]?.evidence.length);
+    expect(reopen.snapshot["custody"]?.evidence.length).toBe(workflow.steps[0]?.evidence.length);
     const resubmit = simulateWorkflowEvent(workflow, reopen.snapshot, { kind: "submit", stepId: "custody" });
     const rejected = simulateWorkflowEvent(workflow, resubmit.snapshot, { kind: "reject", stepId: "custody", note: "مرفوض" });
     expect(rejected.ok).toBe(true);
