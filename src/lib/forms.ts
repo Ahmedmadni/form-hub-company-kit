@@ -1,6 +1,7 @@
 import { policyForForm } from "@/lib/form-policies";
 import { additionalHRForms } from "@/lib/hr-extras";
-export type FieldType = "text" | "textarea" | "number" | "date" | "select" | "checkboxes" | "table";
+import { settlementPaymentForm } from "@/lib/settlement-payment-spec";
+export type FieldType = "text" | "textarea" | "number" | "date" | "select" | "checkboxes" | "table" | "structured-table" | "panels";
 
 export interface FormField {
   name: string;
@@ -17,6 +18,9 @@ export interface FormField {
   optionsEn?: string[];
   monetary?: boolean;
   readOnly?: boolean;
+  defaultValueEn?: string;
+  columnsEn?: string[];
+  entries?: { label: string; labelEn: string; fields: FormField[]; heading?: boolean; total?: boolean }[];
 }
 
 export interface FormSection {
@@ -25,6 +29,9 @@ export interface FormSection {
   fields: FormField[];
   page?: number;
   approval?: boolean;
+  supportingDocuments?: boolean;
+  note?: string;
+  noteEn?: string;
 }
 
 export interface FormDef {
@@ -748,5 +755,8 @@ for (const form of forms) {
   const attachmentIndex = form.sections.findIndex((section) => section.page === 2);
   form.sections.splice(attachmentIndex, 0, { title: "البيانات التكميلية والتوثيق", fields: detailFields });
 }
+
+const settlementIndex = forms.findIndex((form) => form.id === settlementPaymentForm.id);
+if (settlementIndex >= 0) forms.splice(settlementIndex, 1, settlementPaymentForm);
 
 export const getForm = (id: string) => forms.find((f) => f.id === id);

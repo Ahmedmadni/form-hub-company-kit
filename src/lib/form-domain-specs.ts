@@ -155,6 +155,8 @@ const other: Record<string, FormSection[]> = {
 const specMap: Record<string, FormSection[]> = { ...hr, ...finance, ...procurement, ...assets, ...operations, ...other };
 
 export function applyDomainSpec(form: FormDef): FormDef {
+  // This complete reference definition owns its sections and signoffs.
+  if (form.id === "final-settlement") return form;
   const sections = specMap[form.id];
   if (!sections) return form;
   return {

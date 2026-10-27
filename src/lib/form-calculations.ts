@@ -89,7 +89,12 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
   }
 
   if (formId === "job-offer") calculate("total_wage", ["basic_salary", "housing_allowance", "transport_allowance", "other_allowances"], (a, b, c, d) => a + b + c + d);
-  if (formId === "final-settlement") calculate("net_settlement", ["unpaid_wages", "leave_due", "eosb", "other_entitlements", "loans", "custody_due", "lawful_deductions"], (a, b, c, d, e, f, g) => a + b + c + d - e - f - g);
+  if (formId === "final-settlement") {
+    calculate("total_wage", ["basic_salary", "housing_allowance", "transport_allowance", "other_allowances"], (a, b, c, d) => a + b + c + d);
+    calculate("total_entitlements", ["unpaid_wages", "leave_due", "eosb", "other_entitlements"], (a, b, c, d) => a + b + c + d);
+    calculate("total_deductions", ["loans", "custody_due", "lawful_deductions", "other_deductions"], (a, b, c, d) => a + b + c + d);
+    calculate("net_settlement", ["total_entitlements", "total_deductions"], (a, b) => a - b);
+  }
 
   return result;
 }
@@ -107,7 +112,7 @@ export function isDerivedField(formId: string, name: string): boolean {
     "purchase-order": ["subtotal", "vat_amount", "total"],
     "price-quotation": ["subtotal", "vat_amount", "total"],
     "job-offer": ["total_wage"],
-    "final-settlement": ["net_settlement"],
+    "final-settlement": ["total_wage", "total_entitlements", "total_deductions", "net_settlement"],
   };
   return map[formId]?.includes(name) ?? false;
 }
