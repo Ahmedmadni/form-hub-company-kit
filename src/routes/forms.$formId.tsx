@@ -34,6 +34,16 @@ type FieldProps = { field: FormField; values: Values; set: (name: string, value:
 
 function Field({ field: f, values, set }: FieldProps) {
   const value = values[f.name] ?? f.defaultValue;
+  if (f.type === "panels") return <div className={`form-field ${f.full ? "form-field-full" : ""} structured-panels`}>
+    {f.entries?.map((item) => <div className="structured-panel" key={item.label}><h3>{item.label}</h3><div className="form-grid">{item.fields.map((field) => <Field key={field.name} field={field} values={values} set={set} />)}</div></div>)}
+  </div>;
+  if (f.type === "structured-table") return <div className="form-field form-field-full"><table className="form-table structured-table"><thead><tr><th>#</th>{f.columns?.map((label) => <th key={label}>{label}</th>)}</tr></thead><tbody>
+    {f.entries?.map((item, i) => item.heading ? <tr className="structured-total" key={item.label}><td colSpan={4}>{item.label}</td></tr> : <tr className={item.total ? "structured-total" : undefined} key={item.label}>
+      <td>{item.total ? "" : (f.entries?.slice(0, i).filter((row) => !row.heading && !row.total).length ?? 0) + 1}</td><td>{item.label}</td>
+      {item.fields.map((field) => <td key={field.name}><Field field={field} values={values} set={set} /></td>)}
+      {item.fields.length === 1 && <td />}
+    </tr>)}
+  </tbody></table></div>;
   if (f.type === "select" || f.type === "checkboxes") {
     const multiple = f.type === "checkboxes";
     const selected = Array.isArray(value) ? value : [];
@@ -162,8 +172,14 @@ function FormPage() {
   };
   const renderSection = (section: FormSection, si: number) => <section className="form-section" key={section.title}>
     <SectionBar number={si + 1} title={section.title} />
-    <div className="form-grid">{section.fields.map((field) => <Field key={field.name} field={{ ...field, readOnly: isDerivedField(form.id, field.name) }} values={effectiveValues} set={set} />)}</div>
+    <div className="form-grid">{section.fields.map((field) => <Field key={field.name} field={prepareField(field)} values={effectiveValues} set={set} />)}</div>
+    {section.note && <p className="form-notice">{section.note}</p>}
   </section>;
+  function prepareField(field: FormField): FormField {
+    return { ...field, readOnly: field.readOnly || isDerivedField(form.id, field.name),
+      ...(field.entries ? { entries: field.entries.map((entry) => ({ ...entry, fields: entry.fields.filter((child) => canViewField(form.id, child.name, viewerRole)).map(prepareField) })) } : {}),
+    };
+  }
   const contentSections = visibleSections.filter((section) => !section.approval);
   const approvalSections = visibleSections.filter((section) => section.approval);
   const blocks = [
@@ -173,7 +189,7 @@ function FormPage() {
       {i === 0 && <SectionBar number={contentSections.length + 1} title={english ? "Review and Approval" : "المراجعة والاعتماد"} />}
       <section className="form-approval"><h3><span>{i + 1}</span>{section.title}</h3><div className="form-grid">{section.fields.map((field) => <Field key={field.name} field={{ ...field, readOnly: isDerivedField(form.id, field.name) }} values={effectiveValues} set={set} />)}</div></section>
     </div>),
-    ...(form.notice ? [<p className="form-notice" key="notice">{form.notice}</p>] : []),
+    ...(form.notice && !contentSections.some((section) => section.note === form.notice) ? [<p className="form-notice" key="notice">{form.notice}</p>] : []),
   ];
   const pages = pageBlocks.length ? pageBlocks : [blocks.map((_, index) => index)];
   useEffect(() => {
@@ -283,7 +299,7 @@ function FormPage() {
       {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
     </div>
     <div className="no-print form-mobile-hint">يمكنك تمرير الورقة أفقيًا على الهاتف لمراجعة جميع الحقول.</div>
-    <div className="form-workspace"><div ref={sheetsRef} dir={english ? "ltr" : "rtl"} lang={english ? "en" : "ar"} className="form-pages" key={`${form.id}-${viewerRole}`}>
+    <div className="form-workspace"><div ref={sheetsRef} dir={english ? "ltr" : "rtl"} lang={english ? "en" : "ar"} className={`form-pages ${form.id === "final-settlement" ? "settlement-document" : ""}`} key={`${form.id}-${viewerRole}`}>
       {pages.map((indices, pageIndex) => <div data-pdf-page className="print-sheet document-sheet" key={pageIndex}>
         <header className="document-header">
       <div className="letterhead-artwork letterhead-top" aria-hidden="true"><img src={tyreLight.url} alt="" className="letterhead-tyre" /></div>
@@ -295,9 +311,11 @@ function FormPage() {
         </div>
         <main className="document-body">
           <div className="form-meta form-grid">
+            {form.id !== "final-settlement" || pageIndex > 0 ? <>
             <Field field={{ ...textField("request_number", numberConfig ? (english ? numberConfig.labelEn : numberConfig.label) : english ? "Document Reference" : "مرجع المعاملة"), readOnly: true }} values={effectiveValues} set={set} />
             {parentReference && <Field field={{ ...textField("source_document_number", english ? `Preceding ${parentReference.parentTitle} reference` : `مرجع ${parentReference.parentTitle} السابق`), readOnly: true }} values={{ ...effectiveValues, source_document_number: sourceDocumentNumber ?? "" }} set={set} />}
             {pageIndex === 0 && <Field field={{ name: "request_date", label: english ? "Request date" : "تاريخ الطلب", type: "date" }} values={effectiveValues} set={set} />}
+            </> : null}
           </div>
           {indices.map((index) => <div data-document-block key={index}>{blocks[index]}</div>)}
         </main>
@@ -308,7 +326,7 @@ function FormPage() {
         </footer>
       </div>)}
     </div></div>
-    <div ref={measureRef} aria-hidden="true" inert className="document-measure no-print" dir={english ? "ltr" : "rtl"}>
+    <div ref={measureRef} aria-hidden="true" inert className={`document-measure no-print ${form.id === "final-settlement" ? "settlement-document" : ""}`} dir={english ? "ltr" : "rtl"}>
       <div className="document-sheet">
         <header className="document-header" />
         <div className="document-title-row"><div className="document-heading"><h1>{form.title}</h1></div></div>

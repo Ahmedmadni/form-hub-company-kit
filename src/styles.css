@@ -174,6 +174,26 @@
 .form-table th:nth-child(2) { width: 34%; }
 .form-table td { border: 1px solid var(--border); text-align: center; height: 24px; }
 .form-table td input { width: 100%; background: transparent; height: 23px; font: inherit; outline: none; padding: 2px; }
+.structured-table td { padding: 2px 4px; font-size: 9px; }
+.structured-table td:nth-child(2) { text-align: start; }
+.structured-table .form-field > span, .structured-table .form-field legend { display: none; }
+.structured-table .form-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 8px; border: 0; padding: 2px; background: transparent; }
+.structured-table .structured-total td { background: var(--secondary); font-weight: 700; }
+.structured-table th { background: var(--charcoal); color: var(--charcoal-foreground); }
+.structured-table th:nth-child(2) { width: 43%; }
+.structured-panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.structured-panel { min-width: 0; border: 1px solid var(--border); border-top: 2px solid var(--gold); border-radius: 6px; padding: 5px; }
+.structured-panel h3 { font-size: 9px; font-weight: 700; margin-bottom: 4px; }
+.structured-panel .form-grid { grid-template-columns: 1fr; gap: 4px; }
+.structured-panel .form-choices:has(input[type=checkbox]) { grid-template-columns: 1fr; }
+.settlement-document .document-title-row { padding-inline: 0 134px; min-height: 60px; }
+.settlement-document .document-heading h1 { font-size: 17px; }
+.settlement-document .document-body > [data-document-block] > .form-section > .form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.settlement-document .form-section:first-child > .form-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+.settlement-document .structured-panels:has([data-checkbox]) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.settlement-document .structured-panels:not(.form-field-full) { grid-template-columns: 1fr; }
+.settlement-document .structured-panels:not(.form-field-full) .structured-panel { border: 0; padding: 0; }
+.settlement-document .structured-panels:not(.form-field-full) .form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .form-signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; margin-bottom: 14px; }
 .form-signature { border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px 10px; border-top: 2px solid var(--gold); }
 .form-signature h3 { font-size: 11px; font-weight: 700; margin-bottom: 4px; }
