@@ -159,6 +159,16 @@ function enLabel(formId: string, field: FormField): string {
       field.name.endsWith("_date") ? "Approval date" :
       field.name.endsWith("_notes") ? "Review notes" : "Approved amount") : "Additional information");
 }
+function englishField(formId: string, field: FormField): FormField {
+  return {
+    ...field, label: enLabel(formId, field),
+    ...(field.defaultValueEn ? { defaultValue: field.defaultValueEn } : {}),
+    ...(field.options ? { optionsEn: field.options.map((value, i) => field.optionsEn?.[i] || common[value] || "Other / Requires translation") } : {}),
+    ...(field.columns ? { columns: field.columns.map((value, i) => field.columnsEn?.[i] || common[value] || value) } : {}),
+    ...(field.placeholder ? { placeholder: common[field.placeholder] || "Authorized reviewer" } : {}),
+    ...(field.entries ? { entries: field.entries.map((item) => ({ ...item, label: item.labelEn, fields: item.fields.map((child) => englishField(formId, child)) })) } : {}),
+  };
+}
 export function localizedHRForm(baseForm: FormDef, language: HRLanguage): FormDef {
   let domainForm = ensureSupportingDocuments(applyDomainSpec(baseForm));
   domainForm = deepenInterviewEvaluation(domainForm);
@@ -170,13 +180,8 @@ export function localizedHRForm(baseForm: FormDef, language: HRLanguage): FormDe
     notice: domainForm.noticeEn || "Administrative document: review current Saudi rules, contract terms and internal approvals before using.",
     signatures: domainForm.signaturesEn || domainForm.signatures.map((x) => common[x] || "Authorized signatory"),
     sections: domainForm.sections.map((section) => ({
-      ...section, title: englishSection(section),
-      fields: section.fields.map((field) => ({
-        ...field, label: enLabel(domainForm.id, field),
-        ...(field.options ? { optionsEn: field.options.map((value,i) => field.optionsEn?.[i] || common[value] || "Other / Requires translation") } : {}),
-        ...(field.columns ? { columns: field.columns.map((value) => common[value] || value) } : {}),
-        ...(field.placeholder ? { placeholder: common[field.placeholder] || "Authorized reviewer" } : {}),
-      })),
+      ...section, title: englishSection(section), note: section.noteEn ?? section.note,
+      fields: section.fields.map((field) => englishField(domainForm.id, field)),
     })),
   };
 }

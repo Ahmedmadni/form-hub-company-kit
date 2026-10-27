@@ -16,7 +16,7 @@ const optionsByCategory: Record<string, [string[], string[]]> = {
 };
 
 export function ensureSupportingDocuments(form: FormDef): FormDef {
-  if (form.sections.some((section) => section.fields.some((field) => field.type === "checkboxes"))) return form;
+  if (form.sections.some((section) => section.supportingDocuments || section.fields.some((field) => field.type === "checkboxes"))) return form;
   const [options, optionsEn] = optionsByCategory[form.category] ?? [[], []];
   const attachments: FormField = { name: "attachments", label: "المستندات المؤيدة", labelEn: "Supporting documents", type: "checkboxes", options, optionsEn, full: true };
   const section: FormSection = { title: "المستندات المؤيدة", titleEn: "Supporting Documents", fields: [attachments], page: 2 };

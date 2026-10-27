@@ -22,6 +22,7 @@ describe("domain calculations", () => {
       loans: "2000",
       custody_due: "500",
       lawful_deductions: "500",
+      other_deductions: "0",
     })["net_settlement"]).toBe("28000");
     expect(isDerivedField("final-settlement", "net_settlement")).toBe(true);
   });
