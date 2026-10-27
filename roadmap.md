@@ -20,3 +20,8 @@
 - [x] Place documentation and signoffs below data whenever the A4 page has space.
 - [x] Add petty-cash expected expenses and requester → budget responsible → approval signoffs.
 - [x] Verify populated and blank dates, page boundaries, and petty-cash export.
+
+# Adopt supplied HR-ES-01 settlement payment form
+- [ ] Replace the settlement form with the supplied transaction, employee, service, salary, financial tables, document checklist, review and payment sections.
+- [ ] Match the supplied preparation → financial review → finance director signoffs, retaining editable capacities.
+- [ ] Verify calculations, completed entries, blank PDF controls and page boundaries.
