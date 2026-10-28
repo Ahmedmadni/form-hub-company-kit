@@ -179,9 +179,12 @@ export function localizedHRForm(baseForm: FormDef, language: HRLanguage): FormDe
     description: domainForm.descriptionEn || "HR administration form",
     notice: domainForm.noticeEn || "Administrative document: review current Saudi rules, contract terms and internal approvals before using.",
     signatures: domainForm.signaturesEn || domainForm.signatures.map((x) => common[x] || "Authorized signatory"),
-    sections: domainForm.sections.map((section) => ({
-      ...section, title: englishSection(section), note: section.noteEn ?? section.note,
-      fields: section.fields.map((field) => englishField(domainForm.id, field)),
-    })),
+    sections: domainForm.sections.map((section) => {
+      const note = section.noteEn ?? section.note;
+      return {
+        ...section, title: englishSection(section), ...(note !== undefined ? { note } : {}),
+        fields: section.fields.map((field) => englishField(domainForm.id, field)),
+      };
+    }),
   };
 }

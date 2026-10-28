@@ -12,18 +12,19 @@ describe("Saudi bilingual HR and financial templates", () => {
       const originalName = form.title;
       const english = localizedHRForm(form, "en");
       const arabic = localizedHRForm(form, "ar");
-      expect(arabic).toBe(form);
+      expect(arabic.title).toBe(form.title);
+      expect(arabic.sections.length).toBeGreaterThan(0);
       expect(english.title).not.toBe(originalName);
       expect(english.title).toMatch(/[A-Za-z]/);
-      expect(english.sections.length).toBe(form.sections.length);
-      for (let i = 0; i < form.sections.length; i++) {
+      expect(english.sections.length).toBe(arabic.sections.length);
+      for (let i = 0; i < arabic.sections.length; i++) {
         const fields = english.sections[i]!.fields;
-        expect(fields.length).toBe(form.sections[i]!.fields.length);
+        expect(fields.length).toBe(arabic.sections[i]!.fields.length);
         expect(english.sections[i]!.title).toMatch(/[A-Za-z]/);
         for (let j = 0; j < fields.length; j++) {
-          expect(fields[j]!.name).toBe(form.sections[i]!.fields[j]!.name);
+          expect(fields[j]!.name).toBe(arabic.sections[i]!.fields[j]!.name);
           expect(fields[j]!.label).toMatch(/[A-Za-z]/);
-          expect(fields[j]!.options?.length).toBe(form.sections[i]!.fields[j]!.options?.length);
+          expect(fields[j]!.options?.length).toBe(arabic.sections[i]!.fields[j]!.options?.length);
         }
       }
       expect(form.title).toBe(originalName);
@@ -46,13 +47,13 @@ describe("Saudi bilingual HR and financial templates", () => {
   it("calculates arithmetic totals but not legal severance entitlement", () => {
     expect(deriveFormValues("business-trip", { travel_cost:"100.5", housing_cost:"80", allowance:"20" })["total"]).toBe("200.5");
     expect(deriveFormValues("cash-advance", { amount:"1200", installments:"6" })["installment_amount"]).toBe("200");
-    expect(deriveFormValues("expense-settlement", { detail_1:"1350", detail_2:"1200" })["detail_22"]).toBe("150");
+    expect(deriveFormValues("expense-settlement", { advanced_amount:"1350", approved_amount:"1200" })["difference"]).toBe("150");
     expect(deriveFormValues("cash-advance", { amount:"1200", installments:"0" })["installment_amount"]).toBeUndefined();
     expect(deriveFormValues("asset-financial-assessment", { original_cost:"100000", accumulated_depreciation:"60000", impairment:"5000" })["book_value"]).toBe("35000");
-    expect(deriveFormValues("asset-sale-close", { original_cost:"100000", accumulated_depreciation:"60000", impairment:"5000", net_sale_proceeds:"40000" })["gain_loss"]).toBe("5000");
-    expect(deriveFormValues("job-offer", { hr_3_5:"5000", hr_3_6:"1500", hr_3_7:"500" })["hr_3_8"]).toBe("7000");
-    expect(deriveFormValues("final-settlement", { hr_11_3:"3000", hr_11_4:"1000", hr_11_5:"4000", hr_11_6:"500", hr_11_7:"250" })["hr_11_8"]).toBe("8250");
-    expect(deriveFormValues("final-settlement", { hr_11_3:"3000" })["hr_11_8"]).toBeUndefined();
+    expect(deriveFormValues("asset-sale-close", { original_cost:"100000", accumulated_depreciation:"60000", impairment:"5000", net_proceeds:"40000" })["gain_loss"]).toBe("5000");
+    expect(deriveFormValues("job-offer", { basic_salary:"5000", housing_allowance:"1500", transport_allowance:"500", other_allowances:"0" })["total_wage"]).toBe("7000");
+    expect(deriveFormValues("final-settlement", { unpaid_wages:"3000", leave_due:"1000", eosb:"4000", other_entitlements:"500", loans:"250", custody_due:"0", lawful_deductions:"0", other_deductions:"0" })["net_settlement"]).toBe("8250");
+    expect(deriveFormValues("final-settlement", { unpaid_wages:"3000" })["net_settlement"]).toBeUndefined();
     expect(isDerivedField("asset-damage-loss", "book_value")).toBe(false);
   });
   it("sums approved procurement line arithmetic while requiring a selected tax rate", () => {

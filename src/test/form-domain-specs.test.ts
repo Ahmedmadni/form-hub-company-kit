@@ -7,10 +7,12 @@ import { catalogTopics } from "@/lib/catalog";
 describe("domain-specific form definitions", () => {
   it("covers every catalog form with a dedicated domain definition", () => {
     const catalogIds = new Set(catalogTopics.flatMap((topic) => topic.formIds));
+    // Six HR forms carry their detailed definition in the base catalog with curated localization instead of a domain spec.
+    const baseDefined = ["leave-request", "business-trip", "employee-onboarding", "overtime-request", "clearance", "salary-certificate"];
     expect(forms).toHaveLength(61);
-    expect(domainSpecIds).toHaveLength(61);
-    expect(new Set(domainSpecIds).size).toBe(61);
-    expect(new Set(domainSpecIds)).toEqual(catalogIds);
+    expect(domainSpecIds).toHaveLength(55);
+    expect(new Set(domainSpecIds).size).toBe(55);
+    expect(new Set([...domainSpecIds, ...baseDefined])).toEqual(catalogIds);
     for (const form of forms) {
       const specialized = applyDomainSpec(form);
       expect(specialized.sections.length).toBeGreaterThanOrEqual(2);
@@ -19,7 +21,8 @@ describe("domain-specific form definitions", () => {
   });
 
   it("does not fall back to the old generic request/detail template", () => {
-    for (const form of forms) {
+    // Forms with a domain spec must be fully specialized; the six base-defined HR forms keep their curated template.
+    for (const form of forms.filter((item) => domainSpecIds.includes(item.id))) {
       const specialized = applyDomainSpec(form);
       const fields = specialized.sections.flatMap((section) => section.fields);
       expect(specialized.sections.map((section) => section.title)).not.toContain("بيانات الطلب");
@@ -44,10 +47,10 @@ describe("domain-specific form definitions", () => {
     expect(names.has("problem_solving")).toBe(true);
     expect(names.has("adaptability")).toBe(true);
     expect(names.has("recommendation")).toBe(true);
-    expect(labels).toContain("المؤهلات");
-    expect(labels).toContain("اللغة الإنجليزية");
-    expect(labels).toContain("الخبرة");
-    expect(labels).toContain("المهارات");
+    expect(labels).toContain("أعلى مؤهل علمي");
+    expect(labels).toContain("مستوى اللغة الإنجليزية");
+    expect(labels).toContain("سنوات الخبرة ذات الصلة");
+    expect(labels).toContain("المهارات الفنية المرتبطة بالوظيفة");
   });
 
   it("adds separate English reading, writing and speaking levels", () => {
@@ -60,7 +63,7 @@ describe("domain-specific form definitions", () => {
     const base = forms.find((item) => item.id === "interview-evaluation")!;
     const form = applyDomainSpec(base);
     const englishLabels = form.sections.flatMap((section) => section.fields.map((field) => field.labelEn));
-    expect(englishLabels).toContain("Education and certifications");
+    expect(englishLabels).toContain("Highest education");
     expect(englishLabels).toContain("English level");
     expect(englishLabels).toContain("Relevant years of experience");
     expect(englishLabels).toContain("Communication");
