@@ -95,9 +95,9 @@ function SectionBar({ number, title }: { number: number; title: string }) {
 
 function Signature({ name, index, values, set, english = false }: { name: string; index: number; values: Values; set: FieldProps["set"]; english?: boolean }) {
   return <div className="form-signature"><h3>{english ? `Acknowledgement ${index}` : name}</h3><div className="form-grid">
-    <Field field={textField(`sign_${index}_name`, english ? "Signatory name" : "اسم الموقّع")} values={values} set={set} />
-    <Field field={{ ...textField(`sign_${index}_capacity`, english ? "Job title / capacity" : "صفة الموقّع / المسمى الوظيفي"), placeholder: name }} values={values} set={set} />
-    <Field field={textField(`sign_${index}_signature`, english ? "Signature" : "التوقيع")} values={values} set={set} />
+    <Field field={textField(`sign_${index}_name`, english ? "Signatory name" : "اسم الموقّع")} values={values} set={set} english={english} />
+    <Field field={{ ...textField(`sign_${index}_capacity`, english ? "Job title / capacity" : "صفة الموقّع / المسمى الوظيفي"), placeholder: name }} values={values} set={set} english={english} />
+    <Field field={textField(`sign_${index}_signature`, english ? "Signature" : "التوقيع")} values={values} set={set} english={english} />
     <Field field={{ name: `sign_${index}_date`, label: english ? "Date" : "التاريخ", type: "date" }} values={values} set={set} />
   </div></div>;
 }
@@ -172,7 +172,7 @@ function FormPage() {
   };
   const renderSection = (section: FormSection, si: number) => <section className="form-section" key={section.title}>
     <SectionBar number={si + 1} title={section.title} />
-    <div className="form-grid">{section.fields.map((field) => <Field key={field.name} field={prepareField(field)} values={effectiveValues} set={set} />)}</div>
+    <div className="form-grid">{section.fields.map((field) => <Field key={field.name} field={prepareField(field)} values={effectiveValues} set={set} english={english} />)}</div>
     {section.note && <p className="form-notice">{section.note}</p>}
   </section>;
   function prepareField(field: FormField): FormField {
@@ -187,7 +187,7 @@ function FormPage() {
     ...(form.signatures.length ? [<div className="form-signatures" key="signatures">{form.signatures.map((name, index) => <Signature key={name} name={name} index={index + 1} values={values} set={set} english={english} />)}</div>] : []),
     ...approvalSections.map((section, i) => <div key={section.title}>
       {i === 0 && <SectionBar number={contentSections.length + 1} title={english ? "Review and Approval" : "المراجعة والاعتماد"} />}
-      <section className="form-approval"><h3><span>{i + 1}</span>{section.title}</h3><div className="form-grid">{section.fields.map((field) => <Field key={field.name} field={{ ...field, readOnly: isDerivedField(form.id, field.name) }} values={effectiveValues} set={set} />)}</div></section>
+      <section className="form-approval"><h3><span>{i + 1}</span>{section.title}</h3><div className="form-grid">{section.fields.map((field) => <Field key={field.name} field={{ ...field, readOnly: isDerivedField(form.id, field.name) }} values={effectiveValues} set={set} english={english} />)}</div></section>
     </div>),
     ...(form.notice && !contentSections.some((section) => section.note === form.notice) ? [<p className="form-notice" key="notice">{form.notice}</p>] : []),
   ];
