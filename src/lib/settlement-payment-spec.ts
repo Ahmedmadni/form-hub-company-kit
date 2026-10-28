@@ -4,7 +4,7 @@ const text = (name: string, label: string, labelEn: string): FormField => ({ nam
 const date = (name: string, label: string, labelEn: string): FormField => ({ name, label, labelEn, type: "date" });
 const money = (name: string, label: string, labelEn: string): FormField => ({ name, label, labelEn, type: "number", monetary: true });
 const choice = (name: string, label: string, labelEn: string, options: string[], optionsEn: string[]): FormField => ({ name, label, labelEn, type: "select", options, optionsEn, full: true });
-const section = (title: string, titleEn: string, fields: FormField[], note?: string, noteEn?: string): FormSection => ({ title, titleEn, fields, note, noteEn });
+const section = (title: string, titleEn: string, fields: FormField[], note?: string, noteEn?: string): FormSection => ({ title, titleEn, fields, ...(note !== undefined ? { note } : {}), ...(noteEn !== undefined ? { noteEn } : {}) });
 const entry = (label: string, labelEn: string, fields: FormField[]) => ({ label, labelEn, fields });
 
 export const settlementLeadWorkingDays = 5;
