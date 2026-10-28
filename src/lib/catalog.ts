@@ -1,5 +1,6 @@
 import { categories, forms, type FormDef } from "@/lib/forms";
 import { formPolicies } from "@/lib/form-policies";
+import { localizedHRForm } from "@/lib/hr-localization";
 
 /**
  * Curated functional taxonomy: departments own a category, but the topic
