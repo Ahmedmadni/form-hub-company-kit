@@ -30,7 +30,7 @@ export const Route = createFileRoute("/forms/$formId")({
 });
 
 type Values = Record<string, unknown>;
-type FieldProps = { field: FormField; values: Values; set: (name: string, value: unknown) => void; english?: boolean };
+type FieldProps = { field: FormField; values: Values; set: (name: string, value: unknown) => void; english?: boolean | undefined };
 
 function Field({ field: f, values, set, english }: FieldProps) {
   const value = values[f.name] ?? f.defaultValue;
