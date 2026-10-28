@@ -30,17 +30,17 @@ export const Route = createFileRoute("/forms/$formId")({
 });
 
 type Values = Record<string, unknown>;
-type FieldProps = { field: FormField; values: Values; set: (name: string, value: unknown) => void };
+type FieldProps = { field: FormField; values: Values; set: (name: string, value: unknown) => void; english?: boolean };
 
-function Field({ field: f, values, set }: FieldProps) {
+function Field({ field: f, values, set, english }: FieldProps) {
   const value = values[f.name] ?? f.defaultValue;
   if (f.type === "panels") return <div className={`form-field ${f.full ? "form-field-full" : ""} structured-panels`}>
-    {f.entries?.map((item) => <div className="structured-panel" key={item.label}><h3>{item.label}</h3><div className="form-grid">{item.fields.map((field) => <Field key={field.name} field={field} values={values} set={set} />)}</div></div>)}
+    {f.entries?.map((item) => <div className="structured-panel" key={item.label}><h3>{item.label}</h3><div className="form-grid">{item.fields.map((field) => <Field key={field.name} field={field} values={values} set={set} english={english} />)}</div></div>)}
   </div>;
   if (f.type === "structured-table") return <div className="form-field form-field-full"><table className="form-table structured-table"><thead><tr><th>#</th>{f.columns?.map((label) => <th key={label}>{label}</th>)}</tr></thead><tbody>
     {f.entries?.map((item, i) => item.heading ? <tr className="structured-total" key={item.label}><td colSpan={4}>{item.label}</td></tr> : <tr className={item.total ? "structured-total" : undefined} key={item.label}>
       <td>{item.total ? "" : (f.entries?.slice(0, i).filter((row) => !row.heading && !row.total).length ?? 0) + 1}</td><td>{item.label}</td>
-      {item.fields.map((field) => <td key={field.name}><Field field={field} values={values} set={set} /></td>)}
+      {item.fields.map((field) => <td key={field.name}><Field field={field} values={values} set={set} english={english} /></td>)}
       {item.fields.length === 1 && <td />}
     </tr>)}
   </tbody></table></div>;
@@ -48,7 +48,7 @@ function Field({ field: f, values, set }: FieldProps) {
     const multiple = f.type === "checkboxes";
     const selected = Array.isArray(value) ? value : [];
     return <fieldset className="form-field form-field-full">
-      <legend>{f.label} <small>{f.labelEn ? (multiple ? "(Select any applicable)" : "(Select one)") : (multiple ? "(يمكن اختيار أكثر من مستند)" : "(حدد خيارًا واحدًا)")}</small></legend>
+      <legend>{f.label} <small>{english ? (multiple ? "(Select any applicable)" : "(Select one)") : (multiple ? "(يمكن اختيار أكثر من مستند)" : "(حدد خيارًا واحدًا)")}</small></legend>
       <div className={`form-choices ${(f.options?.length ?? 0) > 10 ? "form-choices-dense" : ""}`}>
         {(f.options ?? []).map((option, i) => <label key={option} className="form-option">
           <input type={multiple ? "checkbox" : "radio"} name={f.name}
@@ -56,7 +56,7 @@ function Field({ field: f, values, set }: FieldProps) {
             data-checkbox={multiple ? `${f.name}_${i + 1}` : undefined}
             checked={multiple ? selected.includes(option) : value === option}
             onChange={() => set(f.name, multiple ? selected.includes(option) ? selected.filter((o) => o !== option) : [...selected, option] : option)} />
-          <span>{f.labelEn ? (f.optionsEn?.[i] ?? option) : option}</span>
+          <span>{english ? (f.optionsEn?.[i] ?? option) : option}</span>
         </label>)}
       </div>
     </fieldset>;
