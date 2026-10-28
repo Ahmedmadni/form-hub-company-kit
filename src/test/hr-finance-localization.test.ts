@@ -17,14 +17,14 @@ describe("Saudi bilingual HR and financial templates", () => {
       expect(english.title).not.toBe(originalName);
       expect(english.title).toMatch(/[A-Za-z]/);
       expect(english.sections.length).toBe(arabic.sections.length);
-      for (let i = 0; i < form.sections.length; i++) {
+      for (let i = 0; i < arabic.sections.length; i++) {
         const fields = english.sections[i]!.fields;
-        expect(fields.length).toBe(form.sections[i]!.fields.length);
+        expect(fields.length).toBe(arabic.sections[i]!.fields.length);
         expect(english.sections[i]!.title).toMatch(/[A-Za-z]/);
         for (let j = 0; j < fields.length; j++) {
-          expect(fields[j]!.name).toBe(form.sections[i]!.fields[j]!.name);
+          expect(fields[j]!.name).toBe(arabic.sections[i]!.fields[j]!.name);
           expect(fields[j]!.label).toMatch(/[A-Za-z]/);
-          expect(fields[j]!.options?.length).toBe(form.sections[i]!.fields[j]!.options?.length);
+          expect(fields[j]!.options?.length).toBe(arabic.sections[i]!.fields[j]!.options?.length);
         }
       }
       expect(form.title).toBe(originalName);
