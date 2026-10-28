@@ -100,7 +100,7 @@ export function topicCount(topicId: string): number {
   return forms.filter((form) => topicForForm(form.id)?.id === topicId).length;
 }
 export function bilingualHRCount(): number {
-  return forms.filter((form) => form.category === "hr" && form.titleEn).length;
+  return forms.filter((form) => form.category === "hr" && /[A-Za-z]/.test(localizedHRForm(form, "en").title)).length;
 }
 export function departmentForForm(id: string): string {
   return formPolicies[id]?.owner ?? "admin";

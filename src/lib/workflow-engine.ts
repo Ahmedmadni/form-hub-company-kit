@@ -56,8 +56,8 @@ export const allowedForwardOutcomes: Readonly<Record<string, Readonly<Record<str
   },
   "disciplinary-warning": { investigation:["إنذار"],warning:["إنذار"] },
   "disciplinary-dismissal-review": { investigation:["رفع للمخول"],review:["اعتماد مشروط بالنظام"] },
-  "mutual-exit": { agreement:["اتفاق موثق"],settlement:["اعتماد"] },
-  "notice-exit": { notice:["إشعار معتمد"],settlement:["اعتماد"] },
+  "mutual-exit": { agreement:["اتفاق موثق"],settlement:["اعتماد الصرف"] },
+  "notice-exit": { notice:["إشعار معتمد"],settlement:["اعتماد الصرف"] },
 };
 
 export interface StepReadiness { ready: boolean; reasons: readonly string[] }
