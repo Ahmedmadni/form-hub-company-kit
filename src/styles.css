@@ -183,6 +183,10 @@
 .structured-table .structured-total td { background: var(--secondary); font-weight: 700; }
 .structured-table th { background: var(--charcoal); color: var(--charcoal-foreground); }
 .structured-table th:nth-child(2) { width: 43%; }
+.structured-index-column { width: 25px; }
+.structured-label-column { width: 43%; }
+.settlement-document .continuous-section { margin-bottom: 0; }
+.settlement-document .document-body > [data-document-block]:has(.continuous-section) { margin-bottom: 3px; }
 .structured-panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .structured-panel { min-width: 0; border: 1px solid var(--border); border-top: 2px solid var(--gold); border-radius: 6px; padding: 5px; }
 .structured-panel h3 { font-size: 9px; font-weight: 700; margin-bottom: 4px; }
