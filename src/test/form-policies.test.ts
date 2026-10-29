@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { forms } from "@/lib/forms";
 import { conditionalReviews, formPolicies, policyForForm } from "@/lib/form-policies";
 import { workflows, workflowsForForm } from "@/lib/workflows";
+import { flattenFields, formSignoffs } from "./form-definition-helpers";
 
 describe("Independent form-by-form process routes", () => {
-  it("defines a different explicit process contract for every one of the 47 forms", () => {
+  it("defines a different explicit process contract for every one of the 61 forms", () => {
     expect(forms).toHaveLength(61);
     expect(Object.keys(formPolicies)).toHaveLength(forms.length);
     for (const form of forms) {
@@ -18,9 +19,9 @@ describe("Independent form-by-form process routes", () => {
       expect(route?.approvals.map((item) => item.id)).toEqual(
         route?.approvals.map((_, index) => `stage_${index + 1}`),
       );
-      const actualApprovals = form.sections.filter((section) => section.approval);
+      const actualApprovals = formSignoffs(form);
       expect(actualApprovals.map((section) => section.title)).toEqual(route?.approvals.map((review) => review.title));
-      const allFields = form.sections.flatMap((section) => section.fields.map((field) => field.name));
+      const allFields = flattenFields(form.sections.flatMap((section) => section.fields)).map((field) => field.name);
       expect(new Set(allFields).size).toBe(allFields.length);
     }
   });

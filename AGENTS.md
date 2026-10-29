@@ -18,3 +18,4 @@
 - Official letterhead uses extracted tyre artwork asset pointers with separate live logo and contact text. Why: preserve the original graphics while keeping identity and contact information legible in screen, print and PDF.
 - Letterhead artwork is rendered inside clipping frames that remove transparent vertical source margins; footer artwork and contact text share row dimensions. Why: align visible artwork rather than the padded source image in screen, print and PDF.
 - Complete reference forms own their definition in a dedicated browser-safe module; structured tables and panels reuse the shared field renderer and recursive localization/derived-field handling. Why: preserve fixed reference rows, interactive checks and editable signoffs without a second export layout.
+- Choice controls use per-renderer group names while retaining stable PDF field identifiers. Why: hidden pagination measurements must not uncheck the visible document's radio choices.

@@ -178,6 +178,8 @@
 .structured-table td:nth-child(2) { text-align: start; }
 .structured-table .form-field > span, .structured-table .form-field legend { display: none; }
 .structured-table .form-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 8px; border: 0; padding: 2px; background: transparent; }
+.structured-table .form-option input { width: 10px; height: 10px; padding: 0; }
+.structured-table .form-option { flex-shrink: 0; }
 .structured-table .structured-total td { background: var(--secondary); font-weight: 700; }
 .structured-table th { background: var(--charcoal); color: var(--charcoal-foreground); }
 .structured-table th:nth-child(2) { width: 43%; }

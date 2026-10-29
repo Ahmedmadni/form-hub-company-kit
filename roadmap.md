@@ -22,6 +22,8 @@
 - [x] Verify populated and blank dates, page boundaries, and petty-cash export.
 
 # Adopt supplied HR-ES-01 settlement payment form
-- [ ] Replace the settlement form with the supplied transaction, employee, service, salary, financial tables, document checklist, review and payment sections.
-- [ ] Match the supplied preparation → financial review → finance director signoffs, retaining editable capacities.
-- [ ] Verify calculations, completed entries, blank PDF controls and page boundaries.
+- [x] Replace the settlement form with the supplied transaction, employee, service, salary, financial tables, document checklist, review and payment sections.
+- [x] Match the supplied preparation → financial review → finance director signoffs, retaining editable capacities.
+- [x] Verify calculations, completed entries, blank PDF controls and page boundaries.
+- [x] Resolve outdated tests for nested reference signoffs and verify all 98 tests.
+- [x] Correct radio selection conflicts with hidden measurements and oversized choice controls in tables; verify a populated five-page PDF with 93 blank editable fields.
