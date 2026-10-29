@@ -30,17 +30,17 @@ export const Route = createFileRoute("/forms/$formId")({
 });
 
 type Values = Record<string, unknown>;
-type FieldProps = { field: FormField; values: Values; set: (name: string, value: unknown) => void; english?: boolean | undefined };
+type FieldProps = { field: FormField; values: Values; set: (name: string, value: unknown) => void; english?: boolean | undefined; rowOffset?: number; hideTableHeader?: boolean };
 
-function Field({ field: f, values, set, english }: FieldProps) {
+function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader = false }: FieldProps) {
   const controlGroupId = useId();
   const value = values[f.name] ?? f.defaultValue;
   if (f.type === "panels") return <div className={`form-field ${f.full ? "form-field-full" : ""} structured-panels`}>
     {f.entries?.map((item) => <div className="structured-panel" key={item.label}><h3>{item.label}</h3><div className="form-grid">{item.fields.map((field) => <Field key={field.name} field={field} values={values} set={set} english={english} />)}</div></div>)}
   </div>;
-  if (f.type === "structured-table") return <div className="form-field form-field-full"><table className="form-table structured-table"><thead><tr><th>#</th>{f.columns?.map((label) => <th key={label}>{label}</th>)}</tr></thead><tbody>
+  if (f.type === "structured-table") return <div className="form-field form-field-full"><table className="form-table structured-table"><colgroup><col className="structured-index-column" /><col className="structured-label-column" /><col /><col /></colgroup>{!hideTableHeader && <thead><tr><th>#</th>{f.columns?.map((label) => <th key={label}>{label}</th>)}</tr></thead>}<tbody>
     {f.entries?.map((item, i) => item.heading ? <tr className="structured-total" key={item.label}><td colSpan={4}>{item.label}</td></tr> : <tr className={item.total ? "structured-total" : undefined} key={item.label}>
-      <td>{item.total ? "" : (f.entries?.slice(0, i).filter((row) => !row.heading && !row.total).length ?? 0) + 1}</td><td>{item.label}</td>
+      <td>{item.total ? "" : rowOffset + (f.entries?.slice(0, i).filter((row) => !row.heading && !row.total).length ?? 0) + 1}</td><td>{item.label}</td>
       {item.fields.map((field) => <td key={field.name}><Field field={field} values={values} set={set} english={english} /></td>)}
       {item.fields.length === 1 && <td />}
     </tr>)}
@@ -183,8 +183,38 @@ function FormPage() {
   }
   const contentSections = visibleSections.filter((section) => !section.approval);
   const approvalSections = visibleSections.filter((section) => section.approval);
+  // Small row-sized blocks allow the next section to begin in remaining space.
+  const continuousSections = contentSections.flatMap((section, si) => {
+    const parts: { fields: FormField[]; offset: number; table: boolean }[] = [];
+    let row: FormField[] = [];
+    const flush = () => { if (row.length) parts.push({ fields: row, offset: 0, table: false }); row = []; };
+    section.fields.forEach((field) => {
+      if (field.type === "structured-table") {
+        flush();
+        let offset = 0;
+        let headings: NonNullable<FormField["entries"]> = [];
+        field.entries?.forEach((entry) => {
+          if (entry.heading) { headings.push(entry); return; }
+          parts.push({ fields: [{ ...field, entries: [...headings, entry] }], offset, table: true });
+          headings = [];
+          if (!entry.total) offset++;
+        });
+      } else if (field.full || field.type === "select" || field.type === "checkboxes") {
+        flush(); parts.push({ fields: [field], offset: 0, table: false });
+      } else {
+        row.push(field);
+        if (row.length === 4) flush();
+      }
+    });
+    flush();
+    return parts.map((part, pi) => <section className="form-section continuous-section" key={`${section.title}-${pi}`}>
+      {pi === 0 && <SectionBar number={si + 1} title={section.title} />}
+      <div className="form-grid">{part.fields.map((field) => <Field key={field.name} field={prepareField(field)} values={effectiveValues} set={set} english={english} rowOffset={part.offset} hideTableHeader={part.table && pi > 0} />)}</div>
+      {pi === parts.length - 1 && section.note && <p className="form-notice">{section.note}</p>}
+    </section>);
+  });
   const blocks = [
-    ...contentSections.map(renderSection),
+    ...(form.id === "final-settlement" ? continuousSections : contentSections.map(renderSection)),
     ...(form.signatures.length ? [<div className="form-signatures" key="signatures">{form.signatures.map((name, index) => <Signature key={name} name={name} index={index + 1} values={values} set={set} english={english} />)}</div>] : []),
     ...approvalSections.map((section, i) => <div key={section.title}>
       {i === 0 && <SectionBar number={contentSections.length + 1} title={english ? "Review and Approval" : "المراجعة والاعتماد"} />}
