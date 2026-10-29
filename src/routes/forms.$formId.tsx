@@ -1,5 +1,5 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowRight, ChevronDown, ChevronLeft, FileDown, Info, Printer, RotateCcw } from "lucide-react";
 import { categories, getForm, type FormField, type FormSection } from "@/lib/forms";
 import { workflows, workflowsForForm } from "@/lib/workflows";
@@ -33,6 +33,7 @@ type Values = Record<string, unknown>;
 type FieldProps = { field: FormField; values: Values; set: (name: string, value: unknown) => void; english?: boolean | undefined };
 
 function Field({ field: f, values, set, english }: FieldProps) {
+  const controlGroupId = useId();
   const value = values[f.name] ?? f.defaultValue;
   if (f.type === "panels") return <div className={`form-field ${f.full ? "form-field-full" : ""} structured-panels`}>
     {f.entries?.map((item) => <div className="structured-panel" key={item.label}><h3>{item.label}</h3><div className="form-grid">{item.fields.map((field) => <Field key={field.name} field={field} values={values} set={set} english={english} />)}</div></div>)}
@@ -51,7 +52,7 @@ function Field({ field: f, values, set, english }: FieldProps) {
       <legend>{f.label} <small>{english ? (multiple ? "(Select any applicable)" : "(Select one)") : (multiple ? "(يمكن اختيار أكثر من مستند)" : "(حدد خيارًا واحدًا)")}</small></legend>
       <div className={`form-choices ${(f.options?.length ?? 0) > 10 ? "form-choices-dense" : ""}`}>
         {(f.options ?? []).map((option, i) => <label key={option} className="form-option">
-          <input type={multiple ? "checkbox" : "radio"} name={f.name}
+          <input type={multiple ? "checkbox" : "radio"} name={`${controlGroupId}-${f.name}`}
             data-radio={multiple ? undefined : f.name} data-option={option}
             data-checkbox={multiple ? `${f.name}_${i + 1}` : undefined}
             checked={multiple ? selected.includes(option) : value === option}
