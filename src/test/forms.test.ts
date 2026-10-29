@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { categories, forms, getForm } from "@/lib/forms";
+import { flattenFields, formSignoffs } from "./form-definition-helpers";
 
 describe("Detailed administrative forms", () => {
   it("includes detailed fields and review sections for all sixty-one forms", () => {
     expect(forms).toHaveLength(61);
     for (const form of forms) {
       expect(form.sections.filter((s) => s.page !== 2).length).toBeGreaterThanOrEqual(3);
-      expect(form.sections.filter((s) => s.approval).length).toBeGreaterThanOrEqual(1);
-      expect(form.sections.flatMap((s) => s.fields).some((f) => f.type === "checkboxes")).toBe(true);
-      const names = form.sections.flatMap((s) => s.fields.map((f) => f.name));
+      expect(formSignoffs(form).length).toBeGreaterThanOrEqual(1);
+      expect(form.sections.some((s) => s.supportingDocuments || flattenFields(s.fields).some((f) => f.type === "checkboxes"))).toBe(true);
+      const names = flattenFields(form.sections.flatMap((s) => s.fields)).map((f) => f.name);
       expect(new Set(names).size).toBe(names.length);
     }
   });
@@ -20,7 +21,7 @@ describe("Detailed administrative forms", () => {
       const form = getForm(id);
       expect(form?.category).toBe("hr");
       expect(form?.titleEn).toBeTruthy();
-      expect(form?.sections.filter((section) => section.approval).length).toBeGreaterThan(0);
+      expect(form ? formSignoffs(form).length : 0).toBeGreaterThan(0);
       expect(form?.sections.some((section) => section.fields.some((field) => field.labelEn))).toBe(true);
       expect(form?.notice).toBeTruthy();
     }
@@ -78,7 +79,7 @@ describe("Detailed administrative forms", () => {
   });
   it("allows a custom signer name and capacity in every approval", () => {
     for (const form of forms) {
-      for (const section of form.sections.filter((section) => section.approval)) {
+      for (const section of formSignoffs(form)) {
         expect(section.fields.some((field) => field.name.endsWith("_name") && field.type === "text")).toBe(true);
         expect(section.fields.some((field) => field.name.endsWith("_capacity") && field.type === "text")).toBe(true);
         const capacity = section.fields.find((field) => field.name.endsWith("_capacity"));
@@ -91,7 +92,8 @@ describe("Detailed administrative forms", () => {
   it("gives every form at least four detailed sections and supplementary documentation", () => {
     for (const form of forms) {
       expect(form.sections.filter((section) => section.page !== 2).length).toBeGreaterThanOrEqual(4);
-      expect(form.sections.find((section) => section.title === "البيانات التكميلية والتوثيق")?.fields.length).toBeGreaterThanOrEqual(4);
+      const documentation = form.sections.find((section) => section.supportingDocuments || section.title === "البيانات التكميلية والتوثيق");
+      expect(flattenFields(documentation?.fields ?? []).length).toBeGreaterThanOrEqual(4);
     }
   });
 });
