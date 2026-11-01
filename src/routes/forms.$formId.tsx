@@ -14,6 +14,7 @@ import { isAutoNumberedForm, numberingConfig, reserveDocumentNumber } from "@/li
 import { canViewApproval, canViewField, defaultViewerRole, viewerRoleLabels, type FormViewerRole } from "@/lib/form-access";
 import { paginateDocumentBlocks } from "@/lib/document-pagination";
 import { lastDocumentNumber, primaryParentDocument, rememberDocumentNumber } from "@/lib/document-linkage";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/forms/$formId")({
   loader: ({ params }) => {
@@ -105,6 +106,11 @@ function Signature({ name, index, values, set, english = false }: { name: string
 function textField(name: string, label: string): FormField { return { name, label, type: "text" }; }
 
 function FormPage() {
+  const { form } = Route.useLoaderData();
+  return <FormEditor key={form.id} />;
+}
+
+function FormEditor() {
   const { form: baseForm } = Route.useLoaderData();
   const [language, setLanguage] = useState<HRLanguage>("ar");
   const form = useMemo(() => localizedHRForm(baseForm, language), [baseForm, language]);
@@ -171,7 +177,7 @@ function FormPage() {
       console.error(e); setError("تعذّر إنشاء ملف PDF، حاول مرة أخرى.");
     } finally { setBusy(false); }
   };
-  const renderSection = (section: FormSection, si: number) => <section className="form-section" key={section.title}>
+  const renderSection = (section: FormSection, si: number) => <section className="form-section" data-section-title={section.title} key={section.title}>
     <SectionBar number={si + 1} title={section.title} />
     <div className="form-grid">{section.fields.map((field) => <Field key={field.name} field={prepareField(field)} values={effectiveValues} set={set} english={english} />)}</div>
     {section.note && <p className="form-notice">{section.note}</p>}
@@ -208,7 +214,7 @@ function FormPage() {
     });
     flush();
     return parts.map((part, pi) => <section className="form-section continuous-section" key={`${section.title}-${pi}`}>
-      {pi === 0 && <SectionBar number={si + 1} title={section.title} />}
+      {pi === 0 && <div data-section-title={section.title}><SectionBar number={si + 1} title={section.title} /></div>}
       <div className="form-grid">{part.fields.map((field) => <Field key={field.name} field={prepareField(field)} values={effectiveValues} set={set} english={english} rowOffset={part.offset} hideTableHeader={part.table && pi > 0} />)}</div>
       {pi === parts.length - 1 && section.note && <p className="form-notice">{section.note}</p>}
     </section>);
@@ -218,7 +224,7 @@ function FormPage() {
     ...(form.signatures.length ? [<div className="form-signatures" key="signatures">{form.signatures.map((name, index) => <Signature key={name} name={name} index={index + 1} values={values} set={set} english={english} />)}</div>] : []),
     ...approvalSections.map((section, i) => <div key={section.title}>
       {i === 0 && <SectionBar number={contentSections.length + 1} title={english ? "Review and Approval" : "المراجعة والاعتماد"} />}
-      <section className="form-approval"><h3><span>{i + 1}</span>{section.title}</h3><div className="form-grid">{section.fields.map((field) => <Field key={field.name} field={{ ...field, readOnly: isDerivedField(form.id, field.name) }} values={effectiveValues} set={set} english={english} />)}</div></section>
+      <section className="form-approval" data-section-title={section.title}><h3><span>{i + 1}</span>{section.title}</h3><div className="form-grid">{section.fields.map((field) => <Field key={field.name} field={{ ...field, readOnly: isDerivedField(form.id, field.name) }} values={effectiveValues} set={set} english={english} />)}</div></section>
     </div>),
     ...(form.notice && !contentSections.some((section) => section.note === form.notice) ? [<p className="form-notice" key="notice">{form.notice}</p>] : []),
   ];
@@ -265,7 +271,7 @@ function FormPage() {
       </div>
     </div>
     <div className="no-print form-guidance-wrap">
-      {policy && <details className="form-guidance" open>
+      {policy && <details className="form-guidance">
         <summary>
           <span className="form-guidance-heading">
             <Info size={18} aria-hidden="true" />
@@ -323,12 +329,24 @@ function FormPage() {
           </select>
         </label>}
         {form.category === "hr" && <Button variant="outline" aria-label="تغيير لغة نموذج الموارد البشرية" onClick={() => setLanguage((current) => current === "ar" ? "en" : "ar")}>{english ? "العربية" : "English"}</Button>}
-        <Button variant="outline" size="icon" title="مسح الحقول" aria-label="مسح الحقول" onClick={clearForm}><RotateCcw /></Button>
+        <AlertDialog><AlertDialogTrigger asChild><Button variant="outline" size="icon" title="مسح الحقول" aria-label="مسح الحقول"><RotateCcw /></Button></AlertDialogTrigger>
+          <AlertDialogContent dir="rtl"><AlertDialogHeader className="text-right sm:text-right"><AlertDialogTitle>مسح بيانات النموذج؟</AlertDialogTitle><AlertDialogDescription>ستُحذف البيانات والاختيارات المدخلة في هذا النموذج، مع الاحتفاظ برقم المعاملة التلقائي.</AlertDialogDescription></AlertDialogHeader>
+            <AlertDialogFooter className="gap-2"><AlertDialogCancel>إلغاء</AlertDialogCancel><AlertDialogAction onClick={clearForm}>مسح البيانات</AlertDialogAction></AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         <Button variant="outline" disabled={busy || !layoutReady} onClick={download}><FileDown />{busy ? "جارٍ التجهيز..." : "تنزيل PDF لاستكماله إلكترونيًا"}</Button>
         <Button size="icon" disabled={!layoutReady} title="طباعة" aria-label="طباعة" onClick={() => window.print()}><Printer /></Button>
       </div>
       {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
     </div>
+    <nav className="no-print form-section-navigation" aria-label="أقسام النموذج">
+      <label htmlFor="form-section-jump">أقسام النموذج</label>
+      <select id="form-section-jump" value="" onChange={(event) => {
+        const target = [...(sheetsRef.current?.querySelectorAll<HTMLElement>("[data-section-title]") ?? [])].find((element) => element.dataset["sectionTitle"] === event.target.value);
+        target?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
+      }}><option value="">انتقل إلى قسم…</option>{visibleSections.map((section, index) => <option key={section.title} value={section.title}>{index + 1}. {section.title}</option>)}</select>
+      <span>{layoutReady ? `${pages.length} ${english ? "pages" : "صفحات"}` : "جارٍ ترتيب الصفحات…"}</span>
+    </nav>
     <div className="no-print form-mobile-hint">يمكنك تمرير الورقة أفقيًا على الهاتف لمراجعة جميع الحقول.</div>
     <div className="form-workspace"><div ref={sheetsRef} dir={english ? "ltr" : "rtl"} lang={english ? "en" : "ar"} className={`form-pages ${form.id === "final-settlement" ? "settlement-document" : ""}`} key={`${form.id}-${viewerRole}`}>
       {pages.map((indices, pageIndex) => <div data-pdf-page className="print-sheet document-sheet" key={pageIndex}>
