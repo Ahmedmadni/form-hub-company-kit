@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
-  ArrowUpLeft, Boxes, BriefcaseBusiness, Building2, CheckCheck, ChevronLeft,
+  Boxes, BriefcaseBusiness, Building2, ChevronLeft,
   ClipboardList, FileSearch, FileText, HardHat, Laptop2, Layers3, LayoutGrid,
   List, Search, ShieldCheck, SlidersHorizontal, Truck, UsersRound, Warehouse, X,
   type LucideIcon,
@@ -9,10 +9,11 @@ import {
 import { categories, forms, type FormDef } from "@/lib/forms";
 import { departmentLabels, formPolicies } from "@/lib/form-policies";
 import {
-  bilingualHRCount, categoryCount, filterCatalog, topicCount, topicForForm,
+  catalogTopics, categoryCount, filterCatalog, topicCount, topicForForm,
   topicsForCategory, type CatalogSort,
 } from "@/lib/catalog";
 import { AppHeader } from "@/components/Brand";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -81,18 +82,21 @@ function Index() {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<CatalogSort>("recommended");
   const [mode, setMode] = useState<"grid" | "list">("grid");
+  const [groupBy, setGroupBy] = useState<"department" | "topic">("department");
 
   const results = useMemo(() => filterCatalog({
     query: search, category, topic, sort,
   }), [search, category, topic, sort]);
 
-  const grouped = useMemo(() => categories
-    .filter((item) => category === "all" || item.id === category)
+  const grouped = useMemo(() => (groupBy === "department"
+    ? categories.map((item) => ({ id: item.id, title: departmentNames[item.id] ?? item.title, description: item.description, category: item.id }))
+    : catalogTopics.map((item) => ({ id: item.id, title: item.label, description: departmentNames[item.category] ?? "", category: item.category })))
+    .filter((item) => category === "all" || item.category === category)
     .map((item) => ({
       category: item,
-      items: results.filter((form) => form.category === item.id),
+      items: results.filter((form) => groupBy === "department" ? form.category === item.id : topicForForm(form.id)?.id === item.id),
     }))
-    .filter((group) => group.items.length > 0), [category, results]);
+    .filter((group) => group.items.length > 0), [category, results, groupBy]);
 
   const selectedCategory = categories.find((item) => item.id === category);
   const topics = category === "all" ? [] : topicsForCategory(category);
@@ -112,34 +116,12 @@ function Index() {
   return <div className="min-h-screen bg-background">
     <AppHeader />
     <main className="catalog-page no-print" id="main-content">
-      <section className="catalog-hero" aria-labelledby="catalog-title">
-        <div className="catalog-hero-pattern" aria-hidden="true" />
-        <div className="catalog-hero-main">
-          <div className="catalog-hero-copy">
-            <span className="catalog-eyebrow"><span className="catalog-eyebrow-dot" /> مكتبة أعمال الأسطول الآلي</span>
-            <h1 id="catalog-title">كل نماذج الشركة <span>في مكان واحد.</span></h1>
-            <p>ابحث حسب الإدارة أو المعاملة، وابدأ بالنموذج المناسب ثم عبّئه إلكترونيًا أو صدّره بصيغة PDF قابلة للاستكمال.</p>
-            <div className="catalog-hero-actions">
-              <a href="#catalog-browser" className="catalog-primary-action">استعراض النماذج <ArrowUpLeft size={17} aria-hidden="true" /></a>
-              <Link to="/workflows" className="catalog-secondary-action">استكشف مسارات المعاملات <ChevronLeft size={16} aria-hidden="true" /></Link>
-            </div>
-          </div>
-          <div className="catalog-hero-feature" aria-label="أقسام سريعة">
-            <div className="catalog-feature-caption"><Layers3 size={16} /> وصول سريع</div>
-            {(["hr", "finance", "assets"] as const).map((id) => <button key={id} type="button" onClick={() => chooseCategory(id)}>
-              <span className="catalog-feature-icon"><DepartmentIcon category={id} /></span>
-              <span className="catalog-feature-name">{departmentNames[id]}<small>{categoryCount(id)} نموذجًا</small></span>
-              <ArrowUpLeft size={16} aria-hidden="true" />
-            </button>)}
-          </div>
+      <header className="catalog-workspace-heading">
+        <div><span className="catalog-section-eyebrow">الأسطول الآلي</span><h1 id="catalog-title">مكتبة النماذج الإدارية</h1></div>
+        <div className="catalog-library-totals"><span><strong>{forms.length}</strong> نموذجًا</span><span><strong>{categories.length}</strong> إدارة</span>
+          <Button asChild variant="outline"><Link to="/workflows"><Layers3 />مسارات المعاملات<ChevronLeft /></Link></Button>
         </div>
-        <div className="catalog-hero-stats" aria-label="ملخص المكتبة">
-          <div><strong>{forms.length}</strong><span>نموذج إداري</span></div>
-          <div><strong>{categories.length}</strong><span>إدارة وتصنيف</span></div>
-          <div><strong>{bilingualHRCount()}</strong><span>نموذج موارد بشرية ثنائي اللغة</span></div>
-          <div className="catalog-hero-status"><CheckCheck size={17} aria-hidden="true" /><span>قابل للتعبئة والطباعة</span></div>
-        </div>
-      </section>
+      </header>
 
       <section className="catalog-search-panel" role="search" aria-label="البحث في مكتبة النماذج">
         <div className="catalog-search-box">
@@ -201,9 +183,13 @@ function Index() {
           <div className="catalog-tools">
             <div className="catalog-filter-summary">
               {isFiltered ? <button type="button" onClick={clearFilters}><X size={14} /> مسح الفلاتر</button> :
-                <span>استعرض حسب القسم أو اكتب اسم النموذج</span>}
+                <span>{selectedCategory ? departmentNames[selectedCategory.id] : "المكتبة الكاملة"}</span>}
             </div>
             <div className="catalog-tool-actions">
+              <label htmlFor="catalog-group" className="sr-only">تجميع النماذج</label>
+              <select id="catalog-group" value={groupBy} onChange={(event) => setGroupBy(event.target.value as "department" | "topic")}>
+                <option value="department">تجميع حسب الإدارة</option><option value="topic">تجميع حسب التخصص</option>
+              </select>
               <label htmlFor="catalog-sort" className="sr-only">ترتيب النماذج</label>
               <select id="catalog-sort" value={sort} onChange={(event) => setSort(event.target.value as CatalogSort)}>
                 <option value="recommended">الترتيب الافتراضي</option>
@@ -223,7 +209,7 @@ function Index() {
             {grouped.map(({ category: item, items }) => <section key={item.id} className="catalog-group" aria-labelledby={`cat-${item.id}`}>
               <div className="catalog-group-heading">
                 <span className="catalog-group-icon"><DepartmentIcon category={item.id} size={20} /></span>
-                <div><h3 id={`cat-${item.id}`}>{departmentNames[item.id]}</h3><p>{item.description}</p></div>
+                <div><h3 id={`cat-${item.id}`}>{item.title}</h3><p>{item.description}</p></div>
                 <small>{items.length} نموذجًا</small>
               </div>
               <div className={`catalog-cards ${mode === "list" ? "catalog-cards-list" : ""}`}>

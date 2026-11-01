@@ -273,6 +273,23 @@
 .app-nav-link[data-status="active"] { box-shadow: inset 0 -2px var(--gold); }
 
 .catalog-page { padding: 26px 24px 0; }
+.catalog-workspace-heading { max-width: 1160px; margin: auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 18px; padding: 4px 0 20px; border-bottom: 1px solid var(--border); }
+.catalog-workspace-heading h1 { font-size: 26px; line-height: 1.8; font-weight: 800; color: var(--foreground); }
+.catalog-library-totals { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; color: var(--muted-foreground); font-size: 12px; }
+.catalog-library-totals strong { color: var(--foreground); font-size: 18px; font-variant-numeric: tabular-nums; }
+.catalog-page .catalog-sidebar { border: 0; border-radius: 0; border-inline-end: 1px solid var(--border); box-shadow: none; background: transparent; }
+.catalog-page .catalog-search-panel { border-radius: 8px; box-shadow: none; }
+.catalog-page .catalog-card { border-radius: 8px; box-shadow: none; }
+.catalog-page .catalog-card:hover { border-color: var(--gold); box-shadow: var(--document-shadow); }
+.catalog-page .catalog-tool-actions { flex-wrap: wrap; }
+.catalog-page .catalog-tool-actions select { max-width: 190px; border-radius: 6px; }
+.catalog-page .catalog-department.is-active { background: var(--secondary); color: var(--foreground); border-color: var(--gold); }
+.catalog-page .catalog-department.is-active .catalog-department-icon { background: var(--accent); color: var(--accent-foreground); }
+.catalog-page .catalog-group-icon, .catalog-page .catalog-card-symbol { background: var(--secondary); color: var(--foreground); border-radius: 8px; }
+.catalog-page .catalog-form-code { color: var(--muted-foreground); background: var(--secondary); border-color: var(--border); letter-spacing: 0; }
+.catalog-page .catalog-card-bottom { border-color: var(--border); }
+.catalog-page .catalog-card-action, .catalog-page .catalog-section-eyebrow { color: var(--foreground); }
+.catalog-page .catalog-topics button.is-active { color: var(--primary-foreground); }
 .catalog-hero { isolation: isolate; position: relative; max-width: 1160px; margin: 0 auto; border-radius: 22px; overflow: hidden; color: #fff; background: linear-gradient(125deg, #202425 0%, #2d3031 54%, #464039 100%); box-shadow: 0 18px 45px rgb(25 27 26 / 13%); }
 .catalog-hero-pattern { position: absolute; z-index: -1; inset: 0; opacity: .21; pointer-events: none; background: repeating-linear-gradient(112deg, transparent 0 13px, rgb(255 255 255 / 12%) 14px 16px, transparent 17px 35px), radial-gradient(circle at 11% 100%, rgb(218 171 73 / 38%), transparent 45%); -webkit-mask-image: linear-gradient(to left, #000, transparent 95%); mask-image: linear-gradient(to left, #000, transparent 95%); }
 .catalog-hero-main { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 282px; gap: 45px; align-items: center; padding: 43px 51px 37px; }
@@ -471,11 +488,16 @@
 .form-flow-item + .form-flow-item { border-top: 1px solid var(--border); margin-top: 15px; padding-top: 15px; }
 .form-flow-item h3 { font-size: 13px; font-weight: 700; color: var(--charcoal); }
 .form-toolbar { max-width: 1040px; margin: 0 auto; padding: 15px 2px 17px; }
+.form-section-navigation { max-width: 1040px; margin: 0 auto 18px; padding: 12px 0; border-block: 1px solid var(--border); display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 12px; }
+.form-section-navigation select { min-width: 0; max-width: 100%; flex: 1; border: 1px solid var(--border); background: var(--card); color: var(--foreground); padding: 9px 12px; border-radius: 6px; }
+.form-section-navigation > span { color: var(--muted-foreground); }
+.form-overview, .form-guidance { border-radius: 8px; }
+.form-overview { background: transparent; border: 0; box-shadow: none; }
 .form-toolbar button { border-radius: 9px; }
 .form-mobile-hint { display: none; max-width: 1040px; margin: 0 auto 10px; font-size: 11px; color: var(--muted-foreground); text-align: center; }
 @media (max-width: 1060px) {
   .form-overview, .form-guidance-wrap { margin-left: 16px; margin-right: 16px; }
-  .form-toolbar { margin-left: 16px; margin-right: 16px; }
+  .form-toolbar, .form-section-navigation { margin-left: 16px; margin-right: 16px; }
 }
 @media (max-width: 820px) {
   .form-mobile-hint { display: block; }
