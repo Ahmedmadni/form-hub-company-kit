@@ -29,5 +29,11 @@
 - [x] Correct radio selection conflicts with hidden measurements and oversized choice controls in tables; verify a populated five-page PDF with 93 blank editable fields.
 
 # Continuous settlement sections
-- [ ] Flow settlement sections across sheets without large gaps, preserving table rows and signature panels.
-- [ ] Verify populated Arabic/English pages and fillable export.
+- [x] Flow settlement sections across sheets without large gaps, preserving table rows and signature panels.
+- [x] Verify populated Arabic/English pages and fillable export.
+
+# Library and form usability
+- [ ] Bring search and departments to the first screen, with department/topic grouping.
+- [ ] Add section navigation and confirmation before clearing entered form data.
+- [ ] Prevent entered values from carrying into another form.
+- [ ] Verify searching, grouping, navigation, clearing and PDF export.
