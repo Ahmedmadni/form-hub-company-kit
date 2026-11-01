@@ -342,7 +342,7 @@ function FormEditor() {
     <nav className="no-print form-section-navigation" aria-label="أقسام النموذج">
       <label htmlFor="form-section-jump">أقسام النموذج</label>
       <select id="form-section-jump" value="" onChange={(event) => {
-        const target = [...(sheetsRef.current?.querySelectorAll<HTMLElement>("[data-section-title]") ?? [])].find((element) => element.dataset.sectionTitle === event.target.value);
+        const target = [...(sheetsRef.current?.querySelectorAll<HTMLElement>("[data-section-title]") ?? [])].find((element) => element.dataset["sectionTitle"] === event.target.value);
         target?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
       }}><option value="">انتقل إلى قسم…</option>{visibleSections.map((section, index) => <option key={section.title} value={section.title}>{index + 1}. {section.title}</option>)}</select>
       <span>{layoutReady ? `${pages.length} ${english ? "pages" : "صفحات"}` : "جارٍ ترتيب الصفحات…"}</span>

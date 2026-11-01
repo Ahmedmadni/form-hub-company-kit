@@ -130,7 +130,7 @@ function Index() {
           <input id="catalog-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)}
             placeholder="ابحث باسم النموذج أو رمزه أو تخصصه... عربي / English"
             autoComplete="off" />
-          {search && <button type="button" aria-label="مسح البحث" title="مسح البحث" onClick={() => setSearch("")}><X size={17} /></button>}
+          {search && <Button variant="ghost" type="button" aria-label="مسح البحث" title="مسح البحث" onClick={() => setSearch("")}><X size={17} /></Button>}
         </div>
         <div className="catalog-search-meta"><Search size={15} aria-hidden="true" /> نتائج فورية بالعربية والإنجليزية</div>
       </section>
@@ -142,18 +142,18 @@ function Index() {
             <span>{categories.length} إدارة</span>
           </div>
           <nav className="catalog-department-list" aria-label="إدارات الشركة">
-            <button type="button" className={`catalog-department ${category === "all" ? "is-active" : ""}`}
+            <Button variant="ghost" type="button" className={`catalog-department ${category === "all" ? "is-active" : ""}`}
               onClick={() => chooseCategory("all")} aria-pressed={category === "all"}>
               <span className="catalog-department-icon"><LayoutGrid size={18} aria-hidden="true" /></span>
               <span>جميع النماذج</span><small>{categoryCount("all")}</small>
-            </button>
-            {categories.map((item) => <button key={item.id} type="button"
+            </Button>
+            {categories.map((item) => <Button variant="ghost" key={item.id} type="button"
               className={`catalog-department ${category === item.id ? "is-active" : ""}`}
               onClick={() => chooseCategory(item.id)} aria-pressed={category === item.id}>
               <span className="catalog-department-icon"><DepartmentIcon category={item.id} size={18} /></span>
               <span>{departmentNames[item.id] ?? item.title}</span>
               <small>{categoryCount(item.id)}</small>
-            </button>)}
+            </Button>)}
           </nav>
           <div className="catalog-sidebar-footnote">
             <FileText size={17} aria-hidden="true" />
@@ -172,17 +172,17 @@ function Index() {
           </div>
 
           {topics.length > 0 && <div className="catalog-topics" aria-label="التخصصات الفرعية">
-            <button type="button" onClick={() => setTopic("all")} aria-pressed={topic === "all"}
-              className={topic === "all" ? "is-active" : ""}>كل التخصصات <small>{categoryCount(category)}</small></button>
-            {topics.map((item) => <button type="button" key={item.id} onClick={() => setTopic(item.id)}
+            <Button variant="ghost" type="button" onClick={() => setTopic("all")} aria-pressed={topic === "all"}
+              className={topic === "all" ? "is-active" : ""}>كل التخصصات <small>{categoryCount(category)}</small></Button>
+            {topics.map((item) => <Button variant="ghost" type="button" key={item.id} onClick={() => setTopic(item.id)}
               aria-pressed={topic === item.id} className={topic === item.id ? "is-active" : ""}>
               {item.label}<small>{topicCount(item.id)}</small>
-            </button>)}
+            </Button>)}
           </div>}
 
           <div className="catalog-tools">
             <div className="catalog-filter-summary">
-              {isFiltered ? <button type="button" onClick={clearFilters}><X size={14} /> مسح الفلاتر</button> :
+              {isFiltered ? <Button variant="ghost" type="button" onClick={clearFilters}><X size={14} /> مسح الفلاتر</Button> :
                 <span>{selectedCategory ? departmentNames[selectedCategory.id] : "المكتبة الكاملة"}</span>}
             </div>
             <div className="catalog-tool-actions">
@@ -197,10 +197,10 @@ function Index() {
                 <option value="code">حسب الرمز</option>
               </select>
               <div className="catalog-view-switch" aria-label="طريقة عرض النماذج">
-                <button type="button" aria-label="عرض البطاقات" title="عرض البطاقات" aria-pressed={mode === "grid"}
-                  className={mode === "grid" ? "is-active" : ""} onClick={() => setMode("grid")}><LayoutGrid size={17} /></button>
-                <button type="button" aria-label="عرض القائمة" title="عرض القائمة" aria-pressed={mode === "list"}
-                  className={mode === "list" ? "is-active" : ""} onClick={() => setMode("list")}><List size={17} /></button>
+                <Button variant="ghost" type="button" aria-label="عرض البطاقات" title="عرض البطاقات" aria-pressed={mode === "grid"}
+                  className={mode === "grid" ? "is-active" : ""} onClick={() => setMode("grid")}><LayoutGrid size={17} /></Button>
+                <Button variant="ghost" type="button" aria-label="عرض القائمة" title="عرض القائمة" aria-pressed={mode === "list"}
+                  className={mode === "list" ? "is-active" : ""} onClick={() => setMode("list")}><List size={17} /></Button>
               </div>
             </div>
           </div>
@@ -208,7 +208,7 @@ function Index() {
           {grouped.length > 0 ? <div className="catalog-groups">
             {grouped.map(({ category: item, items }) => <section key={item.id} className="catalog-group" aria-labelledby={`cat-${item.id}`}>
               <div className="catalog-group-heading">
-                <span className="catalog-group-icon"><DepartmentIcon category={item.id} size={20} /></span>
+                <span className="catalog-group-icon"><DepartmentIcon category={item.category} size={20} /></span>
                 <div><h3 id={`cat-${item.id}`}>{item.title}</h3><p>{item.description}</p></div>
                 <small>{items.length} نموذجًا</small>
               </div>
@@ -220,7 +220,7 @@ function Index() {
             <span><Search size={27} /></span>
             <h3>لا توجد نماذج تطابق البحث</h3>
             <p>جرّب اسمًا آخر أو امسح الفلاتر للعودة إلى المكتبة الكاملة.</p>
-            <button type="button" onClick={clearFilters}>عرض جميع النماذج</button>
+            <Button variant="ghost" type="button" onClick={clearFilters}>عرض جميع النماذج</Button>
           </div>}
         </div>
       </div>
