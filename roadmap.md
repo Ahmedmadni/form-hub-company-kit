@@ -33,7 +33,9 @@
 - [x] Verify populated Arabic/English pages and fillable export.
 
 # Library and form usability
-- [ ] Bring search and departments to the first screen, with department/topic grouping.
-- [ ] Add section navigation and confirmation before clearing entered form data.
-- [ ] Prevent entered values from carrying into another form.
-- [ ] Verify searching, grouping, navigation, clearing and PDF export.
+- [x] Bring search and departments to the first screen, with department/topic grouping.
+- [x] Add section navigation and confirmation before clearing entered form data.
+- [x] Prevent entered values from carrying into another form.
+- [x] Verify searching, grouping, navigation, clearing and PDF export.
+# Next forms work
+- [ ] Add new forms or revise existing ones (waiting on user choice).
