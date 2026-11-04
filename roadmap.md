@@ -38,4 +38,5 @@
 - [x] Prevent entered values from carrying into another form.
 - [x] Verify searching, grouping, navigation, clearing and PDF export.
 # Next forms work
-- [ ] Add new forms or revise existing ones (waiting on user choice).
+- [x] Add 3 HR and 3 finance/procurement forms.
+- [ ] Revise existing forms (waiting on which forms and changes).
