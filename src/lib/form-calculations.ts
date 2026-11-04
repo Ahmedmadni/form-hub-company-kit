@@ -51,6 +51,7 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
     calculate("reimbursement", ["advanced_amount", "approved_amount"], (advanced, approved) => Math.max(approved - advanced, 0));
   }
   if (formId === "business-trip") calculate("total", ["travel_cost", "housing_cost", "allowance"], (a, b, c) => a + b + c);
+  if (formId === "training-request") calculate("training_total", ["course_fee", "travel_cost"], (a, b) => a + b);
   if (formId === "cash-advance") calculate("installment_amount", ["amount", "installments"], (amount, installments) => installments > 0 ? amount / installments : NaN);
 
   if (["asset-financial-assessment", "asset-sale-close"].includes(formId)) {
@@ -88,6 +89,32 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
     }
   }
 
+  if (formId === "budget-request") {
+    const rows = input["budget_lines"];
+    if (Array.isArray(rows)) {
+      const requested = rows
+        .filter((row): row is string[] => Array.isArray(row) && String(row[0] ?? "").trim() !== "" && n(row[3]) !== undefined)
+        .reduce((sum, row) => sum + (n(row[3]) ?? 0), 0);
+      if (requested > 0) result["budget_total"] = roundMoney(requested);
+    }
+  }
+
+  if (formId === "debit-credit-note") {
+    const rows = input["note_lines"];
+    if (Array.isArray(rows)) {
+      const net = rows
+        .filter((row): row is string[] => Array.isArray(row) && String(row[0] ?? "").trim() !== "" && n(row[3]) !== undefined)
+        .reduce((sum, row) => sum + (n(row[3]) ?? 0), 0);
+      if (net !== 0) result["note_net"] = roundMoney(net);
+    }
+    const net = get("note_net");
+    const vatRate = get("note_vat_rate");
+    if (net !== undefined && vatRate !== undefined) {
+      result["note_vat"] = roundMoney(net * vatRate / 100);
+      result["note_total"] = roundMoney(net + net * vatRate / 100);
+    }
+  }
+
   if (formId === "job-offer") calculate("total_wage", ["basic_salary", "housing_allowance", "transport_allowance", "other_allowances"], (a, b, c, d) => a + b + c + d);
   if (formId === "final-settlement") {
     calculate("total_wage", ["basic_salary", "housing_allowance", "transport_allowance", "other_allowances"], (a, b, c, d) => a + b + c + d);
@@ -112,6 +139,9 @@ export function isDerivedField(formId: string, name: string): boolean {
     "purchase-order": ["subtotal", "vat_amount", "total"],
     "price-quotation": ["subtotal", "vat_amount", "total"],
     "job-offer": ["total_wage"],
+    "training-request": ["training_total"],
+    "budget-request": ["budget_total"],
+    "debit-credit-note": ["note_net", "note_vat", "note_total"],
     "final-settlement": ["total_wage", "total_entitlements", "total_deductions", "net_settlement"],
   };
   return map[formId]?.includes(name) ?? false;
@@ -129,6 +159,18 @@ export function completeItemRow(columns: readonly string[], row: readonly string
     const qty = n(row[qtyIndex]);
     const unit = n(row[unitIndex]);
     next[totalIndex] = qty !== undefined && unit !== undefined ? roundMoney(qty * unit) : "";
+  }
+  const balanceIndex = columns.findIndex((c) => /الرصيد بعد الطلب|Balance after/i.test(c));
+  if (balanceIndex >= 0) {
+    const currentIdx = columns.findIndex((c) => /المعتمد الحالي|Current approved/i.test(c));
+    const spentIdx = columns.findIndex((c) => /المصروف حتى تاريخه|Spent to date/i.test(c));
+    const requestedIdx = columns.findIndex((c) => /المطلوب|Requested/i.test(c));
+    const current = n(row[currentIdx]);
+    const spent = n(row[spentIdx]);
+    const requested = n(row[requestedIdx]);
+    next[balanceIndex] = current !== undefined && spent !== undefined && requested !== undefined
+      ? roundMoney(current - spent + requested)
+      : "";
   }
   return next;
 }

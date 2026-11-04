@@ -39,4 +39,5 @@
 - [x] Verify searching, grouping, navigation, clearing and PDF export.
 # Next forms work
 - [x] Add 3 HR and 3 finance/procurement forms.
+- [x] Calculate totals automatically in the new forms (training, budget, debit/credit note).
 - [ ] Revise existing forms (waiting on which forms and changes).

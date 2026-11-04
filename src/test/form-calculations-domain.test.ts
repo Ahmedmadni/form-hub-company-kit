@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deriveFormValues, isDerivedField, isMoneyField, SAR_SYMBOL } from "@/lib/form-calculations";
+import { deriveFormValues, isDerivedField, isMoneyField, completeItemRow, SAR_SYMBOL } from "@/lib/form-calculations";
 import type { FormField } from "@/lib/forms";
 
 describe("domain calculations", () => {
@@ -36,6 +36,49 @@ describe("domain calculations", () => {
     })["capitalized_cost"]).toBe("110000");
     expect(deriveFormValues("asset-maintenance", { parts: "1200", labor: "800" })["total"]).toBe("2000");
   });
+
+  it("sums the training programme fee and travel into the total cost", () => {
+    expect(deriveFormValues("training-request", { course_fee: "3500", travel_cost: "1800" })["training_total"]).toBe("5300");
+    expect(deriveFormValues("training-request", { course_fee: "3500" })["training_total"]).toBeUndefined();
+    expect(isDerivedField("training-request", "training_total")).toBe(true);
+  });
+
+  it("sums requested budget lines and leaves the total empty without lines", () => {
+    expect(deriveFormValues("budget-request", {
+      budget_lines: [
+        ["صيانة مركبات", "50000", "20000", "30000", ""],
+        ["قطع غيار", "80000", "65000", "25000", ""],
+        ["", "", "", "", ""],
+      ],
+    })["budget_total"]).toBe("55000");
+    expect(deriveFormValues("budget-request", { budget_lines: [["صيانة مركبات", "50000", "20000", "", ""]] })["budget_total"]).toBeUndefined();
+    expect(isDerivedField("budget-request", "budget_total")).toBe(true);
+  });
+
+  it("completes the budget line balance after the request", () => {
+    expect(completeItemRow(
+      ["البند", "المعتمد الحالي", "المصروف حتى تاريخه", "المطلوب", "الرصيد بعد الطلب"],
+      ["صيانة مركبات", "50000", "20000", "30000", ""],
+    )).toEqual(["صيانة مركبات", "50000", "20000", "30000", "60000"]);
+    expect(completeItemRow(
+      ["البند", "المعتمد الحالي", "المصروف حتى تاريخه", "المطلوب", "الرصيد بعد الطلب"],
+      ["صيانة مركبات", "50000", "20000", "", ""],
+    )[4]).toBe("");
+  });
+
+  it("derives debit and credit note values from lines and the VAT rate", () => {
+    expect(deriveFormValues("debit-credit-note", {
+      note_lines: [
+        ["مرتجع قطع غيار", "2", "500", "1000", ""],
+        ["فرق سعر", "", "", "600", ""],
+      ],
+      note_vat_rate: "15",
+    })).toEqual({ note_net: "1600", note_vat: "240", note_total: "1840" });
+    expect(deriveFormValues("debit-credit-note", { note_lines: [["مرتجع", "", "", "1000", ""]], note_vat_rate: "15" })["note_total"]).toBe("1150");
+    expect(deriveFormValues("debit-credit-note", { note_lines: [["مرتجع", "", "", "1000", ""]] })["note_vat"]).toBeUndefined();
+    expect(isDerivedField("debit-credit-note", "note_total")).toBe(true);
+  });
+
 
   it("uses the Saudi Riyal sign code for explicit monetary fields", () => {
     const field: FormField = { name: "total_wage", label: "إجمالي الأجر (ر.س)", type: "number", monetary: true };

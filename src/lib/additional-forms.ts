@@ -168,7 +168,8 @@ export const additionalForms: FormDef[] = [
       ]),
       sec("البنود والقيم", "Lines and values", [
         table("note_lines", "بنود الإشعار", "Note lines", ["الوصف", "الكمية", "سعر الوحدة", "القيمة"], ["Description", "Quantity", "Unit price", "Amount"], 4, true),
-        num("note_net", "الصافي قبل الضريبة", "Net before VAT", true), num("note_vat", "ضريبة القيمة المضافة", "VAT", true), num("note_total", "الإجمالي", "Total", true),
+        num("note_net", "الصافي قبل الضريبة", "Net before VAT", true), num("note_vat_rate", "نسبة الضريبة %", "VAT rate %"),
+        num("note_vat", "ضريبة القيمة المضافة", "VAT", true), num("note_total", "الإجمالي", "Total", true),
       ]),
       sec("السبب والمعالجة", "Reason and treatment", [
         select("note_reason", "سبب الإشعار", "Reason", ["مرتجع", "خصم لاحق", "تصحيح سعر / كمية", "غرامة / مطالبة"], ["Return", "Subsequent discount", "Price / quantity correction", "Penalty / claim"]),
