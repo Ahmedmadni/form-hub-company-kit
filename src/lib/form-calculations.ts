@@ -51,6 +51,7 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
     calculate("reimbursement", ["advanced_amount", "approved_amount"], (advanced, approved) => Math.max(approved - advanced, 0));
   }
   if (formId === "business-trip") calculate("total", ["travel_cost", "housing_cost", "allowance"], (a, b, c) => a + b + c);
+  if (formId === "training-request") calculate("training_total", ["course_fee", "travel_cost"], (a, b) => a + b);
   if (formId === "cash-advance") calculate("installment_amount", ["amount", "installments"], (amount, installments) => installments > 0 ? amount / installments : NaN);
 
   if (["asset-financial-assessment", "asset-sale-close"].includes(formId)) {
