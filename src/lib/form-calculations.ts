@@ -160,5 +160,17 @@ export function completeItemRow(columns: readonly string[], row: readonly string
     const unit = n(row[unitIndex]);
     next[totalIndex] = qty !== undefined && unit !== undefined ? roundMoney(qty * unit) : "";
   }
+  const balanceIndex = columns.findIndex((c) => /الرصيد بعد الطلب|Balance after/i.test(c));
+  if (balanceIndex >= 0) {
+    const currentIdx = columns.findIndex((c) => /المعتمد الحالي|Current approved/i.test(c));
+    const spentIdx = columns.findIndex((c) => /المصروف حتى تاريخه|Spent to date/i.test(c));
+    const requestedIdx = columns.findIndex((c) => /المطلوب|Requested/i.test(c));
+    const current = n(row[currentIdx]);
+    const spent = n(row[spentIdx]);
+    const requested = n(row[requestedIdx]);
+    next[balanceIndex] = current !== undefined && spent !== undefined && requested !== undefined
+      ? roundMoney(current - spent + requested)
+      : "";
+  }
   return next;
 }
