@@ -6,7 +6,7 @@ import { flattenFields, formSignoffs } from "./form-definition-helpers";
 
 describe("Independent form-by-form process routes", () => {
   it("defines a different explicit process contract for every one of the 61 forms", () => {
-    expect(forms).toHaveLength(61);
+    expect(forms).toHaveLength(67);
     expect(Object.keys(formPolicies)).toHaveLength(forms.length);
     for (const form of forms) {
       const route = policyForForm(form.id);

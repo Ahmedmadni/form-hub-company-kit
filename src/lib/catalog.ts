@@ -17,15 +17,17 @@ export interface CatalogTopic {
 export const catalogTopics: readonly CatalogTopic[] = [
   { id: "hr-hiring", category: "hr", label: "التوظيف والمقابلات", keywords: "recruitment hiring interview offer onboarding probation تعيين مباشرة مقابلة", formIds: ["recruitment-requisition","interview-evaluation","job-offer","appointment-decision","employee-onboarding","probation-evaluation"] },
   { id: "hr-staff", category: "hr", label: "شؤون الموظفين", keywords: "leave business trip overtime salary اجازة انتداب راتب ساعات", formIds: ["leave-request","business-trip","overtime-request","salary-certificate"] },
+  { id: "hr-development", category: "hr", label: "الأداء والتدريب وبيانات الموظفين", keywords: "performance appraisal training data change iban تقييم أداء تدريب تحديث بيانات", formIds: ["performance-appraisal","training-request","employee-data-change"] },
   { id: "hr-disciplinary", category: "hr", label: "الجزاءات والتحقيقات", keywords: "warning investigation dismissal discipline إنذار تحقيق فصل", formIds: ["written-warning","disciplinary-hearing","dismissal-review"] },
   { id: "hr-exit", category: "hr", label: "إنهاء الخدمة والمخالصة", keywords: "termination resignation settlement non renewal clearance exit تراضي انهاء استقالة مستحقات", formIds: ["mutual-termination","termination-notice","resignation-acknowledgement","final-settlement","exit-interview","clearance","nonrenewal-notice"] },
 
   { id: "finance-disbursement", category: "finance", label: "الصرف والسلف والتحويلات", keywords: "payments advance bank transfer cash صرف عهد سلفة بنكي", formIds: ["payment-request","cash-advance","petty-cash","bank-transfer"] },
   { id: "finance-reconcile", category: "finance", label: "التسويات والمطابقات", keywords: "reconciliation settlement تسوية مورد", formIds: ["expense-settlement","vendor-reconciliation"] },
 
+  { id: "finance-budget", category: "finance", label: "الميزانيات والإشعارات", keywords: "budget transfer debit credit note vat ميزانية مناقلة إشعار مدين دائن", formIds: ["budget-request","debit-credit-note"] },
   { id: "purchase-demand", category: "procurement", label: "طلبات وأوامر الشراء", keywords: "purchase request order طلب أمر", formIds: ["purchase-request","purchase-order"] },
   { id: "purchase-tenders", category: "procurement", label: "العروض والمنافسات", keywords: "quotation tender bid rfq comparison عروض موردين ترسية", formIds: ["price-quotation","rfq","bid-comparison"] },
-  { id: "purchase-receipt", category: "procurement", label: "الاستلام من الموردين", keywords: "goods receipt استلام مشتريات", formIds: ["goods-receipt"] },
+  { id: "purchase-receipt", category: "procurement", label: "الاستلام من الموردين", keywords: "goods receipt استلام مشتريات", formIds: ["goods-receipt","supplier-evaluation"] },
 
   { id: "assets-check", category: "assets", label: "فحص وجرد الأصول", keywords: "asset inspection inventory technical جرد فحص", formIds: ["asset-inventory","asset-technical-report","asset-maintenance","asset-damage-loss"] },
   { id: "assets-sale", category: "assets", label: "الاستبعاد والبيع", keywords: "asset sale disposal approval buyer بيع استبعاد", formIds: ["asset-disposal","asset-disposal-recommendation","asset-financial-assessment","asset-sale","asset-sale-record","asset-sale-close"] },

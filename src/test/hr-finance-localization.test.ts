@@ -7,7 +7,7 @@ import { formPolicies } from "@/lib/form-policies";
 describe("Saudi bilingual HR and financial templates", () => {
   it("covers all existing and new HR forms in both languages without mutating stored values", () => {
     const hr = forms.filter((form) => form.category === "hr");
-    expect(hr).toHaveLength(20);
+    expect(hr).toHaveLength(23);
     for (const form of hr) {
       const originalName = form.title;
       const english = localizedHRForm(form, "en");
