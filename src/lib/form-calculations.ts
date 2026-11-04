@@ -89,6 +89,32 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
     }
   }
 
+  if (formId === "budget-request") {
+    const rows = input["budget_lines"];
+    if (Array.isArray(rows)) {
+      const requested = rows
+        .filter((row): row is string[] => Array.isArray(row) && String(row[0] ?? "").trim() !== "" && n(row[3]) !== undefined)
+        .reduce((sum, row) => sum + (n(row[3]) ?? 0), 0);
+      if (requested > 0) result["budget_total"] = roundMoney(requested);
+    }
+  }
+
+  if (formId === "debit-credit-note") {
+    const rows = input["note_lines"];
+    if (Array.isArray(rows)) {
+      const net = rows
+        .filter((row): row is string[] => Array.isArray(row) && String(row[0] ?? "").trim() !== "" && n(row[3]) !== undefined)
+        .reduce((sum, row) => sum + (n(row[3]) ?? 0), 0);
+      if (net !== 0) result["note_net"] = roundMoney(net);
+    }
+    const net = get("note_net");
+    const vatRate = get("note_vat_rate");
+    if (net !== undefined && vatRate !== undefined) {
+      result["note_vat"] = roundMoney(net * vatRate / 100);
+      result["note_total"] = roundMoney(net + net * vatRate / 100);
+    }
+  }
+
   if (formId === "job-offer") calculate("total_wage", ["basic_salary", "housing_allowance", "transport_allowance", "other_allowances"], (a, b, c, d) => a + b + c + d);
   if (formId === "final-settlement") {
     calculate("total_wage", ["basic_salary", "housing_allowance", "transport_allowance", "other_allowances"], (a, b, c, d) => a + b + c + d);
