@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deriveFormValues, isDerivedField, isMoneyField, SAR_SYMBOL } from "@/lib/form-calculations";
+import { deriveFormValues, isDerivedField, isMoneyField, completeItemRow, SAR_SYMBOL } from "@/lib/form-calculations";
 import type { FormField } from "@/lib/forms";
 
 describe("domain calculations", () => {
