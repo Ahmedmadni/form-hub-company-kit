@@ -1,3 +1,4 @@
+import { additionalPolicies } from "@/lib/additional-forms";
 import { additionalHRPolicies } from "@/lib/hr-extras";
 /**
  * Individual routes for every company form.
@@ -1370,7 +1371,7 @@ export const formPolicies: Readonly<Record<string, FormPolicy>> = Object.fromEnt
       "management"
     ]
   }
-] as FormPolicy[]).concat(additionalHRPolicies).map((policy) => [policy.id, policy]),
+] as FormPolicy[]).concat(additionalHRPolicies, additionalPolicies).map((policy) => [policy.id, policy]),
 );
 export function policyForForm(id: string): FormPolicy | undefined { return formPolicies[id]; }
 

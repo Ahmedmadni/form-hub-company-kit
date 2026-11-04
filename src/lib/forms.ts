@@ -1,3 +1,4 @@
+import { additionalForms } from "@/lib/additional-forms";
 import { policyForForm } from "@/lib/form-policies";
 import { additionalHRForms } from "@/lib/hr-extras";
 import { settlementPaymentForm } from "@/lib/settlement-payment-spec";
@@ -758,5 +759,7 @@ for (const form of forms) {
 
 const settlementIndex = forms.findIndex((form) => form.id === settlementPaymentForm.id);
 if (settlementIndex >= 0) forms.splice(settlementIndex, 1, settlementPaymentForm);
+
+forms.push(...additionalForms);
 
 export const getForm = (id: string) => forms.find((f) => f.id === id);
