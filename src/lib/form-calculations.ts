@@ -139,6 +139,9 @@ export function isDerivedField(formId: string, name: string): boolean {
     "purchase-order": ["subtotal", "vat_amount", "total"],
     "price-quotation": ["subtotal", "vat_amount", "total"],
     "job-offer": ["total_wage"],
+    "training-request": ["training_total"],
+    "budget-request": ["budget_total"],
+    "debit-credit-note": ["note_net", "note_vat", "note_total"],
     "final-settlement": ["total_wage", "total_entitlements", "total_deductions", "net_settlement"],
   };
   return map[formId]?.includes(name) ?? false;
