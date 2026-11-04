@@ -58,7 +58,7 @@ describe("Company library taxonomy and search", () => {
     expect(filterCatalog({ category: "finance", topic: "hr-disciplinary" })).toHaveLength(0);
     expect(filterCatalog({ category: "hr", topic: "hr-exit", query: "termination" }).length).toBeGreaterThan(0);
     expect(topicCount("hr-exit")).toBe(7);
-    expect(bilingualHRCount()).toBe(20);
+    expect(bilingualHRCount()).toBe(23);
     expect(filterCatalog({ sort: "name" })).toHaveLength(67);
     const byCode = filterCatalog({ sort: "code" });
     expect(byCode.every((form, index) => index === 0 || byCode[index - 1]!.code.localeCompare(form.code, "en") <= 0)).toBe(true);
