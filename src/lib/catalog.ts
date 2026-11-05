@@ -40,7 +40,7 @@ export const catalogTopics: readonly CatalogTopic[] = [
   { id: "projects-delivery", category: "projects", label: "إنجاز المشاريع", keywords: "work completion project إنجاز", formIds: ["work-completion"] },
   { id: "it-access", category: "it", label: "صلاحيات تقنية المعلومات", keywords: "IT system access permission وصول حساب", formIds: ["it-access"] },
   { id: "legal-contracts", category: "legal", label: "العقود والمراجعات", keywords: "legal contracts review عقد", formIds: ["contract-review"] },
-  { id: "admin-governance", category: "admin", label: "المراسلات والتفويضات", keywords: "memo meeting delegation محضر مذكرة تفويض", formIds: ["internal-memo","meeting-minutes","delegation"] },
+  { id: "admin-governance", category: "admin", label: "المراسلات والتفويضات", keywords: "memo meeting delegation decision قرار تكليف محضر مذكرة تفويض", formIds: ["internal-memo","meeting-minutes","delegation","administrative-decision"] },
   { id: "admin-services", category: "admin", label: "الخدمات الإدارية", keywords: "services administrative request خدمات", formIds: ["service-request"] },
 ];
 

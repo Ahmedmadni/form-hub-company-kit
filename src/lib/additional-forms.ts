@@ -211,6 +211,29 @@ export const additionalForms: FormDef[] = [
       signoff("supplier_manager", "مدير المشتريات — الاعتماد", "Procurement manager — approval"),
     ],
   },
+  {
+    id: "administrative-decision", code: "ADM-AD-04", category: "admin",
+    title: "قرار إداري", titleEn: "Administrative Decision",
+    description: "قرار إداري ثنائي اللغة للتكليف أو التعيين في منصب مع جهة الإشراف وتاريخ السريان", descriptionEn: "Bilingual administrative decision for assignment with supervision and effective date",
+    notice: "يُعمَّم القرار بعد اعتماده من الرئيس التنفيذي.", noticeEn: "The decision is circulated after CEO approval.",
+    signatures: [], signaturesEn: [],
+    sections: [
+      sec("بيانات المكلَّف", "Appointee details", [
+        text("employee_name", "اسم الموظف", "Employee name"), text("employee_name_en", "الاسم بالإنجليزية", "Name in English"),
+        text("employee_id", "الرقم الوظيفي", "Employee ID"),
+      ]),
+      sec("المنصب المكلَّف به", "Assigned position", [
+        text("assigned_position", "المنصب / التكليف", "Assigned position"), text("assigned_position_en", "المنصب بالإنجليزية", "Position in English"),
+      ]),
+      sec("الإشراف والسريان", "Supervision and effect", [
+        text("supervisor", "جهة الإشراف المباشر", "Direct supervisor"), text("supervisor_en", "جهة الإشراف بالإنجليزية", "Supervisor in English"),
+        date("effective_date", "تاريخ السريان", "Effective date"),
+      ]),
+      sec("التعميم", "Circulation", [area("decision_notes", "ملاحظات إضافية", "Additional notes", 2)]),
+      docs("decision", ["صورة الهوية", "السيرة الذاتية", "الهيكل التنظيمي", "مذكرة الترشيح"], ["ID copy", "CV", "Organization chart", "Nomination memo"]),
+      { ...signoff("decision_ceo", "يعتمد — الرئيس التنفيذي", "Approved — CEO"), page: 1 },
+    ],
+  },
 ];
 
 const approvals = (form: FormDef) => form.sections.filter((s) => s.approval).map((s, i) => ({ id: `stage_${i + 1}`, title: s.title }));
@@ -225,6 +248,7 @@ export const additionalPolicies: FormPolicy[] = [
   policy("budget-request", "finance", "financial", ["تقرير المصروف الفعلي", "مبررات الطلب"], ["اعتماد الميزانية", "اعتماد جزئي", "رفض"], ["finance", "management", "projects"]),
   policy("debit-credit-note", "finance", "financial", ["الفاتورة الأصلية", "مستند السبب"], ["إصدار الإشعار", "إعادة للتصحيح"], ["finance"]),
   policy("supplier-evaluation", "procurement", "commercial", ["تقارير الاستلام", "سجل الأوامر"], ["تحديث قائمة الموردين", "إجراء تصحيحي"], ["procurement", "management"]),
+  policy("administrative-decision", "admin", "internal", ["مذكرة الترشيح"], ["إصدار القرار", "إعادة للمراجعة"], ["management", "hr"]),
 ];
 
 export const additionalNumbering = {
@@ -234,6 +258,7 @@ export const additionalNumbering = {
   "budget-request": { prefix: "FIN-BR", label: "رقم طلب الميزانية", labelEn: "Budget Request No." },
   "debit-credit-note": { prefix: "FIN-DN", label: "رقم الإشعار", labelEn: "Note No." },
   "supplier-evaluation": { prefix: "PRC-SE", label: "رقم التقييم", labelEn: "Evaluation No." },
+  "administrative-decision": { prefix: "ADM-AD", label: "رقم القرار", labelEn: "Decision No." },
 } as const;
 
 export const additionalFormIds = additionalForms.map((form) => form.id);
