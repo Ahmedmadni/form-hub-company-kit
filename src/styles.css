@@ -546,3 +546,17 @@
   .catalog-hero-stats span { font-size: 10px; }
   .catalog-search-box input { font-size: 12px; }
 }
+
+/* Administrative decision letter */
+.decision-letter { font-size: 12px; line-height: 1.9; }
+.decision-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; direction: rtl; }
+.decision-col p { margin: 0 0 8px; text-align: justify; }
+.decision-col[dir="ltr"] { font-family: "Noto Kufi Arabic", sans-serif; }
+.decision-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.decision-input { border: 0; border-bottom: 1px dashed var(--border); background: transparent; padding: 1px 4px; min-width: 90px; font: inherit; font-weight: 600; color: var(--foreground); border-radius: 4px 4px 0 0; }
+.decision-input-wide { flex: 1; min-width: 160px; }
+.decision-input:focus { outline: none; border-bottom-color: var(--primary); background: var(--muted); }
+.decision-closing { margin-top: 18px; font-weight: 700; }
+.decision-approval { margin: 28px 0 0 auto; width: 260px; margin-inline-start: 0; display: grid; gap: 8px; text-align: center; }
+.decision-approval h3 { font-weight: 700; font-size: 14px; }
+.decision-approval .decision-input { text-align: center; width: 100%; }

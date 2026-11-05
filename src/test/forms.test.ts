@@ -4,7 +4,7 @@ import { flattenFields, formSignoffs } from "./form-definition-helpers";
 
 describe("Detailed administrative forms", () => {
   it("includes detailed fields and review sections for all sixty-one forms", () => {
-    expect(forms).toHaveLength(67);
+    expect(forms).toHaveLength(68);
     for (const form of forms) {
       expect(form.sections.filter((s) => s.page !== 2).length).toBeGreaterThanOrEqual(3);
       expect(formSignoffs(form).length).toBeGreaterThanOrEqual(1);
