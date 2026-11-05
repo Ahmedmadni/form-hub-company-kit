@@ -5,6 +5,7 @@ import { categories, getForm, type FormField, type FormSection } from "@/lib/for
 import { workflows, workflowsForForm } from "@/lib/workflows";
 import { policyForForm, departmentLabels, informationClassLabels, conditionalReviews } from "@/lib/form-policies";
 import { AppHeader, Wordmark } from "@/components/Brand";
+import { AdministrativeDecision } from "@/components/AdministrativeDecision";
 import tyre from "@/assets/letterhead-tyre.png.asset.json";
 import tyreLight from "@/assets/letterhead-tyre-light.png.asset.json";
 import { Button } from "@/components/ui/button";
@@ -219,7 +220,8 @@ function FormEditor() {
       {pi === parts.length - 1 && section.note && <p className="form-notice">{section.note}</p>}
     </section>);
   });
-  const blocks = [
+  const isDecision = form.id === "administrative-decision";
+  const blocks = isDecision ? [<AdministrativeDecision key="decision" values={effectiveValues} set={set} />] : [
     ...(form.id === "final-settlement" ? continuousSections : contentSections.map(renderSection)),
     ...(form.signatures.length ? [<div className="form-signatures" key="signatures">{form.signatures.map((name, index) => <Signature key={name} name={name} index={index + 1} values={values} set={set} english={english} />)}</div>] : []),
     ...approvalSections.map((section, i) => <div key={section.title}>
@@ -355,7 +357,7 @@ function FormEditor() {
           <Wordmark className="document-logo" />
         </header>
         <div className="document-title-row">
-            <div className="document-heading"><h1>{form.title}</h1></div>
+            <div className="document-heading"><h1>{isDecision ? `${form.title} | ${form.titleEn}` : form.title}</h1></div>
           <div className="document-code"><span>FORM CODE</span><strong dir="ltr">{form.code}</strong><small>{numberConfig?.labelEn ?? (english ? "Document reference" : "مرجع المعاملة")}</small></div>
         </div>
         <main className="document-body">
@@ -363,7 +365,7 @@ function FormEditor() {
             {form.id !== "final-settlement" || pageIndex > 0 ? <>
             <Field field={{ ...textField("request_number", numberConfig ? (english ? numberConfig.labelEn : numberConfig.label) : english ? "Document Reference" : "مرجع المعاملة"), readOnly: true }} values={effectiveValues} set={set} />
             {parentReference && <Field field={{ ...textField("source_document_number", english ? `Preceding ${parentReference.parentTitle} reference` : `مرجع ${parentReference.parentTitle} السابق`), readOnly: true }} values={{ ...effectiveValues, source_document_number: sourceDocumentNumber ?? "" }} set={set} />}
-            {pageIndex === 0 && <Field field={{ name: "request_date", label: english ? "Request date" : "تاريخ الطلب", type: "date" }} values={effectiveValues} set={set} />}
+            {pageIndex === 0 && <Field field={{ name: "request_date", label: english ? "Request date" : isDecision ? "التاريخ / Date" : "تاريخ الطلب", type: "date" }} values={effectiveValues} set={set} />}
             </> : null}
           </div>
           {indices.map((index) => <div data-document-block key={index}>{blocks[index]}</div>)}
