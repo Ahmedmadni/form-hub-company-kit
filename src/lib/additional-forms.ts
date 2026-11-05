@@ -248,7 +248,7 @@ export const additionalPolicies: FormPolicy[] = [
   policy("budget-request", "finance", "financial", ["تقرير المصروف الفعلي", "مبررات الطلب"], ["اعتماد الميزانية", "اعتماد جزئي", "رفض"], ["finance", "management", "projects"]),
   policy("debit-credit-note", "finance", "financial", ["الفاتورة الأصلية", "مستند السبب"], ["إصدار الإشعار", "إعادة للتصحيح"], ["finance"]),
   policy("supplier-evaluation", "procurement", "commercial", ["تقارير الاستلام", "سجل الأوامر"], ["تحديث قائمة الموردين", "إجراء تصحيحي"], ["procurement", "management"]),
-  policy("administrative-decision", "admin", "internal", ["مذكرة الترشيح"], ["إصدار القرار", "إعادة للمراجعة"], ["management", "hr"]),
+  policy("administrative-decision", "admin", "internal", ["مذكرة الترشيح"], ["إصدار القرار", "إعادة للمراجعة"], ["admin", "management", "hr"]),
 ];
 
 export const additionalNumbering = {
