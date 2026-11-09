@@ -41,3 +41,8 @@
 - [x] Add 3 HR and 3 finance/procurement forms.
 - [x] Calculate totals automatically in the new forms (training, budget, debit/credit note).
 - [ ] Revise existing forms (waiting on which forms and changes).
+
+# Administrative decision reference verification
+- [x] Verify bilingual entry and shared employee ID/effective date on the actual form.
+- [x] Verify completed PDF and print stay on one A4 page with editable unfinished signoffs.
+- [ ] Keep and run a regression test for shared bilingual PDF fields and unfinished signoffs.
