@@ -8,7 +8,7 @@ import tyre from "@/assets/letterhead-tyre.png.asset.json";
 import tyreLight from "@/assets/letterhead-tyre-light.png.asset.json";
 import { Button } from "@/components/ui/button";
 import { localizedHRForm, type HRLanguage } from "@/lib/hr-localization";
-import { deriveFormValues, isDerivedField, isMoneyField, tableMoneyColumn, completeItemRow, calculatedTableColumn, normalizeNumericText, SAR_SYMBOL } from "@/lib/form-calculations";
+import { deriveFormValues, isDerivedField, isMoneyField, tableMoneyColumn, completeItemRow, calculatedTableColumns, normalizeNumericText, SAR_SYMBOL } from "@/lib/form-calculations";
 import { reviewStandaloneForm } from "@/lib/form-validation";
 import { isAutoNumberedForm, numberingConfig, reserveDocumentNumber } from "@/lib/document-numbering";
 import { paginateDocumentBlocks } from "@/lib/document-pagination";
@@ -68,7 +68,7 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
     const allRows: string[][] = Array.isArray(rawRows) && rawRows.length
       ? rawRows as string[][]
       : Array.from({ length: screenEditor ? 2 : (f.rows ?? 5) }, () => cols.map(() => ""));
-    const calculatedColumn = calculatedTableColumn(cols);
+    const computedColumns = calculatedTableColumns(cols);
     const visibleRows = allRows.slice(tableStart, tableEnd ?? allRows.length);
     const updateCell = (rowIndex: number, colIndex: number, cellValue: string) => {
       const next = allRows.map((row) => [...row]);
@@ -85,7 +85,7 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
           return <tr key={rowIndex}>
             <td data-column="رقم البند">{rowIndex + 1}</td>
             {cols.map((col, columnIndex) => {
-              const computed = columnIndex === calculatedColumn;
+              const computed = computedColumns.includes(columnIndex);
               return <td key={columnIndex} data-column={col}><span className={tableMoneyColumn(col) ? "sar-table-cell" : ""}>
                 {tableMoneyColumn(col) && <span className="sar-symbol" aria-hidden="true">{SAR_SYMBOL}</span>}
                 <input aria-label={col + " — صف " + (rowIndex + 1)}
@@ -162,7 +162,8 @@ function FormEditor() {
   const effectiveValues = { ...values, ...calculated };
   const constructionIds = ["equipment-daily-log", "excavation-daily-measurement", "hauling-daily-log", "project-daily-progress"];
   const construction = constructionIds.includes(form.id);
-  const guided = construction || ["payment-request", "purchase-request", "purchase-order", "price-quotation", "budget-request", "debit-credit-note"].includes(form.id);
+  const financeProjects = ["subcontractor-certificate", "boq-quantity-survey", "project-cost-variance"].includes(form.id);
+  const guided = construction || financeProjects || ["payment-request", "purchase-request", "purchase-order", "price-quotation", "budget-request", "debit-credit-note"].includes(form.id);
   const reviewIssues = useMemo(() => guided ? reviewStandaloneForm(form.id, values) : [], [form.id, guided, values]);
   const summaryFields = form.id === "payment-request" ? ["amount"] :
     form.id === "purchase-request" ? ["estimated_total"] :
@@ -172,13 +173,19 @@ function FormEditor() {
     form.id === "equipment-daily-log" ? ["engine_hours", "productive_hours", "fuel_cost", "operating_cost", "productivity_m3_per_hour", "unit_cost"] :
     form.id === "excavation-daily-measurement" ? ["geometric_volume_m3", "estimated_work_value"] :
     form.id === "hauling-daily-log" ? ["total_trips", "estimated_haul_volume_m3", "estimated_haul_cost"] :
-    form.id === "project-daily-progress" ? ["cumulative_completed", "remaining_quantity", "completion_percent", "estimated_completed_value", "daily_cost_per_unit"] : [];
+    form.id === "project-daily-progress" ? ["cumulative_completed", "remaining_quantity", "completion_percent", "estimated_completed_value", "daily_cost_per_unit"] :
+    form.id === "subcontractor-certificate" ? ["period_gross", "retention_amount", "net_before_vat", "period_payable"] :
+    form.id === "boq-quantity-survey" ? ["period_quantity_total", "cumulative_quantity_total", "quantity_remaining"] :
+    form.id === "project-cost-variance" ? ["budget_total", "actual_total", "forecast_total", "budget_variance", "budget_variance_pct"] : [];
   const summaryUnits: Readonly<Record<string, string>> = {
     engine_hours: "ساعة", productive_hours: "ساعة", productivity_m3_per_hour: "م³/ساعة",
     geometric_volume_m3: "م³", estimated_haul_volume_m3: "م³", total_trips: "رحلة",
     cumulative_completed: form.id === "project-daily-progress" ? String(values["unit"] || "وحدة") : "وحدة",
     remaining_quantity: form.id === "project-daily-progress" ? String(values["unit"] || "وحدة") : "وحدة",
-    completion_percent: "%",
+    completion_percent: "%", budget_variance_pct: "%",
+    period_quantity_total: String(values["measurement_unit"] || "وحدة"),
+    cumulative_quantity_total: String(values["measurement_unit"] || "وحدة"),
+    quantity_remaining: String(values["measurement_unit"] || "وحدة"),
   };
   const english = form.category === "hr" && language === "en";
   const autoNumbered = isAutoNumberedForm(form.id);
@@ -323,7 +330,7 @@ function FormEditor() {
     ...(form.id === "final-settlement" ? continuousSections : contentBlocks),
     ...(form.signatures.length ? [<div className="form-signatures" key="signatures">{form.signatures.map((name, index) => <Signature key={name} name={name} index={index + 1} values={values} set={set} english={english} />)}</div>] : []),
     ...approvalSections.map((section, i) => <div key={section.title}>
-      {i === 0 && <SectionBar number={contentSections.length + 1} title={construction ? "توثيق التقرير (اختياري، دون إحالة موظفين)" : english ? "Review and Approval" : "المراجعة والاعتماد"} />}
+      {i === 0 && <SectionBar number={contentSections.length + 1} title={construction || financeProjects ? "توثيق التقرير (اختياري، دون إحالة موظفين)" : english ? "Review and Approval" : "المراجعة والاعتماد"} />}
       <section className="form-approval" data-section-title={section.title}><h3><span>{i + 1}</span>{section.title}</h3><div className="form-grid">{section.fields.map((field) => <Field key={field.name} field={{ ...field, readOnly: isDerivedField(form.id, field.name) }} values={effectiveValues} set={set} english={english} />)}</div></section>
     </div>),
     ...(form.notice && !contentSections.some((section) => section.note === form.notice) ? [<p className="form-notice" key="notice">{form.notice}</p>] : []),
@@ -426,9 +433,11 @@ function FormEditor() {
             return <div key={name}><span>{label}</span><strong dir="ltr">{String(effectiveValues[name] ?? "—")} {summaryUnits[name] ?? SAR_SYMBOL}</strong></div>;
           })}
         </div>
-        <p>{construction
-          ? "هذه مؤشرات تشغيلية وتقديرية؛ لا تُعتمد أرقام الحفر والترحيل ككميات مستخلص تلقائيًا. المراجع المكتوبة اختيارية ولا تربط السجلات بين الأجهزة."
-          : "نسبة الضريبة لا تُفترض تلقائيًا؛ حدد النسبة المنطبقة على المعاملة قبل اعتماد المستند."}</p>
+        <p>{financeProjects
+          ? "هذا تقرير حسابي من بيانات أدخلها المستخدم، ولا يمثل مستخلصًا معتمدًا أو إثبات صرف أو قيدًا في دفتر الأستاذ. تحقق من المستندات، وفصل الالتزامات عن الفعليات وتجنب احتساب الحسميات مرتين."
+          : construction
+            ? "هذه مؤشرات تشغيلية وتقديرية؛ لا تُعتمد أرقام الحفر والترحيل ككميات مستخلص تلقائيًا. المراجع المكتوبة اختيارية ولا تربط السجلات بين الأجهزة."
+            : "نسبة الضريبة لا تُفترض تلقائيًا؛ حدد النسبة المنطبقة على المعاملة قبل اعتماد المستند."}</p>
       </div>}
       {reviewRequested && <div className="smart-review" role="status" aria-live="polite">
         <h3>مراجعة البيانات قبل إصدار المستند</h3>
