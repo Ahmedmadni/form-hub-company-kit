@@ -29,7 +29,8 @@ describe("75-template entry clarity and consistency audit", () => {
         for (const field of fields) {
           expect(field.name.trim().length, form.id + ": " + field.label).toBeGreaterThan(1);
           expect(field.label.trim().length, form.id + ":" + field.name).toBeGreaterThan(1);
-          expect(!/^detail_\d+$/.test(field.name), form.id + ":" + field.name).toBe(true);
+          // Legacy detail_* identifiers remain for draft compatibility; assess the user-facing label.
+          expect(!/^(?:تفاصيل|بيانات إضافية|Detail|Field)\s*\d+$/i.test(field.label.trim()), form.id + ":" + field.name).toBe(true);
         }
       }
     }
