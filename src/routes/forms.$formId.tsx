@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowRight, ChevronLeft, FileDown, FolderOpen, Info, Printer, RotateCcw, Save } from "lucide-react";
+import { ArrowRight, ChevronLeft, FileDown, FolderOpen, Info, Plus, Printer, RotateCcw, Save, Trash2, ClipboardCheck } from "lucide-react";
 import { categories, getForm, type FormField, type FormSection } from "@/lib/forms";
 import { AppHeader, Wordmark } from "@/components/Brand";
 import { AdministrativeDecision } from "@/components/AdministrativeDecision";
@@ -8,7 +8,8 @@ import tyre from "@/assets/letterhead-tyre.png.asset.json";
 import tyreLight from "@/assets/letterhead-tyre-light.png.asset.json";
 import { Button } from "@/components/ui/button";
 import { localizedHRForm, type HRLanguage } from "@/lib/hr-localization";
-import { deriveFormValues, isDerivedField, isMoneyField, tableMoneyColumn, completeItemRow, SAR_SYMBOL } from "@/lib/form-calculations";
+import { deriveFormValues, isDerivedField, isMoneyField, tableMoneyColumn, completeItemRow, calculatedTableColumn, normalizeNumericText, SAR_SYMBOL } from "@/lib/form-calculations";
+import { reviewStandaloneForm } from "@/lib/form-validation";
 import { isAutoNumberedForm, numberingConfig, reserveDocumentNumber } from "@/lib/document-numbering";
 import { paginateDocumentBlocks } from "@/lib/document-pagination";
 import { rememberDocumentNumber } from "@/lib/document-linkage";
@@ -29,13 +30,13 @@ export const Route = createFileRoute("/forms/$formId")({
 });
 
 type Values = Record<string, unknown>;
-type FieldProps = { field: FormField; values: Values; set: (name: string, value: unknown) => void; english?: boolean | undefined; rowOffset?: number; hideTableHeader?: boolean };
+type FieldProps = { field: FormField; values: Values; set: (name: string, value: unknown) => void; english?: boolean | undefined; rowOffset?: number; hideTableHeader?: boolean; screenEditor?: boolean; tableStart?: number; tableEnd?: number };
 
-function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader = false }: FieldProps) {
+function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader = false, screenEditor = false, tableStart = 0, tableEnd }: FieldProps) {
   const controlGroupId = useId();
   const value = values[f.name] ?? f.defaultValue;
   if (f.type === "panels") return <div className={`form-field ${f.full ? "form-field-full" : ""} structured-panels`}>
-    {f.entries?.map((item) => <div className="structured-panel" key={item.label}><h3>{item.label}</h3><div className="form-grid">{item.fields.map((field) => <Field key={field.name} field={field} values={values} set={set} english={english} />)}</div></div>)}
+    {f.entries?.map((item) => <div className="structured-panel" key={item.label}><h3>{item.label}</h3><div className="form-grid">{item.fields.map((field) => <Field key={field.name} field={field} values={values} set={set} english={english} screenEditor={screenEditor} />)}</div></div>)}
   </div>;
   if (f.type === "structured-table") return <div className="form-field form-field-full"><table className="form-table structured-table"><colgroup><col className="structured-index-column" /><col className="structured-label-column" /><col /><col /></colgroup>{!hideTableHeader && <thead><tr><th>#</th>{f.columns?.map((label) => <th key={label}>{label}</th>)}</tr></thead>}<tbody>
     {f.entries?.map((item, i) => item.heading ? <tr className="structured-total" key={item.label}><td colSpan={4}>{item.label}</td></tr> : <tr className={item.total ? "structured-total" : undefined} key={item.label}>
@@ -63,22 +64,63 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
   }
   if (f.type === "table") {
     const cols = f.columns ?? [];
-    const rows: string[][] = Array.isArray(value) && value.length ? value as string[][] : Array.from({ length: f.rows ?? 5 }, () => cols.map(() => ""));
-    return <div className="form-field form-field-full"><table className="form-table"><thead><tr><th>#</th>{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead><tbody>
-      {rows.map((row, i) => <tr key={i}><td>{i + 1}</td>{row.map((cell, j) => <td key={j}><span className={tableMoneyColumn(cols[j] ?? "") ? "sar-table-cell" : ""}>{tableMoneyColumn(cols[j] ?? "") && <span className="sar-symbol" aria-hidden="true">{SAR_SYMBOL}</span>}<input aria-label={`${cols[j]} — صف ${i + 1}`} data-field={`${f.name}_r${i + 1}_c${j + 1}`} readOnly={/الإجمالي|total/i.test(cols[j] ?? "") && /سعر الوحدة|unit price/i.test(cols.join(" "))} value={cell} onChange={(e) => {
-        const next = rows.map((r) => [...r]);
-        const target = next[i];
-        if (target) { target[j] = e.target.value; next[i] = completeItemRow(cols, target); }
-        set(f.name, next);
-      }} /></span></td>)}</tr>)}
-    </tbody></table></div>;
+    const rawRows = values[f.name];
+    const allRows: string[][] = Array.isArray(rawRows) && rawRows.length
+      ? rawRows as string[][]
+      : Array.from({ length: screenEditor ? 2 : (f.rows ?? 5) }, () => cols.map(() => ""));
+    const calculatedColumn = calculatedTableColumn(cols);
+    const visibleRows = allRows.slice(tableStart, tableEnd ?? allRows.length);
+    const updateCell = (rowIndex: number, colIndex: number, cellValue: string) => {
+      const next = allRows.map((row) => [...row]);
+      if (!next[rowIndex]) return;
+      next[rowIndex]![colIndex] = normalizeNumericText(cellValue);
+      next[rowIndex] = completeItemRow(cols, next[rowIndex]!);
+      set(f.name, next);
+    };
+    return <div className={"form-field form-field-full" + (screenEditor ? " smart-table" : "")}>
+      <div className="smart-table-scroll"><table className="form-table">
+        <thead><tr><th>#</th>{cols.map((col) => <th key={col}>{col}</th>)}{screenEditor && <th>إجراء</th>}</tr></thead>
+        <tbody>{visibleRows.map((row, i) => {
+          const rowIndex = tableStart + i;
+          const qtyIndex = cols.findIndex((col) => /الكمية|quantity|qty/i.test(col));
+          const priceIndex = cols.findIndex((col) => /سعر الوحدة|السعر التقديري|unit price|estimated price/i.test(col));
+          return <tr key={rowIndex}>
+            <td data-column="رقم البند">{rowIndex + 1}</td>
+            {cols.map((col, columnIndex) => {
+              const computed = columnIndex === calculatedColumn
+                && String(row[qtyIndex] ?? "").trim() !== ""
+                && String(row[priceIndex] ?? "").trim() !== "";
+              return <td key={columnIndex} data-column={col}><span className={tableMoneyColumn(col) ? "sar-table-cell" : ""}>
+                {tableMoneyColumn(col) && <span className="sar-symbol" aria-hidden="true">{SAR_SYMBOL}</span>}
+                <input aria-label={col + " — صف " + (rowIndex + 1)}
+                  data-field={f.name + "_r" + (rowIndex + 1) + "_c" + (columnIndex + 1)}
+                  value={String(row[columnIndex] ?? "")} readOnly={computed}
+                  inputMode={/كمية|سعر|قيمة|إجمالي|المطلوب|المعتمد|المصروف|qty|quantity|price|amount|total/i.test(col) ? "decimal" : undefined}
+                  onChange={(event) => updateCell(rowIndex, columnIndex, event.target.value)} />
+              </span></td>;
+            })}
+            {screenEditor && <td data-column="إجراء" className="smart-table-delete"><button type="button"
+              aria-label={"حذف البند " + (rowIndex + 1)}
+              onClick={() => {
+                const next = allRows.filter((_, index) => index !== rowIndex);
+                set(f.name, next.length ? next : [cols.map(() => "")]);
+              }}><Trash2 size={16} /></button></td>}
+          </tr>;
+        })}</tbody>
+      </table></div>
+      {screenEditor && <div className="smart-table-actions">
+        <button type="button" disabled={allRows.length >= 30}
+          onClick={() => set(f.name, [...allRows, cols.map(() => "")])}><Plus size={16} /> إضافة بند</button>
+        <span>{allRows.length} من 30 بندًا</span>
+      </div>}
+    </div>;
   }
   const input = <input type={f.type === "date" ? "date" : "text"}
     inputMode={f.type === "number" ? "decimal" : undefined}
     dir={f.type === "number" || f.type === "date" || f.name.includes("iban") ? "ltr" : undefined}
     data-field={f.name} placeholder={f.placeholder} readOnly={f.readOnly}
     value={typeof value === "string" ? value : ""}
-    onChange={(e) => set(f.name, f.type === "number" ? e.target.value.replace(/[^0-9.,-]/g, "") : e.target.value)} />;
+    onChange={(e) => set(f.name, f.type === "number" ? normalizeNumericText(e.target.value).replace(/[^0-9.,-]/g, "") : e.target.value)} />;
   return <label className={`form-field ${f.full ? "form-field-full" : ""} ${f.compact ? "form-field-compact" : ""}`}>
     <span>{f.label}</span>
     {f.type === "textarea"
@@ -114,13 +156,21 @@ function FormEditor() {
   const form = useMemo(() => localizedHRForm(baseForm, language), [baseForm, language]);
   const [values, setValues] = useState<Values>({});
   const [draftMessage, setDraftMessage] = useState("");
+  const [reviewRequested, setReviewRequested] = useState(false);
   const sheetsRef = useRef<HTMLDivElement>(null);
   const numberReservationRef = useRef<{ formId: string; number: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const set = (name: string, value: unknown) => setValues((s) => ({ ...s, [name]: value }));
+  const set = (name: string, value: unknown) => { setValues((s) => ({ ...s, [name]: value })); setReviewRequested(false); };
   const calculated = useMemo(() => deriveFormValues(form.id, values), [form.id, values]);
   const effectiveValues = { ...values, ...calculated };
+  const guided = ["payment-request", "purchase-request", "purchase-order", "price-quotation", "budget-request", "debit-credit-note"].includes(form.id);
+  const reviewIssues = useMemo(() => guided ? reviewStandaloneForm(form.id, values) : [], [form.id, guided, values]);
+  const summaryFields = form.id === "payment-request" ? ["amount"] :
+    form.id === "purchase-request" ? ["estimated_total"] :
+    ["purchase-order", "price-quotation"].includes(form.id) ? ["subtotal", "vat_amount", "total"] :
+    form.id === "budget-request" ? ["budget_total"] :
+    form.id === "debit-credit-note" ? ["note_net", "note_vat", "note_total"] : [];
   const english = form.category === "hr" && language === "en";
   const autoNumbered = isAutoNumberedForm(form.id);
   const numberConfig = numberingConfig(form.id);
@@ -170,6 +220,7 @@ function FormEditor() {
     const sheets = sheetsRef.current;
     if (!sheets || busy || !layoutReady) return;
     setBusy(true); setError("");
+    if (guided && reviewIssues.length) setReviewRequested(true);
     try {
       if (autoNumbered && !values["request_number"]) {
         const number = reserveDocumentNumber(form.id);
@@ -225,9 +276,42 @@ function FormEditor() {
       {pi === parts.length - 1 && section.note && <p className="form-notice">{section.note}</p>}
     </section>);
   });
+  // Long item tables are printed in numbered 5-row continuations.
+  // Each fragment is independently measured for A4 page breaks.
+  const tableSignature = form.sections.flatMap((section) => section.fields)
+    .filter((field) => field.type === "table")
+    .map((field) => field.name + ":" + (Array.isArray(values[field.name]) ? (values[field.name] as unknown[]).length : field.rows ?? 5))
+    .join("|");
+  const contentBlocks = contentSections.flatMap((section, sectionIndex) => {
+    const tableIndex = section.fields.findIndex((field) =>
+      field.type === "table" && Array.isArray(values[field.name]) && (values[field.name] as unknown[]).length > 5);
+    if (tableIndex < 0) return [renderSection(section, sectionIndex)];
+    const field = section.fields[tableIndex]!;
+    const rows = values[field.name] as unknown[];
+    const before = section.fields.slice(0, tableIndex);
+    const after = section.fields.slice(tableIndex + 1);
+    const parts = [];
+    if (before.length) parts.push(<section className="form-section" key={section.title + ":start"}>
+      <SectionBar number={sectionIndex + 1} title={section.title} />
+      <div className="form-grid">{before.map((item) => <Field key={item.name} field={prepareField(item)} values={effectiveValues} set={set} english={english} />)}</div>
+    </section>);
+    for (let start = 0; start < rows.length; start += 5) {
+      parts.push(<section className="form-section" key={section.title + ":table:" + start}>
+        <SectionBar number={sectionIndex + 1} title={section.title + (start ? " — تابع البنود" : " — البنود")} />
+        <div className="form-grid"><Field field={prepareField(field)} values={effectiveValues} set={set} english={english} tableStart={start} tableEnd={start + 5} /></div>
+      </section>);
+    }
+    if (after.length) parts.push(<section className="form-section" key={section.title + ":end"}>
+      <SectionBar number={sectionIndex + 1} title={section.title + " — الإجماليات والتفاصيل"} />
+      <div className="form-grid">{after.map((item) => <Field key={item.name} field={prepareField(item)} values={effectiveValues} set={set} english={english} />)}</div>
+      {section.note && <p className="form-notice">{section.note}</p>}
+    </section>);
+    return parts;
+  });
+
   const isDecision = form.id === "administrative-decision";
   const blocks = isDecision ? [<AdministrativeDecision key="decision" values={effectiveValues} set={set} />] : [
-    ...(form.id === "final-settlement" ? continuousSections : contentSections.map(renderSection)),
+    ...(form.id === "final-settlement" ? continuousSections : contentBlocks),
     ...(form.signatures.length ? [<div className="form-signatures" key="signatures">{form.signatures.map((name, index) => <Signature key={name} name={name} index={index + 1} values={values} set={set} english={english} />)}</div>] : []),
     ...approvalSections.map((section, i) => <div key={section.title}>
       {i === 0 && <SectionBar number={contentSections.length + 1} title={english ? "Review and Approval" : "المراجعة والاعتماد"} />}
@@ -258,7 +342,7 @@ function FormEditor() {
     measure.querySelectorAll("[data-document-block]").forEach((block) => observer.observe(block));
     void document.fonts.ready.then(() => { fontsReady = true; update(); });
     return () => { active = false; observer.disconnect(); };
-  }, [form]);
+  }, [form, tableSignature]);
   return <div className="min-h-screen bg-muted print:bg-paper">
     <AppHeader />
     <div className="no-print form-overview">
@@ -295,12 +379,56 @@ function FormEditor() {
         </AlertDialog>
         <Button variant="outline" onClick={saveDraft}><Save />حفظ مسودة محلية</Button>
         <Button variant="outline" onClick={loadDraft}><FolderOpen />استرجاع المسودة</Button>
+        {guided && <Button variant="outline" onClick={() => setReviewRequested(true)}><ClipboardCheck />مراجعة البيانات</Button>}
         <Button variant="outline" disabled={busy || !layoutReady} onClick={download}><FileDown />{busy ? "جارٍ التجهيز..." : "تنزيل PDF لاستكماله إلكترونيًا"}</Button>
-        <Button size="icon" disabled={!layoutReady} title="طباعة" aria-label="طباعة" onClick={() => window.print()}><Printer /></Button>
+        <Button size="icon" disabled={!layoutReady} title="طباعة" aria-label="طباعة" onClick={() => { if (guided && reviewIssues.length) setReviewRequested(true); window.print(); }}><Printer /></Button>
       </div>
       {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
       {draftMessage && <p role="status" className="w-full text-xs text-muted-foreground">{draftMessage}</p>}
     </div>
+    {guided && <section className="no-print smart-editor" dir="rtl" aria-label="تعبئة ميسرة للنموذج">
+      <div className="smart-editor-heading">
+        <div>
+          <h2>تعبئة النموذج</h2>
+          <p>أدخل البيانات هنا، وستظهر تلقائيًا على الورقة الرسمية أدناه. لا توجد إحالة إلكترونية أو سلسلة موظفين.</p>
+        </div>
+        <a href="#a4-preview" className="smart-preview-link"><FileDown size={16} /> معاينة الورقة</a>
+      </div>
+      <div className="smart-editor-section">
+        <h3>بيانات المستند</h3>
+        <div className="smart-editor-fields">
+          <Field field={{ name: "request_date", label: "تاريخ إعداد المستند", type: "date" }} values={effectiveValues} set={set} screenEditor />
+          <div className="smart-reference"><span>الرقم المرجعي — محلي فقط</span><strong dir="ltr">{String(values["request_number"] ?? "—")}</strong></div>
+        </div>
+      </div>
+      {form.sections.filter((section) => !section.approval).map((section, index) =>
+        <div className="smart-editor-section" key={section.title + index}>
+          <h3><span>{String(index + 1).padStart(2, "0")}</span> {section.title}</h3>
+          <div className="smart-editor-fields">
+            {section.fields.map((field) => <Field key={field.name} field={prepareField(field)} values={effectiveValues} set={set} screenEditor />)}
+          </div>
+          {section.note && <p className="smart-editor-note">{section.note}</p>}
+        </div>)}
+      {!!summaryFields.length && <div className="smart-summary">
+        <h3>ملخص القيم</h3>
+        <div className="smart-summary-values">
+          {summaryFields.map((name) => {
+            const label = form.sections.flatMap((section) => section.fields).find((field) => field.name === name)?.label ?? name;
+            return <div key={name}><span>{label}</span><strong dir="ltr">{String(effectiveValues[name] ?? "—")} {SAR_SYMBOL}</strong></div>;
+          })}
+        </div>
+        <p>نسبة الضريبة لا تُفترض تلقائيًا؛ حدد النسبة المنطبقة على المعاملة قبل اعتماد المستند.</p>
+      </div>}
+      {reviewRequested && <div className="smart-review" role="status" aria-live="polite">
+        <h3>مراجعة البيانات قبل إصدار المستند</h3>
+        {reviewIssues.length === 0
+          ? <p>لم تظهر ملاحظات في الفحوص البرمجية المتاحة. هذا لا يعد موافقة مالية أو ضريبية نهائية.</p>
+          : <>
+            <p>توجد {reviewIssues.filter((issue) => issue.severity === "error").length} ملاحظة استكمال و{reviewIssues.filter((issue) => issue.severity === "warning").length} تنبيه. يمكنك تنزيل مسودة PDF رغم الملاحظات.</p>
+            <ul>{reviewIssues.map((issue) => <li key={issue.code} data-severity={issue.severity}>{issue.message}</li>)}</ul>
+          </>}
+      </div>}
+    </section>}
     <nav className="no-print form-section-navigation" aria-label="أقسام النموذج">
       <label htmlFor="form-section-jump">أقسام النموذج</label>
       <select id="form-section-jump" value="" onChange={(event) => {
@@ -309,8 +437,8 @@ function FormEditor() {
       }}><option value="">انتقل إلى قسم…</option>{visibleSections.map((section, index) => <option key={section.title} value={section.title}>{index + 1}. {section.title}</option>)}</select>
       <span>{layoutReady ? `${pages.length} ${english ? "pages" : "صفحات"}` : "جارٍ ترتيب الصفحات…"}</span>
     </nav>
-    <div className="no-print form-mobile-hint">يمكنك تمرير الورقة أفقيًا على الهاتف لمراجعة جميع الحقول.</div>
-    <div className="form-workspace"><div ref={sheetsRef} dir={english ? "ltr" : "rtl"} lang={english ? "en" : "ar"} className={`form-pages ${form.id === "final-settlement" ? "settlement-document" : ""}`} key={form.id}>
+    <div className="no-print form-mobile-hint">{guided ? "استخدم نموذج التعبئة الميسرة بالأعلى؛ الورقة التالية للمعاينة والطباعة." : "يمكنك تمرير الورقة أفقيًا على الهاتف لمراجعة جميع الحقول."}</div>
+    <div className="form-workspace" id="a4-preview"><div ref={sheetsRef} dir={english ? "ltr" : "rtl"} lang={english ? "en" : "ar"} className={`form-pages ${form.id === "final-settlement" ? "settlement-document" : ""}`} key={form.id}>
       {pages.map((indices, pageIndex) => <div data-pdf-page className="print-sheet document-sheet" key={pageIndex}>
         <header className="document-header">
       <div className="letterhead-artwork letterhead-top" aria-hidden="true"><img src={tyreLight.url} alt="" className="letterhead-tyre" /></div>
