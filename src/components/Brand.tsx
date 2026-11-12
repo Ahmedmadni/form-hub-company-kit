@@ -1,10 +1,15 @@
 import type React from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Layers3 } from "lucide-react";
 import logo from "@/assets/alostool-logo.png.asset.json";
 
 export function Wordmark({ className = "h-[30mm]" }: { className?: string }) {
-  return <img src={logo.url} alt="شعار الأسطول الآلي" className={`w-auto object-contain ${className}`} />;
+  const [missingImage, setMissingImage] = useState(false);
+  if (missingImage) return <span className={`brand-wordmark-fallback ${className}`}
+    role="img" aria-label="الأسطول الآلي — هوية الشركة"><span>الأسطول</span><span>الآلي</span></span>;
+  return <img src={logo.url} alt="شعار الأسطول الآلي"
+    onError={() => setMissingImage(true)} className={`w-auto object-contain ${className}`} />;
 }
 
 export function AppHeader() {
@@ -12,7 +17,7 @@ export function AppHeader() {
     <header className="no-print app-header">
       <div className="app-header-inner">
         <Link to="/" className="app-brand-link" aria-label="الأسطول الآلي — مكتبة النماذج">
-          <img src={logo.url} alt="شعار الأسطول الآلي" className="app-brand-logo" />
+          <Wordmark className="app-brand-logo" />
           <span className="app-brand-name">
             <strong>الأسطول الآلي</strong>
             <small>منصة النماذج الإدارية</small>
