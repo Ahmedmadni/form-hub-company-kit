@@ -239,6 +239,74 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
     }
   }
 
+
+  // A subcontractor period statement values ONLY the incremental documented
+  // quantities. It must not subtract prior certificates twice.
+  if (formId === "subcontractor-certificate") {
+    const rows = nonemptyTableRows(input["items"]);
+    if (rows.length && rows.every((row) => String(row[0] ?? "").trim() &&
+      (n(row[2]) ?? -1) >= 0 && (n(row[3]) ?? -1) >= 0 &&
+      (n(row[4]) ?? -1) >= (n(row[3]) ?? 0) && (n(row[5]) ?? -1) >= 0)) {
+      const gross = rows.reduce((sum, row) =>
+        sum + ((n(row[4]) ?? 0) - (n(row[3]) ?? 0)) * (n(row[5]) ?? 0), 0);
+      result["period_gross"] = roundMoney(gross);
+      const retention = get("retention_rate");
+      if (retention !== undefined && retention >= 0 && retention <= 100) {
+        const retained = Number(roundMoney(gross * retention / 100));
+        result["retention_amount"] = roundMoney(retained);
+        const advance = get("advance_recovery");
+        const deductions = get("other_deductions");
+        if (advance !== undefined && advance >= 0 && deductions !== undefined && deductions >= 0) {
+          const net = Number(roundMoney(gross - retained - advance - deductions));
+          if (net >= 0) {
+            result["net_before_vat"] = roundMoney(net);
+            // The VAT is a MANUAL verified tax-invoice amount, not a hard-coded tax rate.
+            const invoiceVat = get("invoice_vat_amount");
+            if (invoiceVat !== undefined && invoiceVat >= 0) {
+              result["period_payable"] = roundMoney(net + invoiceVat);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (formId === "boq-quantity-survey") {
+    const rows = nonemptyTableRows(input["items"]);
+    if (rows.length && rows.every((row) => String(row[0] ?? "").trim() &&
+      (n(row[1]) ?? -1) >= 0 && (n(row[2]) ?? -1) >= 0)) {
+      const prior = rows.reduce((sum, row) => sum + (n(row[1]) ?? 0), 0);
+      const period = rows.reduce((sum, row) => sum + (n(row[2]) ?? 0), 0);
+      const total = prior + period;
+      result["prior_quantity_total"] = roundQuantity(prior);
+      result["period_quantity_total"] = roundQuantity(period);
+      result["cumulative_quantity_total"] = roundQuantity(total);
+      const contract = get("contract_quantity");
+      if (contract !== undefined && contract >= 0) {
+        result["quantity_remaining"] = roundQuantity(contract - total);
+      }
+    }
+  }
+
+  if (formId === "project-cost-variance") {
+    const rows = nonemptyTableRows(input["items"]);
+    if (rows.length && rows.every((row) => String(row[0] ?? "").trim() &&
+      [1, 2, 3, 4].every((i) => (n(row[i]) ?? -1) >= 0))) {
+      const sums = [1, 2, 3, 4].map((col) =>
+        rows.reduce((sum, row) => sum + (n(row[col]) ?? 0), 0));
+      const [budget, actual, commitments, remaining] = sums;
+      const forecast = actual + commitments + remaining;
+      const variance = budget - forecast;
+      result["budget_total"] = roundMoney(budget);
+      result["actual_total"] = roundMoney(actual);
+      result["open_commitments_total"] = roundMoney(commitments);
+      result["uncommitted_remaining_total"] = roundMoney(remaining);
+      result["forecast_total"] = roundMoney(forecast);
+      result["budget_variance"] = roundMoney(variance);
+      if (budget > 0) result["budget_variance_pct"] = roundMoney(variance / budget * 100);
+    }
+  }
+
   if (formId === "job-offer") calculate("total_wage", ["basic_salary", "housing_allowance", "transport_allowance", "other_allowances"], (a, b, c, d) => a + b + c + d);
   if (formId === "final-settlement") {
     calculate("total_wage", ["basic_salary", "housing_allowance", "transport_allowance", "other_allowances"], (a, b, c, d) => a + b + c + d);
@@ -271,29 +339,59 @@ export function isDerivedField(formId: string, name: string): boolean {
     "excavation-daily-measurement": ["geometric_volume_m3", "estimated_work_value"],
     "hauling-daily-log": ["total_trips", "estimated_haul_volume_m3", "estimated_haul_cost"],
     "project-daily-progress": ["cumulative_completed", "remaining_quantity", "daily_variance_quantity", "completion_percent", "estimated_completed_value", "daily_cost_per_unit"],
+    "subcontractor-certificate": ["period_gross", "retention_amount", "net_before_vat", "period_payable"],
+    "boq-quantity-survey": ["prior_quantity_total", "period_quantity_total", "cumulative_quantity_total", "quantity_remaining"],
+    "project-cost-variance": ["budget_total", "actual_total", "open_commitments_total", "uncommitted_remaining_total", "forecast_total", "budget_variance", "budget_variance_pct"],
   };
   return map[formId]?.includes(name) ?? false;
 }
 export function tableMoneyColumn(label: string): boolean {
-  return /سعر|الإجمالي|قيمة|المبلغ|price|amount|total/i.test(label) && !/نسبة|%|rate/i.test(label);
+  return /سعر|الإجمالي|قيمة|المبلغ|\(ر\.س\)|price|amount|total/i.test(label) && !/نسبة|%|rate/i.test(label);
 }
 /** Identify computed tabular quantity, haul volume or purchase line total. */
 export function calculatedTableColumn(columns: readonly string[]): number {
-  const length = columns.findIndex((c) => /الطول|length/i.test(c));
-  const width = columns.findIndex((c) => /العرض|width/i.test(c));
-  const depth = columns.findIndex((c) => /العمق|depth/i.test(c));
-  const geometric = columns.findIndex((c) => /الحجم الهندسي|geometric volume/i.test(c));
-  if ([length, width, depth, geometric].every((i) => i >= 0)) return geometric;
+  const contains = (re: RegExp) => columns.findIndex((column) => re.test(column));
+  // Subcontractor incremental value = (cumulative - previously certified) × rate.
+  const prior = contains(/الكمية السابقة الموثقة|prior certified quantity/i);
+  const cumulative = contains(/الكمية التراكمية الموثقة|current cumulative certified/i);
+  const unitRate = contains(/سعر الوحدة|unit price/i);
+  const periodValue = contains(/قيمة أعمال الفترة|period works value/i);
+  if ([prior, cumulative, unitRate, periodValue].every((v) => v >= 0)) return periodValue;
 
-  const trip = columns.findIndex((c) => /عدد الرحلات|trips count/i.test(c));
-  const truckLoad = columns.findIndex((c) => /حمولة الرحلة|load per trip/i.test(c));
-  const estimated = columns.findIndex((c) => /الكمية التقديرية|estimated hauled volume/i.test(c));
-  if ([trip, truckLoad, estimated].every((i) => i >= 0)) return estimated;
+  // Project cost forecast and favourable variance: two computed columns.
+  const forecast = contains(/التكلفة المتوقعة عند الإقفال|forecast at completion/i);
+  const variance = contains(/انحراف الموازنة|budget variance/i);
+  if (forecast >= 0 && variance >= 0) return forecast;
 
-  const qtyIndex = columns.findIndex((c) => /الكمية|quantity|qty/i.test(c));
-  const unitIndex = columns.findIndex((c) => /سعر الوحدة|السعر التقديري|unit price|estimated price/i.test(c));
-  const totalIndex = columns.findIndex((c) => /الإجمالي|^القيمة$|^amount$|^total$/i.test(c));
-  return qtyIndex >= 0 && unitIndex >= 0 ? totalIndex : -1;
+  // Survey cumulative quantity for one BOQ item and one measurement unit.
+  const qtyPrior = contains(/الكمية السابقة المثبتة|previous measured quantity/i);
+  const qtyPeriod = contains(/كمية الفترة المقاسة|period measured quantity/i);
+  const qtyTotal = contains(/التراكمي المحسوب|calculated cumulative/i);
+  if ([qtyPrior, qtyPeriod, qtyTotal].every((v) => v >= 0)) return qtyTotal;
+
+  const length = contains(/الطول|length/i);
+  const width = contains(/العرض|width/i);
+  const depth = contains(/العمق|depth/i);
+  const geometric = contains(/الحجم الهندسي|geometric volume/i);
+  if ([length, width, depth, geometric].every((v) => v >= 0)) return geometric;
+
+  const trip = contains(/عدد الرحلات|trips count/i);
+  const truckLoad = contains(/حمولة الرحلة|load per trip/i);
+  const estimated = contains(/الكمية التقديرية|estimated hauled volume/i);
+  if ([trip, truckLoad, estimated].every((v) => v >= 0)) return estimated;
+
+  const quantity = contains(/الكمية|quantity|qty/i);
+  const price = contains(/سعر الوحدة|السعر التقديري|unit price|estimated price/i);
+  const total = contains(/الإجمالي|^القيمة$|^amount$|^total$/i);
+  return quantity >= 0 && price >= 0 ? total : -1;
+}
+
+/** Extra derived cells are read-only in the editor, not just in the PDF. */
+export function calculatedTableColumns(columns: readonly string[]): number[] {
+  const primary = calculatedTableColumn(columns);
+  if (primary < 0) return [];
+  const variance = columns.findIndex((column) => /انحراف الموازنة|budget variance/i.test(column));
+  return variance >= 0 ? [primary, variance] : [primary];
 }
 
 export function completeItemRow(columns: readonly string[], row: readonly string[]): string[] {
@@ -301,12 +399,45 @@ export function completeItemRow(columns: readonly string[], row: readonly string
   const unitIndex = columns.findIndex((c) => /سعر الوحدة|السعر التقديري|unit price|estimated price/i.test(c));
   const totalIndex = calculatedTableColumn(columns);
   const next = [...row];
+  const priorCertified = columns.findIndex((c) => /الكمية السابقة الموثقة|prior certified quantity/i.test(c));
+  const cumulativeCertified = columns.findIndex((c) => /الكمية التراكمية الموثقة|current cumulative certified/i.test(c));
+  const periodValueIndex = columns.findIndex((c) => /قيمة أعمال الفترة|period works value/i.test(c));
+  const surveyPrior = columns.findIndex((c) => /الكمية السابقة المثبتة|previous measured quantity/i.test(c));
+  const surveyPeriod = columns.findIndex((c) => /كمية الفترة المقاسة|period measured quantity/i.test(c));
+  const surveyTotal = columns.findIndex((c) => /التراكمي المحسوب|calculated cumulative/i.test(c));
+  const forecastIndex = columns.findIndex((c) => /التكلفة المتوقعة عند الإقفال|forecast at completion/i.test(c));
+  const varianceIndex = columns.findIndex((c) => /انحراف الموازنة|budget variance/i.test(c));
+  if (periodValueIndex >= 0 && [priorCertified, cumulativeCertified, unitIndex].every((v) => v >= 0)) {
+    const prior = n(row[priorCertified]);
+    const current = n(row[cumulativeCertified]);
+    const price = n(row[unitIndex]);
+    next[periodValueIndex] = prior !== undefined && current !== undefined && current >= prior && price !== undefined && price >= 0
+      ? roundMoney((current - prior) * price) : "";
+  } else if (forecastIndex >= 0 && varianceIndex >= 0) {
+    const components = [1, 2, 3, 4].map((i) => n(row[i]));
+    if (components.every((v) => v !== undefined && v >= 0)) {
+      const [budget, actual, commitments, remaining] = components as number[];
+      const forecast = actual! + commitments! + remaining!;
+      next[forecastIndex] = roundMoney(forecast);
+      next[varianceIndex] = roundMoney(budget! - forecast);
+    } else {
+      next[forecastIndex] = "";
+      next[varianceIndex] = "";
+    }
+  } else if (surveyTotal >= 0 && surveyPrior >= 0 && surveyPeriod >= 0) {
+    const previous = n(row[surveyPrior]);
+    const current = n(row[surveyPeriod]);
+    next[surveyTotal] = previous !== undefined && previous >= 0 && current !== undefined && current >= 0
+      ? roundQuantity(previous + current) : "";
+  }
   const lengthIndex = columns.findIndex((c) => /الطول|length/i.test(c));
   const widthIndex = columns.findIndex((c) => /العرض|width/i.test(c));
   const depthIndex = columns.findIndex((c) => /العمق|depth/i.test(c));
   const tripIndex = columns.findIndex((c) => /عدد الرحلات|trips count/i.test(c));
   const loadIndex = columns.findIndex((c) => /حمولة الرحلة|load per trip/i.test(c));
-  if (totalIndex >= 0 && [lengthIndex, widthIndex, depthIndex].every((i) => i >= 0)) {
+  if (periodValueIndex >= 0 || forecastIndex >= 0 || surveyTotal >= 0) {
+    // Already handled by the domain-specific formula above.
+  } else if (totalIndex >= 0 && [lengthIndex, widthIndex, depthIndex].every((i) => i >= 0)) {
     const dimensions = [lengthIndex, widthIndex, depthIndex].map((i) => n(row[i]));
     next[totalIndex] = dimensions.every((value) => value !== undefined && value > 0)
       ? roundQuantity((dimensions[0] ?? 0) * (dimensions[1] ?? 0) * (dimensions[2] ?? 0)) : "";
