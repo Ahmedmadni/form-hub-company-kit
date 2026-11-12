@@ -244,7 +244,8 @@ function FormEditor() {
   })).filter((section) => section.fields.length > 0);
   const entrySections = editorSections.filter((section) => !section.approval);
   const optionalSignoffs = editorSections.filter((section) => section.approval);
-  const populatedSections = [...entrySections, ...optionalSignoffs];
+  // The counter tracks document content only, never optional manual signoffs.
+  const populatedSections = entrySections;
   const entryCounts = populatedSections.reduce((totals, section) => {
     const count = sectionEntryCounts(form.id, section, normalizedValues);
     return { entered: totals.entered + count.entered, total: totals.total + count.total };
@@ -494,7 +495,7 @@ function FormEditor() {
       <div className="smart-editor-section smart-editor-metadata">
         <h3>بيانات المستند</h3>
         <div className="smart-editor-fields">
-          <Field field={{ name: "request_date", label: "تاريخ إعداد المستند", type: "date" }} values={effectiveValues} set={set} screenEditor />
+          <Field field={{ name: "request_date", label: "تاريخ إعداد المستند", type: "date" }} values={effectiveValues} set={set} screenEditor english={english} />
           <div className="smart-reference"><span>الرقم المرجعي — محلي لهذا المتصفح فقط</span>
             <strong dir="ltr">{String(values["request_number"] ?? "—")}</strong></div>
         </div>
@@ -508,7 +509,7 @@ function FormEditor() {
             <ChevronLeft aria-hidden="true" size={18} className="smart-section-chevron" />
           </summary>
           <div className="smart-editor-fields">
-            {section.fields.map((field) => <Field key={field.name} field={prepareField(field)} values={effectiveValues} set={set} screenEditor />)}
+            {section.fields.map((field) => <Field key={field.name} field={prepareField(field)} values={effectiveValues} set={set} screenEditor english={english} />)}
           </div>
           {section.supportingDocuments && <p className="smart-editor-note">
             تحديد أنواع المرفقات لا يرفع ملفات فعليًا؛ سجل مرجع المستندات ثم احتفظ بالنسخ الأصلية بصورة آمنة.
@@ -534,7 +535,7 @@ function FormEditor() {
         {optionalSignoffs.map((section, index) => <div className="smart-signoff-group" key={section.title + index}>
           <h4>{section.title}</h4>
           <div className="smart-editor-fields">
-            {section.fields.map((field) => <Field key={field.name} field={prepareField(field)} values={effectiveValues} set={set} screenEditor />)}
+            {section.fields.map((field) => <Field key={field.name} field={prepareField(field)} values={effectiveValues} set={set} screenEditor english={english} />)}
           </div>
         </div>)}
       </details>}
