@@ -133,5 +133,128 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
     if (!rows("note_lines").length) add("note-lines", "أضف بندًا للإشعار", "note_lines");
     if (read(values, "note_vat_rate") === "") add("note-vat", "أدخل المعالجة الضريبية الصحيحة للإشعار", "note_vat_rate");
   }
+
+  if (formId === "equipment-daily-log") {
+    required("project_name", "المشروع");
+    required("work_date", "تاريخ التشغيل");
+    required("equipment_id", "رقم المعدة");
+    required("hour_meter_start", "قراءة العداد الابتدائية");
+    required("hour_meter_end", "قراءة العداد النهائية");
+    const start = parse(read(values, "hour_meter_start"));
+    const end = parse(read(values, "hour_meter_end"));
+    if ((start !== undefined && start < 0) || (end !== undefined && end < 0)) {
+      add("meter-negative", "قراءات عداد الساعات لا يمكن أن تكون سالبة", "hour_meter_start");
+    } else if (start !== undefined && end !== undefined && end < start) {
+      add("meter-backwards", "قراءة عداد الساعات النهائية أقل من الابتدائية؛ تحقق من العداد أو تبديل المعدة", "hour_meter_end");
+    }
+    for (const [key, label] of [
+      ["idle_hours", "الخمول"], ["scheduled_hours", "الساعات المجدولة"],
+      ["downtime_hours", "التوقف"], ["fuel_liters", "الوقود"],
+      ["fuel_price_per_liter", "سعر الوقود"], ["hourly_rate_ex_fuel", "تكلفة الساعة باستثناء الوقود"],
+      ["output_quantity_m3", "الإنتاج"],
+    ]) positive(key, label, true);
+    const engine = start !== undefined && end !== undefined ? end - start : undefined;
+    const idle = parse(read(values, "idle_hours"));
+    if (engine !== undefined && engine >= 0 && idle !== undefined && idle > engine) {
+      add("idle-hours", "ساعات الخمول أكبر من تشغيل المحرك؛ تحقق من القراءات", "idle_hours");
+    }
+    const scheduled = parse(read(values, "scheduled_hours"));
+    const downtime = parse(read(values, "downtime_hours"));
+    if (scheduled !== undefined && downtime !== undefined && downtime > scheduled) {
+      add("downtime-hours", "التوقف يتجاوز ساعات الوردية المجدولة", "downtime_hours");
+    }
+    if (!!read(values, "fuel_liters") !== !!read(values, "fuel_price_per_liter")) {
+      add("fuel-price", "أكمل كمية الوقود وسعر اللتر معًا لحساب تكلفة الوقود", "fuel_liters", "warning");
+    }
+    if (read(values, "hourly_rate_ex_fuel") && !read(values, "fuel_liters")) {
+      add("cost-partial", "تكلفة المعدة لن تكتمل دون كمية الوقود وسعره؛ تأكد أن تكلفة الساعة تستبعد الوقود", "fuel_liters", "warning");
+    }
+    if (read(values, "output_quantity_m3") && !read(values, "measurement_reference")) {
+      add("output-evidence", "كمية الإنتاج ليست كمية مستخلص معتمدة دون مرجع قياس", "measurement_reference", "warning");
+    }
+  }
+
+  if (formId === "excavation-daily-measurement") {
+    required("project_name", "المشروع");
+    required("work_date", "تاريخ القياس");
+    const parts = rows("items");
+    if (!parts.length) add("excavation-lines", "أدخل قطاع حفر واحدًا على الأقل", "items");
+    parts.forEach((part, index) => {
+      if (!String(part[0] ?? "").trim()) {
+        add("excavation-location:" + index, "أدخل وصف القطاع للسطر " + (index + 1), "items");
+      }
+      for (const i of [1, 2, 3]) {
+        const dimension = parse(String(part[i] ?? ""));
+        if (dimension === undefined || dimension <= 0) {
+          add("excavation-size:" + index + ":" + i,
+            "أدخل طولًا وعرضًا وعمقًا موجبة في قطاع " + (index + 1), "items");
+          break;
+        }
+      }
+    });
+    positive("contract_unit_rate", "سعر بند العقد", true);
+    positive("survey_verified_m3", "الكمية المساحية المثبتة", true);
+    if (read(values, "survey_verified_m3") && !read(values, "survey_verified_ref")) {
+      add("survey-evidence", "أدخل مرجع محضر الرفع المساحي للكمية المثبتة", "survey_verified_ref", "warning");
+    }
+    if (!read(values, "survey_verified_ref")) {
+      add("uncertified", "الحجم الهندسي ليس كمية معتمدة للمستخلص قبل الرفع المساحي والتحقق من العقد", "survey_verified_ref", "warning");
+    }
+  }
+
+  if (formId === "hauling-daily-log") {
+    required("project_name", "المشروع");
+    required("work_date", "تاريخ النقل");
+    required("source_location", "موقع التحميل");
+    required("destination_location", "موقع التفريغ");
+    const parts = rows("items");
+    if (!parts.length) add("hauling-lines", "أدخل شاحنة واحدة على الأقل", "items");
+    parts.forEach((part, index) => {
+      if (!String(part[0] ?? "").trim()) add("hauling-truck:" + index, "رقم القلاب مطلوب للسطر " + (index + 1), "items");
+      const trips = parse(String(part[1] ?? ""));
+      const capacity = parse(String(part[2] ?? ""));
+      if (trips === undefined || trips <= 0 || !Number.isInteger(trips)) {
+        add("hauling-trips:" + index, "عدد الرحلات يجب أن يكون عددًا صحيحًا موجبًا للسطر " + (index + 1), "items");
+      }
+      if (capacity === undefined || capacity <= 0) {
+        add("hauling-capacity:" + index, "حمولة الرحلة التقديرية يجب أن تكون موجبة للسطر " + (index + 1), "items");
+      }
+      if (!String(part[4] ?? "").trim()) {
+        add("hauling-ticket:" + index, "لا يوجد مرجع تذاكر لهذا القلاب؛ راجع سجل الرحلات", "items", "warning");
+      }
+    });
+    positive("haul_rate_per_m3", "تكلفة المتر المنقول", true);
+    positive("ticket_verified_m3", "كمية التذاكر المثبتة", true);
+    if (read(values, "ticket_verified_m3") && !read(values, "ticket_summary_ref")) {
+      add("hauling-evidence", "لا توجد إشارة إلى كشف تذاكر إثبات الحمولة", "ticket_summary_ref", "warning");
+    }
+  }
+
+  if (formId === "project-daily-progress") {
+    required("project_name", "المشروع");
+    required("work_date", "تاريخ التقرير");
+    required("boq_item_ref", "بند جدول الكميات");
+    required("unit", "وحدة القياس");
+    required("contract_quantity", "كمية العقد");
+    required("completed_before", "المنجز قبل اليوم");
+    required("actual_today", "المنجز اليوم");
+    positive("contract_quantity", "كمية العقد");
+    for (const [key, label] of [
+      ["completed_before", "المنجز السابق"], ["planned_today", "المخطط اليوم"],
+      ["actual_today", "المنجز اليوم"], ["unit_rate", "السعر التعاقدي"],
+      ["daily_direct_cost", "التكلفة المباشرة"],
+    ]) positive(key, label, true);
+    const contract = parse(read(values, "contract_quantity"));
+    const previous = parse(read(values, "completed_before"));
+    const today = parse(read(values, "actual_today"));
+    if (contract !== undefined && previous !== undefined && today !== undefined &&
+      contract > 0 && previous >= 0 && today >= 0 && previous + today > contract) {
+      add("over-contract", "المنجز التراكمي يتجاوز الكمية التعاقدية؛ تحقق من أوامر التغيير والقياس", "contract_quantity", "warning");
+    }
+    if (read(values, "unit_rate") && !read(values, "daily_measurement_ref")) {
+      add("progress-evidence", "قيمة المنجز تقديرية فقط حتى تثبت الكميات بالمستندات والقياس", "daily_measurement_ref", "warning");
+    }
+  }
+
   return issues;
 }
