@@ -12,6 +12,7 @@ import { deriveFormValues, isDerivedField, isMoneyField, tableMoneyColumn, compl
 import { reviewStandaloneForm } from "@/lib/form-validation";
 import { isAutoNumberedForm, numberingConfig, reserveDocumentNumber } from "@/lib/document-numbering";
 import { paginateDocumentBlocks } from "@/lib/document-pagination";
+import { previewScale, previewFootprint, type PreviewMode } from "@/lib/document-preview";
 import { hasExportableTable } from "@/lib/form-excel-export";
 import { rememberDocumentNumber } from "@/lib/document-linkage";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -156,11 +157,23 @@ function FormEditor() {
   const [draftMessage, setDraftMessage] = useState("");
   const [reviewRequested, setReviewRequested] = useState(false);
   const sheetsRef = useRef<HTMLDivElement>(null);
+  const previewViewportRef = useRef<HTMLDivElement>(null);
+  const [previewMode, setPreviewMode] = useState<PreviewMode>("fit");
+  const [previewContainerWidth, setPreviewContainerWidth] = useState(794);
   const numberReservationRef = useRef<{ formId: string; number: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const hasTable = hasExportableTable(form);
   const [error, setError] = useState("");
   const set = (name: string, value: unknown) => { setValues((s) => ({ ...s, [name]: value })); setReviewRequested(false); };
+  useEffect(() => {
+    const viewport = previewViewportRef.current;
+    if (!viewport) return;
+    const update = () => setPreviewContainerWidth(viewport.clientWidth);
+    const observer = new ResizeObserver(update);
+    observer.observe(viewport);
+    update();
+    return () => observer.disconnect();
+  }, []);
   const calculated = useMemo(() => deriveFormValues(form.id, values), [form.id, values]);
   const effectiveValues = { ...values, ...calculated };
   const constructionIds = ["equipment-daily-log", "excavation-daily-measurement", "hauling-daily-log", "project-daily-progress"];
@@ -240,6 +253,9 @@ function FormEditor() {
     if (!sheets || busy || !layoutReady) return;
     setBusy(true); setError("");
     if (guided && reviewIssues.length) setReviewRequested(true);
+    // A scaled preview changes getBoundingClientRect(). Disable its transform
+    // throughout PDF capture so all AcroForm fields align with the true A4 page.
+    sheets.classList.add("pdf-export-unscaled");
     try {
       if (autoNumbered && !values["request_number"]) {
         const number = reserveDocumentNumber(form.id);
@@ -251,7 +267,7 @@ function FormEditor() {
       await exportFillablePdf(sheets, `${form.title}_${form.code}_${String(effectiveValues["request_number"] ?? values["request_number"] ?? "draft")}.pdf`);
     } catch (e) {
       console.error(e); setError("تعذّر إنشاء ملف PDF، حاول مرة أخرى.");
-    } finally { setBusy(false); }
+    } finally { sheets.classList.remove("pdf-export-unscaled"); setBusy(false); }
   };
   const downloadExcel = async () => {
     if (busy || !hasTable) return;
@@ -351,6 +367,8 @@ function FormEditor() {
     ...(form.notice && !contentSections.some((section) => section.note === form.notice) ? [<p className="form-notice" key="notice">{form.notice}</p>] : []),
   ];
   const pages = pageBlocks.length ? pageBlocks : [blocks.map((_, index) => index)];
+  const scale = previewScale(Math.max(0, previewContainerWidth - 32), previewMode);
+  const frame = previewFootprint(pages.length, scale);
   useEffect(() => {
     const measure = measureRef.current;
     if (!measure) return;
@@ -476,7 +494,19 @@ function FormEditor() {
     <div className="no-print form-mobile-hint">{guided
       ? "املأ البيانات بسهولة من الأعلى؛ هذه معاينة ورقة A4 بالمقاس الحقيقي. مررها أفقيًا للتكبير البصري دون التأثير على الطباعة."
       : "معاينة A4 بالمقاس الحقيقي؛ مرر أفقيًا على الهاتف لقراءة جميع الأعمدة. الطباعة وPDF يحتفظان بتنسيق الورقة."}</div>
-    <div className="form-workspace" id="a4-preview"><div ref={sheetsRef} dir={english ? "ltr" : "rtl"} lang={english ? "en" : "ar"} className={`form-pages ${form.id === "final-settlement" ? "settlement-document" : ""}`} key={form.id}>
+    <div className="no-print form-preview-controls" aria-label="التحكم في حجم معاينة A4">
+      <span>معاينة ورقة A4 — {pages.length} صفحة</span>
+      <div className="form-preview-mode">
+        <Button type="button" variant={previewMode === "fit" ? "default" : "outline"} size="sm" aria-pressed={previewMode === "fit"} onClick={() => setPreviewMode("fit")}>ملاءمة الشاشة</Button>
+        <Button type="button" variant={previewMode === "actual" ? "default" : "outline"} size="sm" aria-pressed={previewMode === "actual"} onClick={() => setPreviewMode("actual")}>الحجم الحقيقي 100%</Button>
+      </div>
+    </div>
+    <div className="form-workspace" ref={previewViewportRef} id="a4-preview">
+      <div className="form-preview-frame" style={{ width: frame.width, height: frame.height }}>
+        <div ref={sheetsRef} dir={english ? "ltr" : "rtl"} lang={english ? "en" : "ar"}
+          className={`form-pages ${form.id === "final-settlement" ? "settlement-document" : ""}`}
+          style={{ transform: scale < 1 ? "scale(" + scale + ")" : "none", transformOrigin: "top left" }}
+          key={form.id}>
       {pages.map((indices, pageIndex) => <div data-pdf-page className="print-sheet document-sheet" key={pageIndex}>
         <header className="document-header">
       <div className="letterhead-artwork letterhead-top" aria-hidden="true"><img src={tyreLight.url} alt="" className="letterhead-tyre" /></div>
@@ -502,7 +532,7 @@ function FormEditor() {
           <span>{english ? `Page ${pageIndex + 1} of ${pages.length}` : `صفحة ${pageIndex + 1} من ${pages.length}`}</span>
         </footer>
       </div>)}
-    </div></div>
+    </div></div></div>
     <div ref={measureRef} aria-hidden="true" inert className={`document-measure no-print ${form.id === "final-settlement" ? "settlement-document" : ""}`} dir={english ? "ltr" : "rtl"}>
       <div className="document-sheet">
         <header className="document-header" />
