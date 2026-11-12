@@ -99,16 +99,18 @@ def main() -> None:
                     print("DIAGNOSTIC column titles:", mobile.locator(".smart-editor .form-table").first.locator("th").all_text_contents(), flush=True)
                     print("DIAGNOSTIC summaries:", mobile.locator(".smart-summary").all_text_contents(), flush=True)
                     print("DIAGNOSTIC table rows:", mobile.locator(".smart-editor .form-table").first.locator("tbody tr").evaluate_all("(rows) => rows.map(row => Array.from(row.querySelectorAll('input')).map(i => i.value))"), flush=True)
-                    debug = mobile.evaluate("""async () => {
-                      const calc = await import('/src/lib/form-calculations.ts');
-                      const form = await import('/src/lib/forms.ts');
-                      const entry = await import('/src/lib/form-entry.ts');
-                      const table = document.querySelector('.smart-editor .form-table');
-                      const columns = Array.from(table.querySelectorAll('th')).map(x => x.textContent).slice(1, -1);
-                      const lines = Array.from(table.querySelectorAll('tbody tr')).map(row => Array.from(row.querySelectorAll('input')).map(input => input.value));
-                      const derived = entry.normalizeFormValues(form.getForm('subcontractor-certificate'), {items: lines});
-                      const root = table.querySelector('input');
-                      const fiberKey = Object.keys(root).find(k => k.startsWith('__reactFiber
+                    direct = mobile.evaluate("""async () => {
+                        const math = await import('/src/lib/form-calculations.ts');
+                        const t = document.querySelector('.smart-editor .form-table');
+                        const cols = Array.from(t.querySelectorAll('th')).map(h => h.textContent).slice(1, -1);
+                        const lines = Array.from(t.querySelectorAll('tbody tr')).map(tr =>
+                            Array.from(tr.querySelectorAll('input')).map(i => i.value));
+                        return {
+                            completed: math.completeItemRow(cols, lines[0]),
+                            totals: math.deriveFormValues('subcontractor-certificate', {items: lines})
+                        };
+                    }""")
+                    print("DIAGNOSTIC direct math:", repr(direct), flush=True)
                     mobile.screenshot(path=str(OUT / "mobile_subcontractor_failure.png"), full_page=True)
                 assert len(current) >= 7 and current[6] == "2000", "Incremental subcontractor amount not shown"
                 assert inputs.nth(6).get_attribute("readonly") is not None
