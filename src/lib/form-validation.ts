@@ -256,5 +256,123 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
     }
   }
 
+  if (formId === "subcontractor-certificate") {
+    required("project_name", "اسم المشروع");
+    required("subcontractor_name", "اسم مقاول الباطن");
+    required("subcontract_reference", "رقم عقد المقاول");
+    required("period_end", "نهاية فترة الأعمال");
+    required("boq_measurement_ref", "مرجع قياس الكميات");
+    const detail = rows("items");
+    if (!detail.length) add("subcontract-lines", "أدخل بند أعمال واحدًا على الأقل", "items");
+    detail.forEach((line, index) => {
+      if (!String(line[0] ?? "").trim()) add("subcontract-item:" + index, "اسم بند الأعمال مطلوب في السطر " + (index + 1), "items");
+      if (!String(line[1] ?? "").trim()) add("subcontract-unit:" + index, "وحدة القياس مطلوبة في السطر " + (index + 1), "items");
+      const contract = parse(String(line[2] ?? ""));
+      const previous = parse(String(line[3] ?? ""));
+      const current = parse(String(line[4] ?? ""));
+      const rate = parse(String(line[5] ?? ""));
+      if (contract === undefined || contract < 0 || previous === undefined || previous < 0 ||
+        current === undefined || current < 0 || rate === undefined || rate < 0) {
+        add("subcontract-values:" + index, "أكمل الكميات وسعر الوحدة بقيم غير سالبة للسطر " + (index + 1), "items");
+      } else {
+        if (current < previous) add("subcontract-regression:" + index,
+          "الكمية التراكمية أقل من الكمية السابقة في السطر " + (index + 1), "items");
+        if (current > contract) add("subcontract-over-contract:" + index,
+          "الكمية التراكمية تتجاوز كمية العقد في السطر " + (index + 1) + "؛ تحقق من أمر التغيير", "items", "warning");
+      }
+    });
+    required("retention_rate", "نسبة حجز الضمان، ويمكن كتابة 0");
+    required("advance_recovery", "استرداد الدفعة المقدمة للفترة، ويمكن كتابة 0");
+    required("other_deductions", "الحسميات الإضافية للفترة، ويمكن كتابة 0");
+    for (const [key, label] of [
+      ["retention_rate", "نسبة حجز الضمان"],
+      ["advance_recovery", "استرداد الدفعة المقدمة"],
+      ["other_deductions", "الحسميات الأخرى"],
+      ["invoice_vat_amount", "ضريبة الفاتورة"],
+    ]) positive(key, label, true);
+    const retention = parse(read(values, "retention_rate"));
+    if (retention !== undefined && retention > 100) add("retention-range", "نسبة الحجز تتجاوز 100%", "retention_rate");
+    const gross = parse(purchaseTotal["period_gross"] ?? "");
+    const retained = parse(purchaseTotal["retention_amount"] ?? "");
+    const advance = parse(read(values, "advance_recovery"));
+    const deductions = parse(read(values, "other_deductions"));
+    if (gross !== undefined && retained !== undefined && advance !== undefined && deductions !== undefined &&
+      retained + advance + deductions > gross) {
+      add("deductions-exceed", "الحسميات والاسترداد تتجاوز قيمة أعمال الفترة؛ راجع البند والمبلغ", "advance_recovery");
+    }
+    if (read(values, "invoice_vat_amount") === "") {
+      add("vat-document", "أدخل مبلغ ضريبة الفاتورة الفعلي بعد التحقق (حتى إذا كان 0)، ولا تفترض نسبة تلقائية", "invoice_vat_amount");
+    }
+    const invoiceVat = parse(read(values, "invoice_vat_amount"));
+    if (invoiceVat !== undefined && invoiceVat > 0 && !read(values, "tax_invoice_ref")) {
+      add("tax-invoice-ref", "إدخال مبلغ ضريبي يستلزم مرجعًا للفاتورة الموثقة", "tax_invoice_ref", "warning");
+    }
+    if (!read(values, "prior_certificate_ref")) {
+      add("prior-certificate", "تحقق من مستخلص الفترة السابقة قبل اعتماد الكمية السابقة، إن وجد", "prior_certificate_ref", "warning");
+    }
+  }
+
+  if (formId === "boq-quantity-survey") {
+    required("project_name", "اسم المشروع");
+    required("measurement_date", "تاريخ الحصر");
+    required("boq_item_ref", "رقم بند جدول الكميات");
+    required("measurement_unit", "وحدة القياس الموحدة");
+    required("contract_quantity", "كمية العقد");
+    positive("contract_quantity", "كمية العقد");
+    const detail = rows("items");
+    if (!detail.length) add("boq-lines", "أضف قطاع قياس واحدًا على الأقل", "items");
+    detail.forEach((line, index) => {
+      if (!String(line[0] ?? "").trim()) add("boq-sector:" + index, "أدخل القطاع للسطر " + (index + 1), "items");
+      for (const column of [1, 2]) {
+        const quantity = parse(String(line[column] ?? ""));
+        if (quantity === undefined || quantity < 0) {
+          add("boq-quantity:" + index + ":" + column,
+            "أدخل كمية سابقة وكمية فترة غير سالبة للسطر " + (index + 1), "items");
+          break;
+        }
+      }
+      if (!String(line[4] ?? "").trim()) {
+        add("boq-evidence:" + index, "السطر " + (index + 1) + " بلا مرجع رفع مساحي", "items", "warning");
+      }
+    });
+    const remaining = parse(purchaseTotal["quantity_remaining"] ?? "");
+    if (remaining !== undefined && remaining < 0) {
+      add("over-boq", "الحصر التراكمي يتجاوز كمية بند العقد؛ افحص أمر التغيير والقياس", "contract_quantity", "warning");
+    }
+    if (!read(values, "approved_quantity_ref")) {
+      add("boq-uncertified", "كشف الكميات حساب توثيقي وليس كمية مستخلص معتمدة دون مستند قياس موقع", "approved_quantity_ref", "warning");
+    }
+  }
+
+  if (formId === "project-cost-variance") {
+    required("project_name", "المشروع");
+    required("report_date", "تاريخ التقرير");
+    required("cutoff_date", "تاريخ قطع التكلفة");
+    required("budget_version", "نسخة الموازنة");
+    const detail = rows("items");
+    if (!detail.length) add("cost-lines", "أدخل بند تكلفة واحدًا على الأقل", "items");
+    detail.forEach((line, index) => {
+      if (!String(line[0] ?? "").trim()) add("cost-label:" + index, "بند التكلفة غير معروف في السطر " + (index + 1), "items");
+      for (const column of [1, 2, 3, 4]) {
+        const amount = parse(String(line[column] ?? ""));
+        if (amount === undefined || amount < 0) {
+          add("cost-amount:" + index + ":" + column,
+            "املأ الموازنة والفعلي والالتزامات والمتبقي (0 عند عدم وجوده) للسطر " + (index + 1), "items");
+          break;
+        }
+      }
+    });
+    const variance = parse(purchaseTotal["budget_variance"] ?? "");
+    if (variance !== undefined && variance < 0) {
+      add("forecast-over-budget", "التكلفة المتوقعة عند الإقفال تتجاوز الموازنة؛ راجع مصادر التكلفة وخطة المعالجة", "items", "warning");
+    }
+    if (!read(values, "actual_source") || !read(values, "commitment_source")) {
+      add("cost-sources", "اكتب مصادر بيانات الفعلي والالتزامات للحد من تكرار احتساب التكلفة", "actual_source", "warning");
+    }
+    if (detail.length) {
+      add("cost-overlap", "تحقق أن الالتزامات لم تُدرج ضمن المصروف الفعلي، وأن الأعمال المتبقية لا تشمل الالتزامات مجددًا", "items", "warning");
+    }
+  }
+
   return issues;
 }
