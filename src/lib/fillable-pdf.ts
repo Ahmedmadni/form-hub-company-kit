@@ -20,10 +20,11 @@ function brandFontCss() {
       const urls = [...new Set([...css.matchAll(/url\\((https:[^)]+)\\)/g)].flatMap((match) =>
         match[1] ? [match[1]] : []))];
       if (!urls.length) return css;
-      let embedded = css;
-      for (const url of urls) {
+      // Resolve font subsets concurrently: sequential requests can keep the
+      // PDF button busy for minutes on a weak connection.
+      const replacements = await Promise.all(urls.map(async (url) => {
         const font = await fetch(url, { signal: AbortSignal.timeout(5500) });
-        if (font.ok === false) return "";
+        if (font.ok === false) throw new Error("Unable to fetch font asset");
         const blob = await font.blob();
         const data = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
@@ -31,8 +32,10 @@ function brandFontCss() {
           reader.onload = () => resolve(reader.result as string);
           reader.readAsDataURL(blob);
         });
-        embedded = embedded.split(url).join(data);
-      }
+        return { url, data };
+      }));
+      let embedded = css;
+      for (const { url, data } of replacements) embedded = embedded.split(url).join(data);
       return embedded;
     } catch {
       // A failed request must not leave PDF generation unusable forever.
@@ -84,7 +87,7 @@ export async function buildFillablePdfBytes(sheet: HTMLElement, filename: string
         const r = el.getBoundingClientRect();
         return { x: (r.left - box.left) * sx, y: A4.h - (r.bottom - box.top) * sy, width: r.width * sx, height: r.height * sy };
       };
-      const img = await toJpeg(sheetPage, { fontEmbedCSS, width: box.width, height: box.height, style: { margin: "0", transform: "none", boxShadow: "none" }, quality: 0.92, pixelRatio: 2.5, backgroundColor: getComputedStyle(sheetPage).backgroundColor });
+      const img = await toJpeg(sheetPage, { fontEmbedCSS, width: box.width, height: box.height, style: { margin: "0", transform: "none", boxShadow: "none" }, quality: 0.9, pixelRatio: pages.length > 1 ? 1.8 : 2.3, backgroundColor: getComputedStyle(sheetPage).backgroundColor });
       const page = pdf.addPage([A4.w, A4.h]);
       const jpg = await pdf.embedJpg(img);
       page.drawImage(jpg, { x: 0, y: 0, width: A4.w, height: A4.h });
