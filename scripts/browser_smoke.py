@@ -56,6 +56,7 @@ def assert_a4_pdf(download_path: Path) -> None:
 def main() -> None:
     wait_for_server()
     errors = []
+    console_errors = []
     with sync_playwright() as play:
         browser = play.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
         mobile = browser.new_page(
@@ -66,6 +67,7 @@ def main() -> None:
             accept_downloads=True,
         )
         mobile.on("pageerror", lambda err: errors.append(str(err)))
+        mobile.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
         paths = [
             "subcontractor-certificate",
             "project-cost-variance",
@@ -151,8 +153,16 @@ def main() -> None:
                     "() => !document.querySelector('button[disabled]') || !!document.querySelector('.form-section-navigation')",
                     timeout=10000,
                 )
-                with mobile.expect_download(timeout=120000) as pdf_info:
-                    mobile.get_by_role("button", name="تنزيل PDF لاستكماله إلكترونيًا").click()
+                print("PDF start: page count", mobile.locator("[data-pdf-page]").count(), flush=True)
+                try:
+                    with mobile.expect_download(timeout=55000) as pdf_info:
+                        mobile.get_by_role("button", name="تنزيل PDF لاستكماله إلكترونيًا").click()
+                except Exception:
+                    print("PDF UI alerts:", mobile.locator('[role="alert"]').all_text_contents(), flush=True)
+                    print("PDF button state:", mobile.get_by_role("button", name="تنزيل PDF لاستكماله إلكترونيًا").count(), flush=True)
+                    print("PDF browser console errors:", repr(console_errors[-20:]), flush=True)
+                    mobile.screenshot(path=str(OUT / "pdf_export_failure.png"), full_page=True)
+                    raise
                 pdf_path = OUT / "subcontractor_export.pdf"
                 pdf_info.value.save_as(pdf_path)
                 assert_a4_pdf(pdf_path)
