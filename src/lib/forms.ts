@@ -774,9 +774,7 @@ for (const form of forms) {
     const specialized = applyDomainSpec(form);
     const sections = specialized.sections;
     if (sections !== form.sections) {
-      const hasAttachmentSection = sections.some((section) =>
-        section.supportingDocuments || section.fields.some((field) => field.type === "checkboxes"),
-      );
+      const hasAttachmentSection = sections.some((section) => section.supportingDocuments);
       const attachments = hasAttachmentSection ? [] : form.sections.filter((section) => section.supportingDocuments);
       form.sections.splice(0, form.sections.length, ...sections, ...attachments);
     }

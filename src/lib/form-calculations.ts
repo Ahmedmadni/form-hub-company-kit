@@ -57,8 +57,16 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
   if (["asset-financial-assessment", "asset-sale-close"].includes(formId)) {
     calculate("book_value", ["original_cost", "accumulated_depreciation", "impairment"], (a, b, c) => a - b - c);
   }
-  if (formId === "asset-financial-assessment") calculate("expected_gain_loss", ["estimated_market_value", "book_value"], (value, book) => value - book);
-  if (formId === "asset-sale-close") calculate("gain_loss", ["net_sale_proceeds", "book_value"], (a, b) => a - b);
+  if (formId === "asset-financial-assessment") {
+    const estimate = get("estimated_market_value") ?? get("estimated_value");
+    const book = get("book_value");
+    if (estimate !== undefined && book !== undefined) result["expected_gain_loss"] = roundMoney(estimate - book);
+  }
+  if (formId === "asset-sale-close") {
+    const proceeds = get("net_sale_proceeds") ?? get("net_proceeds");
+    const book = get("book_value");
+    if (proceeds !== undefined && book !== undefined) result["gain_loss"] = roundMoney(proceeds - book);
+  }
   if (formId === "asset-maintenance") calculate("total", ["parts", "labor"], (a, b) => a + b);
   if (formId === "asset-acquisition") calculate("capitalized_cost", ["purchase_price", "transport", "installation", "other_direct"], (a, b, c, d) => a + b + c + d);
 
