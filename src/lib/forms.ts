@@ -774,8 +774,10 @@ for (const form of forms) {
     const specialized = applyDomainSpec(form);
     const sections = specialized.sections;
     if (sections !== form.sections) {
-      const hasAttachmentSection = sections.some((section) => section.supportingDocuments);
-      const attachments = hasAttachmentSection ? [] : form.sections.filter((section) => section.supportingDocuments);
+      const specialistFields = new Set(sections.flatMap((section) => section.fields.map((field) => field.name)));
+      const attachments = form.sections
+        .filter((section) => section.supportingDocuments || section.fields.some((field) => field.name === "attachments"))
+        .filter((section) => section.fields.every((field) => !specialistFields.has(field.name)));
       form.sections.splice(0, form.sections.length, ...sections, ...attachments);
     }
   }

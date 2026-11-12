@@ -8,7 +8,10 @@ describe("Detailed administrative forms", () => {
     for (const form of forms) {
       expect(form.sections.filter((s) => s.page !== 2).length).toBeGreaterThanOrEqual(2);
       expect(formSignoffs(form).length).toBeGreaterThanOrEqual(1);
-      expect(form.sections.some((s) => s.supportingDocuments || flattenFields(s.fields).some((f) => f.type === "checkboxes"))).toBe(true);
+      expect(
+        form.sections.some((s) => s.supportingDocuments || flattenFields(s.fields).some((f) => f.type === "checkboxes")),
+        `Supporting documents or checks are missing in ${form.id}`,
+      ).toBe(true);
       const names = flattenFields(form.sections.flatMap((s) => s.fields)).map((f) => f.name);
       expect(new Set(names).size).toBe(names.length);
     }
