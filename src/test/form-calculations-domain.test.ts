@@ -118,6 +118,73 @@ describe("domain calculations", () => {
     expect(deriveFormValues("cash-advance", { amount: "١٢٠٠", installments: "٦" })["installment_amount"]).toBe("200");
   });
 
+
+  it("calculates excavated geometric dimensions without equating them to certified quantities", () => {
+    const cols = ["القطاع", "الطول (م)", "العرض (م)", "العمق (م)", "الحجم الهندسي (م³)"];
+    expect(calculatedTableColumn(cols)).toBe(4);
+    expect(completeItemRow(cols, ["A", "12", "2.5", "1.2", ""])[4]).toBe("36");
+    expect(completeItemRow(cols, ["A", "12", "2.5", "", "999"])[4]).toBe("");
+    expect(deriveFormValues("excavation-daily-measurement", {
+      items: [["A", "12", "2.5", "1.2", ""], ["B", "4", "2", "1.25", ""]],
+      contract_unit_rate: "18.75", survey_verified_m3: "40",
+    })).toEqual({ geometric_volume_m3: "46", estimated_work_value: "862.5" });
+    expect(deriveFormValues("excavation-daily-measurement", {
+      items: [["A", "12", "2.5", "1.2", ""], ["B", "4", "", "1.25", ""]],
+      contract_unit_rate: "18.75",
+    })["estimated_work_value"]).toBeUndefined();
+  });
+
+  it("calculates haulage trips and geometric load volume separately from ticket verification", () => {
+    const columns = ["رقم الشاحنة", "عدد الرحلات", "حمولة الرحلة التقديرية (م³)", "الكمية التقديرية (م³)", "مراجع التذاكر"];
+    expect(calculatedTableColumn(columns)).toBe(3);
+    expect(completeItemRow(columns, ["T1", "3", "14.5", "", "1001-1003"])[3]).toBe("43.5");
+    expect(deriveFormValues("hauling-daily-log", {
+      items: [["T1", "3", "14.5", "", "1001-1003"], ["T2", "2", "12", "", "1004-1005"]],
+      haul_rate_per_m3: "8", ticket_verified_m3: "55",
+    })).toEqual({ total_trips: "5", estimated_haul_volume_m3: "67.5", estimated_haul_cost: "540" });
+    expect(deriveFormValues("hauling-daily-log", {
+      items: [["T1", "2.5", "14", "", ""]],
+    })["total_trips"]).toBeUndefined();
+  });
+
+  it("splits equipment engine, idle and scheduled downtime with no double-counting of fuel", () => {
+    expect(deriveFormValues("equipment-daily-log", {
+      hour_meter_start: "1500", hour_meter_end: "1508",
+      idle_hours: "2", scheduled_hours: "10", downtime_hours: "2",
+      hourly_rate_ex_fuel: "75", fuel_liters: "60", fuel_price_per_liter: "2",
+      output_quantity_m3: "180",
+    })).toEqual({
+      engine_hours: "8", productive_hours: "6", available_hours: "8",
+      fuel_cost: "120", operating_cost: "720",
+      productivity_m3_per_hour: "30", unit_cost: "4",
+    });
+    expect(deriveFormValues("equipment-daily-log", {
+      hour_meter_start: "1600", hour_meter_end: "1599", idle_hours: "0",
+    })["engine_hours"]).toBeUndefined();
+    expect(deriveFormValues("equipment-daily-log", {
+      hour_meter_start: "1", hour_meter_end: "4", idle_hours: "5",
+    })["productive_hours"]).toBeUndefined();
+  });
+
+  it("reports project daily progress without turning a projection into a payment certificate", () => {
+    expect(deriveFormValues("project-daily-progress", {
+      contract_quantity: "1000", completed_before: "350", planned_today: "100",
+      actual_today: "120", unit_rate: "25", daily_direct_cost: "1800",
+    })).toEqual({
+      cumulative_completed: "470", remaining_quantity: "530", completion_percent: "47",
+      estimated_completed_value: "11750", daily_variance_quantity: "20", daily_cost_per_unit: "15",
+    });
+    expect(deriveFormValues("project-daily-progress", {
+      contract_quantity: "0", completed_before: "350", actual_today: "120",
+    })["completion_percent"]).toBeUndefined();
+    for (const name of ["engine_hours", "estimated_haul_volume_m3", "geometric_volume_m3", "completion_percent"]) {
+      const formId = name === "engine_hours" ? "equipment-daily-log" :
+        name === "estimated_haul_volume_m3" ? "hauling-daily-log" :
+          name === "geometric_volume_m3" ? "excavation-daily-measurement" : "project-daily-progress";
+      expect(isDerivedField(formId, name)).toBe(true);
+    }
+  });
+
   it("uses the Saudi Riyal sign code for explicit monetary fields", () => {
     const field: FormField = { name: "total_wage", label: "إجمالي الأجر (ر.س)", type: "number", monetary: true };
     expect(isMoneyField(field)).toBe(true);
