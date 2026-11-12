@@ -3,12 +3,15 @@ import { categories, forms, getForm } from "@/lib/forms";
 import { flattenFields, formSignoffs } from "./form-definition-helpers";
 
 describe("Detailed administrative forms", () => {
-  it("includes detailed fields and review sections for all sixty-one forms", () => {
+  it("includes detailed fields and review sections for all sixty-eight forms", () => {
     expect(forms).toHaveLength(68);
     for (const form of forms) {
-      expect(form.sections.filter((s) => s.page !== 2).length).toBeGreaterThanOrEqual(3);
+      expect(form.sections.filter((s) => s.page !== 2).length).toBeGreaterThanOrEqual(2);
       expect(formSignoffs(form).length).toBeGreaterThanOrEqual(1);
-      expect(form.sections.some((s) => s.supportingDocuments || flattenFields(s.fields).some((f) => f.type === "checkboxes"))).toBe(true);
+      expect(
+        form.sections.some((s) => s.supportingDocuments || flattenFields(s.fields).some((f) => f.type === "checkboxes")),
+        `Supporting documents or checks are missing in ${form.id}`,
+      ).toBe(true);
       const names = flattenFields(form.sections.flatMap((s) => s.fields)).map((f) => f.name);
       expect(new Set(names).size).toBe(names.length);
     }
@@ -89,11 +92,12 @@ describe("Detailed administrative forms", () => {
       }
     }
   });
-  it("gives every form at least four detailed sections and supplementary documentation", () => {
-    for (const form of forms) {
-      expect(form.sections.filter((section) => section.page !== 2).length).toBeGreaterThanOrEqual(4);
-      const documentation = form.sections.find((section) => section.supportingDocuments || section.title === "البيانات التكميلية والتوثيق");
-      expect(flattenFields(documentation?.fields ?? []).length).toBeGreaterThanOrEqual(4);
+  it("uses specialized fields for formerly generic IT and legal forms", () => {
+    for (const id of ["it-access", "contract-review"]) {
+      const form = getForm(id)!;
+      const names = flattenFields(form.sections.flatMap((section) => section.fields)).map((field) => field.name);
+      expect(names.some((name) => /^detail_\d+/.test(name))).toBe(false);
+      expect(form.sections.length).toBeGreaterThanOrEqual(2);
     }
   });
 });

@@ -1,9 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowRight, ChevronDown, ChevronLeft, FileDown, Info, Printer, RotateCcw } from "lucide-react";
+import { ArrowRight, ChevronLeft, FileDown, FolderOpen, Info, Printer, RotateCcw, Save } from "lucide-react";
 import { categories, getForm, type FormField, type FormSection } from "@/lib/forms";
-import { workflows, workflowsForForm } from "@/lib/workflows";
-import { policyForForm, departmentLabels, informationClassLabels, conditionalReviews } from "@/lib/form-policies";
 import { AppHeader, Wordmark } from "@/components/Brand";
 import { AdministrativeDecision } from "@/components/AdministrativeDecision";
 import tyre from "@/assets/letterhead-tyre.png.asset.json";
@@ -12,9 +10,8 @@ import { Button } from "@/components/ui/button";
 import { localizedHRForm, type HRLanguage } from "@/lib/hr-localization";
 import { deriveFormValues, isDerivedField, isMoneyField, tableMoneyColumn, completeItemRow, SAR_SYMBOL } from "@/lib/form-calculations";
 import { isAutoNumberedForm, numberingConfig, reserveDocumentNumber } from "@/lib/document-numbering";
-import { canViewApproval, canViewField, defaultViewerRole, viewerRoleLabels, type FormViewerRole } from "@/lib/form-access";
 import { paginateDocumentBlocks } from "@/lib/document-pagination";
-import { lastDocumentNumber, primaryParentDocument, rememberDocumentNumber } from "@/lib/document-linkage";
+import { rememberDocumentNumber } from "@/lib/document-linkage";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/forms/$formId")({
@@ -115,12 +112,8 @@ function FormEditor() {
   const { form: baseForm } = Route.useLoaderData();
   const [language, setLanguage] = useState<HRLanguage>("ar");
   const form = useMemo(() => localizedHRForm(baseForm, language), [baseForm, language]);
-  const workflowContexts = workflowsForForm(form.id);
-  const parentReference = useMemo(() => primaryParentDocument(form.id, workflows), [form.id]);
-  const policy = policyForForm(form.id);
-  const [viewerRole, setViewerRole] = useState<FormViewerRole>(() => defaultViewerRole(policy?.owner));
   const [values, setValues] = useState<Values>({});
-  const [sourceDocumentNumber, setSourceDocumentNumber] = useState<string>();
+  const [draftMessage, setDraftMessage] = useState("");
   const sheetsRef = useRef<HTMLDivElement>(null);
   const numberReservationRef = useRef<{ formId: string; number: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -131,16 +124,12 @@ function FormEditor() {
   const english = form.category === "hr" && language === "en";
   const autoNumbered = isAutoNumberedForm(form.id);
   const numberConfig = numberingConfig(form.id);
-  const visibleSections = useMemo(() => form.sections
-    .map((section) => ({ ...section, fields: section.fields.filter((field) => canViewField(form.id, field.name, viewerRole)) }))
-    .filter((section) => section.fields.length > 0 && (!section.approval || canViewApproval(section.title, viewerRole))), [form, viewerRole]);
+  // Every template is an independent printable document. No assigned role or
+  // workflow stage is required to fill in or export a form.
+  const visibleSections = form.sections;
   const measureRef = useRef<HTMLDivElement>(null);
   const [pageBlocks, setPageBlocks] = useState<number[][]>([]);
   const [layoutReady, setLayoutReady] = useState(false);
-
-  useEffect(() => {
-    setViewerRole(defaultViewerRole(policy?.owner));
-  }, [form.id, policy?.owner]);
 
   useEffect(() => {
     if (!isAutoNumberedForm(form.id)) return;
@@ -151,15 +140,31 @@ function FormEditor() {
     setValues((current) => current["request_number"] ? current : { ...current, request_number: number });
   }, [form.id]);
 
-  useEffect(() => {
-    if (!parentReference) {
-      setSourceDocumentNumber(undefined);
-      return;
+  const draftKey = `form-hub-company-kit:manual-draft:${form.id}`;
+  const saveDraft = () => {
+    try {
+      window.localStorage.setItem(draftKey, JSON.stringify({ values, savedAt: new Date().toISOString() }));
+      setDraftMessage("حُفظت المسودة على هذا المتصفح فقط. لا تستخدم الحفظ المحلي للبيانات الحساسة على جهاز مشترك.");
+    } catch {
+      setDraftMessage("تعذر حفظ المسودة محليًا. يمكنك تنزيل نسخة PDF.");
     }
-    setSourceDocumentNumber(lastDocumentNumber(parentReference.parentFormId));
-  }, [parentReference?.parentFormId]);
-
-  const clearForm = () => setValues((current) => autoNumbered && current["request_number"] ? { request_number: current["request_number"] } : {});
+  };
+  const loadDraft = () => {
+    try {
+      const raw = window.localStorage.getItem(draftKey);
+      if (!raw) { setDraftMessage("لا توجد مسودة محفوظة لهذا النموذج على هذا المتصفح."); return; }
+      const saved = JSON.parse(raw) as { values?: Values };
+      if (!saved.values || typeof saved.values !== "object" || Array.isArray(saved.values)) throw new Error("Invalid draft");
+      setValues(saved.values);
+      setDraftMessage("تم استرجاع المسودة المحلية.");
+    } catch {
+      setDraftMessage("تعذر استرجاع المسودة. قد تكون البيانات المحفوظة تالفة.");
+    }
+  };
+  const clearForm = () => {
+    setValues((current) => autoNumbered && current["request_number"] ? { request_number: current["request_number"] } : {});
+    setDraftMessage("تم مسح الحقول الحالية فقط؛ المسودة المحفوظة لا تزال متاحة حتى تحفظ مسودة جديدة.");
+  };
 
   const download = async () => {
     const sheets = sheetsRef.current;
@@ -185,7 +190,7 @@ function FormEditor() {
   </section>;
   function prepareField(field: FormField): FormField {
     return { ...field, readOnly: field.readOnly || isDerivedField(form.id, field.name),
-      ...(field.entries ? { entries: field.entries.map((entry) => ({ ...entry, fields: entry.fields.filter((child) => canViewField(form.id, child.name, viewerRole)).map(prepareField) })) } : {}),
+      ...(field.entries ? { entries: field.entries.map((entry) => ({ ...entry, fields: entry.fields.map(prepareField) })) } : {}),
     };
   }
   const contentSections = visibleSections.filter((section) => !section.approval);
@@ -253,7 +258,7 @@ function FormEditor() {
     measure.querySelectorAll("[data-document-block]").forEach((block) => observer.observe(block));
     void document.fonts.ready.then(() => { fontsReady = true; update(); });
     return () => { active = false; observer.disconnect(); };
-  }, [form, viewerRole]);
+  }, [form]);
   return <div className="min-h-screen bg-muted print:bg-paper">
     <AppHeader />
     <div className="no-print form-overview">
@@ -264,7 +269,7 @@ function FormEditor() {
         </div>
         <h1>{form.title}</h1>
         <p>{form.description}</p>
-        {parentReference && <p className="mt-2 text-xs text-muted-foreground">المرحلة السابقة: <strong>{parentReference.parentTitle}</strong>{sourceDocumentNumber ? <> — المرجع التلقائي: <span dir="ltr" className="font-semibold">{sourceDocumentNumber}</span></> : " — سيظهر مرجعها تلقائيًا عند وجوده"}</p>}
+
       </div>
       <div className="form-overview-code" dir="ltr">
         <span>FORM CODE</span>
@@ -273,73 +278,28 @@ function FormEditor() {
       </div>
     </div>
     <div className="no-print form-guidance-wrap">
-      {policy && <details className="form-guidance">
-        <summary>
-          <span className="form-guidance-heading">
-            <Info size={18} aria-hidden="true" />
-            <span><strong>متطلبات ومراجعات النموذج</strong><small>{departmentLabels[policy.owner]} · {policy.approvals.length} مراحل اعتماد</small></span>
-          </span>
-          <ChevronDown size={18} className="form-guidance-chevron" aria-hidden="true" />
-        </summary>
-        <div className="form-guidance-body">
-          <p className="text-xs text-muted-foreground">المسؤول المختص: {departmentLabels[policy.owner]} — طبيعة المعلومات: {informationClassLabels[policy.sensitivity]}</p>
-          <p className="mt-1 text-xs text-muted-foreground">الجهات ذات العلاقة المقترحة: {policy.readers.map((role) => departmentLabels[role]).join("، ")}</p>
-          <div className="mt-4 grid gap-4 sm:grid-cols-3">
-            <div><h3 className="mb-2 text-sm font-semibold">قبل بدء الإجراء</h3><ul className="list-disc pr-5 text-xs leading-6">{policy.evidence.map((item) => <li key={item}>{item}</li>)}</ul></div>
-            <div><h3 className="mb-2 text-sm font-semibold">المراجعات والاعتمادات</h3><ol className="list-decimal pr-5 text-xs leading-6">{policy.approvals.map((item) => <li key={item.id}>{item.title}</li>)}</ol></div>
-            <div><h3 className="mb-2 text-sm font-semibold">نتائج الإجراء الممكنة</h3><ul className="list-disc pr-5 text-xs leading-6">{policy.outcomes.map((item) => <li key={item}>{item}</li>)}</ul></div>
-          </div>
-          {(conditionalReviews[form.id]?.length ?? 0) > 0 && <div className="mt-3 rounded-md bg-secondary px-3 py-2">
-            <h3 className="mb-1 text-xs font-semibold">استثناءات ومراجعات إضافية حسب حالة المعاملة</h3>
-            <ul className="list-disc pr-5 text-xs leading-6">{conditionalReviews[form.id]?.map((item) => (
-              <li key={item.trigger}><strong>{item.trigger}:</strong> {item.action} ({departmentLabels[item.owner]})</li>
-            ))}</ul>
-          </div>}
-          <p className="mt-3 text-xs text-destructive">هذه قواعد وإرشادات مسار العمل وليست صلاحيات وصول أو توثيقًا لاعتمادات الموظفين. لا تشارك الملفات الحساسة مع جهة غير مخولة.</p>
-        </div>
-      </details>}
-      {workflowContexts.length > 0 && <details className="form-guidance">
-        <summary>
-          <span className="form-guidance-heading">
-            <Info size={18} aria-hidden="true" />
-            <span><strong>مسارات المعاملات المرتبطة</strong><small>{workflowContexts.length} {workflowContexts.length === 1 ? "مسار محتمل" : "مسارات محتملة"}</small></span>
-          </span>
-          <ChevronDown size={18} className="form-guidance-chevron" aria-hidden="true" />
-        </summary>
-        <div className="form-guidance-body">
-          {workflowContexts.map((workflowInfo) => <section key={workflowInfo.workflow.id} className="form-flow-item">
-            <h3>مسار: {workflowInfo.workflow.title}</h3>
-            <p className="text-sm text-muted-foreground">{workflowInfo.workflow.description}</p>
-            <ol className="mt-3 flex flex-wrap gap-2">
-              {workflowInfo.workflow.steps.map((stage, index) => <li key={stage.id} aria-current={stage.id === workflowInfo.step.id ? "step" : undefined} className={`rounded-lg border px-3 py-2 text-xs ${stage.id === workflowInfo.step.id ? "border-gold bg-secondary font-semibold" : "border-border"}`}>
-                {index + 1}. {stage.title}
-              </li>)}
-            </ol>
-            <p className="mt-2 text-xs text-muted-foreground">متطلبات هذه المرحلة: {workflowInfo.step.evidence.join("، ")}. {workflowInfo.step.when && `تشترط نتيجة: ${workflowInfo.step.when.anyOf.join(" أو ")}.`}</p>
-          </section>)}
-          <p className="mt-3 text-xs text-destructive">هذا عرض إرشادي وليس نظام موافقات خادميًا. لا يمنع فتح المستندات أو تنزيلها ولا يوفر صلاحيات لإخفاء البيانات.</p>
-        </div>
-      </details>}
+      <div className="form-guidance rounded-lg border bg-background px-4 py-3 text-sm">
+        <p className="flex items-center gap-2 font-semibold"><Info size={18} />نموذج مستقل — بدون إحالات بين الموظفين</p>
+        <p className="mt-1 text-xs text-muted-foreground">عبّئ البيانات واطبع النموذج أو نزّله PDF مباشرة. خانات المراجعة والتوقيع توثيقية داخل المستند ولا يلزم تنفيذ سلسلة موافقات إلكترونية. الرقم المرجعي محلي لهذا المتصفح وليس رقمًا مركزيًا معتمدًا على مستوى الشركة.</p>
+        <p className="mt-1 text-xs text-muted-foreground">حفظ المسودة اختياري وعلى الجهاز الحالي فقط؛ لا تحفظ رواتب أو هويات أو حسابات بنكية على أجهزة مشتركة.</p>
+      </div>
     </div>
     <div className="no-print form-toolbar">
       <Button asChild variant="ghost" size="sm"><Link to="/"><ArrowRight />العودة للنماذج</Link></Button>
       <div className="flex flex-wrap items-center gap-2">
-        {policy && <label className="flex items-center gap-2 text-xs font-semibold">
-          <span>عرض البيانات كـ</span>
-          <select aria-label="الدور الحالي" value={viewerRole} onChange={(event) => setViewerRole(event.target.value as FormViewerRole)} className="h-9 rounded-md border bg-background px-2 text-xs">
-            {Object.entries(viewerRoleLabels).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
-          </select>
-        </label>}
         {form.category === "hr" && <Button variant="outline" aria-label="تغيير لغة نموذج الموارد البشرية" onClick={() => setLanguage((current) => current === "ar" ? "en" : "ar")}>{english ? "العربية" : "English"}</Button>}
         <AlertDialog><AlertDialogTrigger asChild><Button variant="outline" size="icon" title="مسح الحقول" aria-label="مسح الحقول"><RotateCcw /></Button></AlertDialogTrigger>
           <AlertDialogContent dir="rtl"><AlertDialogHeader className="text-right sm:text-right"><AlertDialogTitle>مسح بيانات النموذج؟</AlertDialogTitle><AlertDialogDescription>ستُحذف البيانات والاختيارات المدخلة في هذا النموذج، مع الاحتفاظ برقم المعاملة التلقائي.</AlertDialogDescription></AlertDialogHeader>
             <AlertDialogFooter className="gap-2"><AlertDialogCancel>إلغاء</AlertDialogCancel><AlertDialogAction onClick={clearForm}>مسح البيانات</AlertDialogAction></AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+        <Button variant="outline" onClick={saveDraft}><Save />حفظ مسودة محلية</Button>
+        <Button variant="outline" onClick={loadDraft}><FolderOpen />استرجاع المسودة</Button>
         <Button variant="outline" disabled={busy || !layoutReady} onClick={download}><FileDown />{busy ? "جارٍ التجهيز..." : "تنزيل PDF لاستكماله إلكترونيًا"}</Button>
         <Button size="icon" disabled={!layoutReady} title="طباعة" aria-label="طباعة" onClick={() => window.print()}><Printer /></Button>
       </div>
       {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
+      {draftMessage && <p role="status" className="w-full text-xs text-muted-foreground">{draftMessage}</p>}
     </div>
     <nav className="no-print form-section-navigation" aria-label="أقسام النموذج">
       <label htmlFor="form-section-jump">أقسام النموذج</label>
@@ -350,7 +310,7 @@ function FormEditor() {
       <span>{layoutReady ? `${pages.length} ${english ? "pages" : "صفحات"}` : "جارٍ ترتيب الصفحات…"}</span>
     </nav>
     <div className="no-print form-mobile-hint">يمكنك تمرير الورقة أفقيًا على الهاتف لمراجعة جميع الحقول.</div>
-    <div className="form-workspace"><div ref={sheetsRef} dir={english ? "ltr" : "rtl"} lang={english ? "en" : "ar"} className={`form-pages ${form.id === "final-settlement" ? "settlement-document" : ""}`} key={`${form.id}-${viewerRole}`}>
+    <div className="form-workspace"><div ref={sheetsRef} dir={english ? "ltr" : "rtl"} lang={english ? "en" : "ar"} className={`form-pages ${form.id === "final-settlement" ? "settlement-document" : ""}`} key={form.id}>
       {pages.map((indices, pageIndex) => <div data-pdf-page className="print-sheet document-sheet" key={pageIndex}>
         <header className="document-header">
       <div className="letterhead-artwork letterhead-top" aria-hidden="true"><img src={tyreLight.url} alt="" className="letterhead-tyre" /></div>
@@ -364,7 +324,7 @@ function FormEditor() {
           <div className="form-meta form-grid">
             {form.id !== "final-settlement" || pageIndex > 0 ? <>
             <Field field={{ ...textField("request_number", numberConfig ? (english ? numberConfig.labelEn : numberConfig.label) : english ? "Document Reference" : "مرجع المعاملة"), readOnly: true }} values={effectiveValues} set={set} />
-            {parentReference && <Field field={{ ...textField("source_document_number", english ? `Preceding ${parentReference.parentTitle} reference` : `مرجع ${parentReference.parentTitle} السابق`), readOnly: true }} values={{ ...effectiveValues, source_document_number: sourceDocumentNumber ?? "" }} set={set} />}
+
             {pageIndex === 0 && <Field field={{ name: "request_date", label: english ? "Request date" : isDecision ? "التاريخ / Date" : "تاريخ الطلب", type: "date" }} values={effectiveValues} set={set} />}
             </> : null}
           </div>

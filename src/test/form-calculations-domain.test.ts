@@ -59,11 +59,26 @@ describe("domain calculations", () => {
     expect(completeItemRow(
       ["البند", "المعتمد الحالي", "المصروف حتى تاريخه", "المطلوب", "الرصيد بعد الطلب"],
       ["صيانة مركبات", "50000", "20000", "30000", ""],
-    )).toEqual(["صيانة مركبات", "50000", "20000", "30000", "60000"]);
+    )).toEqual(["صيانة مركبات", "50000", "20000", "30000", "0"]);
     expect(completeItemRow(
       ["البند", "المعتمد الحالي", "المصروف حتى تاريخه", "المطلوب", "الرصيد بعد الطلب"],
       ["صيانة مركبات", "50000", "20000", "", ""],
     )[4]).toBe("");
+  });
+
+  it("uses the actual asset form field names for expected and realized gains", () => {
+    expect(deriveFormValues("asset-financial-assessment", {
+      original_cost: "100000",
+      accumulated_depreciation: "60000",
+      impairment: "0",
+      estimated_market_value: "50000",
+    })).toEqual({ book_value: "40000", expected_gain_loss: "10000" });
+    expect(deriveFormValues("asset-sale-close", {
+      original_cost: "100000",
+      accumulated_depreciation: "60000",
+      impairment: "0",
+      net_sale_proceeds: "47000",
+    })).toEqual({ book_value: "40000", gain_loss: "7000" });
   });
 
   it("derives debit and credit note values from lines and the VAT rate", () => {

@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
   Boxes, BriefcaseBusiness, Building2, ChevronLeft,
-  ClipboardList, FileSearch, FileText, HardHat, Laptop2, Layers3, LayoutGrid,
+  ClipboardList, FileSearch, FileText, HardHat, Laptop2, LayoutGrid,
   List, Search, ShieldCheck, SlidersHorizontal, Truck, UsersRound, Warehouse, X,
   type LucideIcon,
 } from "lucide-react";
@@ -119,7 +119,7 @@ function Index() {
       <header className="catalog-workspace-heading">
         <div><span className="catalog-section-eyebrow">الأسطول الآلي</span><h1 id="catalog-title">مكتبة النماذج الإدارية</h1></div>
         <div className="catalog-library-totals"><span><strong>{forms.length}</strong> نموذجًا</span><span><strong>{categories.length}</strong> إدارة</span>
-          <Button asChild variant="outline"><Link to="/workflows"><Layers3 />مسارات المعاملات<ChevronLeft /></Link></Button>
+          
         </div>
       </header>
 

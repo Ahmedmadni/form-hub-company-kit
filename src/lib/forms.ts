@@ -2,6 +2,8 @@ import { additionalForms } from "@/lib/additional-forms";
 import { policyForForm } from "@/lib/form-policies";
 import { additionalHRForms } from "@/lib/hr-extras";
 import { settlementPaymentForm } from "@/lib/settlement-payment-spec";
+import { applyDomainSpec } from "@/lib/form-domain-specs";
+import { deepenInterviewEvaluation } from "@/lib/hr-interview-spec";
 export type FieldType = "text" | "textarea" | "number" | "date" | "select" | "checkboxes" | "table" | "structured-table" | "panels";
 
 export interface FormField {
@@ -761,5 +763,28 @@ const settlementIndex = forms.findIndex((form) => form.id === settlementPaymentF
 if (settlementIndex >= 0) forms.splice(settlementIndex, 1, settlementPaymentForm);
 
 forms.push(...additionalForms);
+
+// Activate the already-authored domain-specific definitions for the older
+// generic forms. Keep their authored attachment and manual signoff sections.
+for (const form of forms) {
+  const hasGenericFields = form.sections.some((section) =>
+    section.fields.some((field) => /^detail_\d+/.test(field.name)),
+  );
+  if (hasGenericFields || form.id === "interview-evaluation") {
+    const specialized = applyDomainSpec(form);
+    const sections = specialized.sections;
+    if (sections !== form.sections) {
+      const specialistFields = new Set(sections.flatMap((section) => section.fields.map((field) => field.name)));
+      const attachments = form.sections
+        .filter((section) => section.supportingDocuments || section.fields.some((field) => field.name === "attachments"))
+        .filter((section) => section.fields.every((field) => !specialistFields.has(field.name)));
+      form.sections.splice(0, form.sections.length, ...sections, ...attachments);
+    }
+  }
+  if (form.id === "interview-evaluation") {
+    const enhanced = deepenInterviewEvaluation(form);
+    form.sections.splice(0, form.sections.length, ...enhanced.sections);
+  }
+}
 
 export const getForm = (id: string) => forms.find((f) => f.id === id);
