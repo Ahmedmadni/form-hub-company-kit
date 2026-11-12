@@ -11,7 +11,10 @@ const cell = (value: unknown, number = false, heading = false): Cell => ({
   value: value == null ? "" : String(value), number, heading,
 });
 const headings = (...values: string[]): Cell[] => values.map((value) => cell(value, false, true));
-const escapeXml = (s: string): string => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\uFFFE\uFFFF]/g, "")
+const escapeXml = (s: string): string => [...s].filter((char) => {
+  const code = char.charCodeAt(0);
+  return !((code <= 8) || (code >= 11 && code <= 12) || (code >= 14 && code <= 31) || code === 65534 || code === 65535);
+}).join("")
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
   .replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 const colName = (index: number): string => {
@@ -22,7 +25,9 @@ const colName = (index: number): string => {
   return value;
 };
 const sanitizeName = (s: string, used: Set<string>): string => {
-  const base = s.replace(/[\[\]:*?/\\]/g, " ").replace(/^'+|'+$/g, "").trim().slice(0, 31) || "Sheet";
+  let clean = s;
+  for (const forbidden of ["[", "]", ":", "*", "?", "/", "\\"]) clean = clean.split(forbidden).join(" ");
+  const base = clean.replace(/^'+|'+$/g, "").trim().slice(0, 31) || "Sheet";
   let name = base;
   for (let i = 2; used.has(name.toLowerCase()); i++) {
     const suffix = " " + i;
