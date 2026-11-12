@@ -1,4 +1,5 @@
 import { additionalNumbering } from "@/lib/additional-forms";
+import { constructionNumbering } from "@/lib/construction-forms";
 export type AutoNumberedFormId = string;
 
 type NumberingConfig = {
@@ -74,6 +75,7 @@ const configs: Record<string, NumberingConfig> = {
   "meeting-minutes": { prefix: "ADM-MN", label: "رقم محضر الاجتماع", labelEn: "Meeting Minutes No." },
   "delegation": { prefix: "ADM-DG", label: "رقم التفويض", labelEn: "Delegation No." },
   ...additionalNumbering,
+  ...constructionNumbering,
   "service-request": { prefix: "ADM-SR", label: "رقم طلب الخدمة", labelEn: "Service Request No." },
 };
 

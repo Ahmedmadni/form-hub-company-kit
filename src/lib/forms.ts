@@ -1,4 +1,5 @@
 import { additionalForms } from "@/lib/additional-forms";
+import { constructionForms } from "@/lib/construction-forms";
 import { policyForForm } from "@/lib/form-policies";
 import { additionalHRForms } from "@/lib/hr-extras";
 import { settlementPaymentForm } from "@/lib/settlement-payment-spec";
@@ -762,7 +763,7 @@ for (const form of forms) {
 const settlementIndex = forms.findIndex((form) => form.id === settlementPaymentForm.id);
 if (settlementIndex >= 0) forms.splice(settlementIndex, 1, settlementPaymentForm);
 
-forms.push(...additionalForms);
+forms.push(...additionalForms, ...constructionForms);
 
 // Activate the already-authored domain-specific definitions for the older
 // generic forms. Keep their authored attachment and manual signoff sections.

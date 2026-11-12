@@ -3,8 +3,8 @@ import { categories, forms, getForm } from "@/lib/forms";
 import { flattenFields, formSignoffs } from "./form-definition-helpers";
 
 describe("Detailed administrative forms", () => {
-  it("includes detailed fields and review sections for all sixty-eight forms", () => {
-    expect(forms).toHaveLength(68);
+  it("includes detailed fields and documentation for all seventy-two forms", () => {
+    expect(forms).toHaveLength(72);
     for (const form of forms) {
       expect(form.sections.filter((s) => s.page !== 2).length).toBeGreaterThanOrEqual(2);
       expect(formSignoffs(form).length).toBeGreaterThanOrEqual(1);

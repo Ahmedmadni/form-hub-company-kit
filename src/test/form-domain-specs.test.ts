@@ -3,14 +3,15 @@ import { forms } from "@/lib/forms";
 import { applyDomainSpec, domainSpecIds } from "@/lib/form-domain-specs";
 import { deepenInterviewEvaluation } from "@/lib/hr-interview-spec";
 import { additionalFormIds } from "@/lib/additional-forms";
+import { constructionForms } from "@/lib/construction-forms";
 import { catalogTopics } from "@/lib/catalog";
 
 describe("domain-specific form definitions", () => {
   it("covers every catalog form with a dedicated domain definition", () => {
     const catalogIds = new Set(catalogTopics.flatMap((topic) => topic.formIds));
     // Six HR forms carry their detailed definition in the base catalog with curated localization instead of a domain spec.
-    const baseDefined = ["leave-request", "business-trip", "employee-onboarding", "overtime-request", "clearance", "salary-certificate", ...additionalFormIds];
-    expect(forms).toHaveLength(68);
+    const baseDefined = ["leave-request", "business-trip", "employee-onboarding", "overtime-request", "clearance", "salary-certificate", ...additionalFormIds, ...constructionForms.map((form) => form.id)];
+    expect(forms).toHaveLength(72);
     expect(domainSpecIds).toHaveLength(55);
     expect(new Set(domainSpecIds).size).toBe(55);
     expect(new Set([...domainSpecIds, ...baseDefined])).toEqual(catalogIds);

@@ -40,4 +40,34 @@ describe("standalone form review (without approval routing)", () => {
     });
     expect(issues.some((issue) => issue.code === "budget-negative:0" && issue.severity === "warning")).toBe(true);
   });
+
+  it("flags impossible excavation, hauling and equipment readings", () => {
+    expect(reviewStandaloneForm("equipment-daily-log", {
+      project_name: "P1", work_date: "2026-11-12", equipment_id: "EX-01",
+      hour_meter_start: "950", hour_meter_end: "942", idle_hours: "8",
+      scheduled_hours: "10", downtime_hours: "11",
+    }).map((issue) => issue.code)).toEqual(expect.arrayContaining([
+      "meter-backwards", "downtime-hours",
+    ]));
+    expect(reviewStandaloneForm("excavation-daily-measurement", {
+      project_name: "P1", work_date: "2026-11-12",
+      items: [["Sector A", "12", "", "2", ""]],
+    }).map((issue) => issue.code)).toContain("excavation-size:0:2");
+    expect(reviewStandaloneForm("hauling-daily-log", {
+      project_name: "P1", work_date: "2026-11-12",
+      source_location: "A", destination_location: "B",
+      items: [["Truck 3", "2.5", "15", "", ""]],
+    }).map((issue) => issue.code)).toContain("hauling-trips:0");
+  });
+
+  it("distinguishes over-contract production from a certified invoice", () => {
+    const warnings = reviewStandaloneForm("project-daily-progress", {
+      project_name: "P1", work_date: "2026-11-12", boq_item_ref: "BOQ-1", unit: "م³",
+      contract_quantity: "100", completed_before: "85", actual_today: "20", unit_rate: "40",
+    });
+    expect(warnings.some((issue) => issue.code === "over-contract" && issue.severity === "warning")).toBe(true);
+    expect(warnings.some((issue) => issue.code === "progress-evidence")).toBe(true);
+    expect(warnings.some((issue) => issue.severity === "error")).toBe(false);
+  });
+
 });

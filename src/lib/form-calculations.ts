@@ -41,6 +41,10 @@ const n = (value: unknown): number | undefined => {
   return Number.isFinite(parsed) ? parsed : undefined;
 };
 const roundMoney = (value: number) => String(Math.round((value + Number.EPSILON) * 100) / 100);
+const roundQuantity = (value: number) => String(Math.round((value + Number.EPSILON) * 1000) / 1000);
+const nonemptyTableRows = (value: unknown): string[][] =>
+  Array.isArray(value) ? value.filter((row): row is string[] =>
+    Array.isArray(row) && row.some((cell) => String(cell ?? "").trim() !== "")) : [];
 export type FormInputValues = Readonly<Record<string, unknown>>;
 
 /** Arithmetic only: never determine legal entitlement, VAT tax treatment or final payment authorization. */
@@ -135,6 +139,106 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
     }
   }
 
+
+  // Jobsite data is only operational evidence, not a contractor's certified
+  // payable quantity or a recognized accounting revenue entry.
+  if (formId === "equipment-daily-log") {
+    const start = get("hour_meter_start");
+    const end = get("hour_meter_end");
+    if (start !== undefined && end !== undefined && start >= 0 && end >= start) {
+      const hours = end - start;
+      result["engine_hours"] = roundQuantity(hours);
+      const idle = get("idle_hours");
+      if (idle !== undefined && idle >= 0 && idle <= hours) {
+        result["productive_hours"] = roundQuantity(hours - idle);
+      }
+    }
+    const scheduled = get("scheduled_hours");
+    const downtime = get("downtime_hours");
+    if (scheduled !== undefined && downtime !== undefined &&
+      scheduled >= 0 && downtime >= 0 && downtime <= scheduled) {
+      result["available_hours"] = roundQuantity(scheduled - downtime);
+    }
+    const litres = get("fuel_liters");
+    const litrePrice = get("fuel_price_per_liter");
+    if (litres !== undefined && litrePrice !== undefined && litres >= 0 && litrePrice >= 0) {
+      result["fuel_cost"] = roundMoney(litres * litrePrice);
+    }
+    const engineHours = get("engine_hours");
+    const hourlyRate = get("hourly_rate_ex_fuel");
+    const fuelCost = get("fuel_cost");
+    if (engineHours !== undefined && hourlyRate !== undefined && fuelCost !== undefined &&
+      engineHours >= 0 && hourlyRate >= 0 && fuelCost >= 0) {
+      result["operating_cost"] = roundMoney(engineHours * hourlyRate + fuelCost);
+    }
+    const output = get("output_quantity_m3");
+    const productive = get("productive_hours");
+    if (output !== undefined && output >= 0 && productive !== undefined && productive > 0) {
+      result["productivity_m3_per_hour"] = roundQuantity(output / productive);
+    }
+    const operatingCost = get("operating_cost");
+    if (output !== undefined && output > 0 && operatingCost !== undefined) {
+      result["unit_cost"] = roundMoney(operatingCost / output);
+    }
+  }
+
+  if (formId === "excavation-daily-measurement") {
+    const rows = nonemptyTableRows(input["items"]);
+    if (rows.length && rows.every((row) =>
+      String(row[0] ?? "").trim() !== "" &&
+      [1, 2, 3].every((index) => (n(row[index]) ?? 0) > 0))) {
+      const volume = rows.reduce((sum, row) =>
+        sum + (n(row[1]) ?? 0) * (n(row[2]) ?? 0) * (n(row[3]) ?? 0), 0);
+      result["geometric_volume_m3"] = roundQuantity(volume);
+      const unitRate = get("contract_unit_rate");
+      if (unitRate !== undefined && unitRate >= 0) {
+        result["estimated_work_value"] = roundMoney(volume * unitRate);
+      }
+    }
+  }
+
+  if (formId === "hauling-daily-log") {
+    const rows = nonemptyTableRows(input["items"]);
+    if (rows.length && rows.every((row) =>
+      String(row[0] ?? "").trim() !== "" &&
+      Number.isInteger(n(row[1])) && (n(row[1]) ?? 0) > 0 && (n(row[2]) ?? 0) > 0)) {
+      const trips = rows.reduce((sum, row) => sum + (n(row[1]) ?? 0), 0);
+      const estimatedVolume = rows.reduce((sum, row) => sum + (n(row[1]) ?? 0) * (n(row[2]) ?? 0), 0);
+      result["total_trips"] = String(trips);
+      result["estimated_haul_volume_m3"] = roundQuantity(estimatedVolume);
+      const rate = get("haul_rate_per_m3");
+      if (rate !== undefined && rate >= 0) {
+        result["estimated_haul_cost"] = roundMoney(estimatedVolume * rate);
+      }
+    }
+  }
+
+  if (formId === "project-daily-progress") {
+    const previous = get("completed_before");
+    const today = get("actual_today");
+    const contract = get("contract_quantity");
+    const planned = get("planned_today");
+    if (previous !== undefined && today !== undefined && previous >= 0 && today >= 0) {
+      const completed = previous + today;
+      result["cumulative_completed"] = roundQuantity(completed);
+      if (contract !== undefined && contract > 0) {
+        result["remaining_quantity"] = roundQuantity(contract - completed);
+        result["completion_percent"] = roundMoney(100 * completed / contract);
+      }
+      const unitRate = get("unit_rate");
+      if (unitRate !== undefined && unitRate >= 0) {
+        result["estimated_completed_value"] = roundMoney(completed * unitRate);
+      }
+    }
+    if (planned !== undefined && today !== undefined && planned >= 0 && today >= 0) {
+      result["daily_variance_quantity"] = roundQuantity(today - planned);
+    }
+    const cost = get("daily_direct_cost");
+    if (cost !== undefined && cost >= 0 && today !== undefined && today > 0) {
+      result["daily_cost_per_unit"] = roundMoney(cost / today);
+    }
+  }
+
   if (formId === "job-offer") calculate("total_wage", ["basic_salary", "housing_allowance", "transport_allowance", "other_allowances"], (a, b, c, d) => a + b + c + d);
   if (formId === "final-settlement") {
     calculate("total_wage", ["basic_salary", "housing_allowance", "transport_allowance", "other_allowances"], (a, b, c, d) => a + b + c + d);
@@ -163,14 +267,29 @@ export function isDerivedField(formId: string, name: string): boolean {
     "budget-request": ["budget_total"],
     "debit-credit-note": ["note_net", "note_vat", "note_total"],
     "final-settlement": ["total_wage", "total_entitlements", "total_deductions", "net_settlement"],
+    "equipment-daily-log": ["engine_hours", "productive_hours", "available_hours", "fuel_cost", "operating_cost", "productivity_m3_per_hour", "unit_cost"],
+    "excavation-daily-measurement": ["geometric_volume_m3", "estimated_work_value"],
+    "hauling-daily-log": ["total_trips", "estimated_haul_volume_m3", "estimated_haul_cost"],
+    "project-daily-progress": ["cumulative_completed", "remaining_quantity", "daily_variance_quantity", "completion_percent", "estimated_completed_value", "daily_cost_per_unit"],
   };
   return map[formId]?.includes(name) ?? false;
 }
 export function tableMoneyColumn(label: string): boolean {
   return /سعر|الإجمالي|قيمة|المبلغ|price|amount|total/i.test(label) && !/نسبة|%|rate/i.test(label);
 }
-/** A total is calculated only after both quantity and price are entered. */
+/** Identify computed tabular quantity, haul volume or purchase line total. */
 export function calculatedTableColumn(columns: readonly string[]): number {
+  const length = columns.findIndex((c) => /الطول|length/i.test(c));
+  const width = columns.findIndex((c) => /العرض|width/i.test(c));
+  const depth = columns.findIndex((c) => /العمق|depth/i.test(c));
+  const geometric = columns.findIndex((c) => /الحجم الهندسي|geometric volume/i.test(c));
+  if ([length, width, depth, geometric].every((i) => i >= 0)) return geometric;
+
+  const trip = columns.findIndex((c) => /عدد الرحلات|trips count/i.test(c));
+  const truckLoad = columns.findIndex((c) => /حمولة الرحلة|load per trip/i.test(c));
+  const estimated = columns.findIndex((c) => /الكمية التقديرية|estimated hauled volume/i.test(c));
+  if ([trip, truckLoad, estimated].every((i) => i >= 0)) return estimated;
+
   const qtyIndex = columns.findIndex((c) => /الكمية|quantity|qty/i.test(c));
   const unitIndex = columns.findIndex((c) => /سعر الوحدة|السعر التقديري|unit price|estimated price/i.test(c));
   const totalIndex = columns.findIndex((c) => /الإجمالي|^القيمة$|^amount$|^total$/i.test(c));
@@ -182,7 +301,21 @@ export function completeItemRow(columns: readonly string[], row: readonly string
   const unitIndex = columns.findIndex((c) => /سعر الوحدة|السعر التقديري|unit price|estimated price/i.test(c));
   const totalIndex = calculatedTableColumn(columns);
   const next = [...row];
-  if (qtyIndex >= 0 && unitIndex >= 0 && totalIndex >= 0) {
+  const lengthIndex = columns.findIndex((c) => /الطول|length/i.test(c));
+  const widthIndex = columns.findIndex((c) => /العرض|width/i.test(c));
+  const depthIndex = columns.findIndex((c) => /العمق|depth/i.test(c));
+  const tripIndex = columns.findIndex((c) => /عدد الرحلات|trips count/i.test(c));
+  const loadIndex = columns.findIndex((c) => /حمولة الرحلة|load per trip/i.test(c));
+  if (totalIndex >= 0 && [lengthIndex, widthIndex, depthIndex].every((i) => i >= 0)) {
+    const dimensions = [lengthIndex, widthIndex, depthIndex].map((i) => n(row[i]));
+    next[totalIndex] = dimensions.every((value) => value !== undefined && value > 0)
+      ? roundQuantity((dimensions[0] ?? 0) * (dimensions[1] ?? 0) * (dimensions[2] ?? 0)) : "";
+  } else if (totalIndex >= 0 && tripIndex >= 0 && loadIndex >= 0) {
+    const trips = n(row[tripIndex]);
+    const capacity = n(row[loadIndex]);
+    next[totalIndex] = trips !== undefined && Number.isInteger(trips) && trips > 0 && capacity !== undefined && capacity > 0
+      ? roundQuantity(trips * capacity) : "";
+  } else if (qtyIndex >= 0 && unitIndex >= 0 && totalIndex >= 0) {
     const qty = n(row[qtyIndex]);
     const unit = n(row[unitIndex]);
     next[totalIndex] = qty !== undefined && unit !== undefined ? roundMoney(qty * unit) : "";

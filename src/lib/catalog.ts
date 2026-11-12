@@ -35,9 +35,12 @@ export const catalogTopics: readonly CatalogTopic[] = [
 
   { id: "warehouse-flow", category: "warehouse", label: "حركة المواد والمخزون", keywords: "stock warehouse material issue receipt transfer مخزن صرف", formIds: ["material-issue","material-receipt","stock-transfer"] },
   { id: "fleet-readiness", category: "fleet", label: "جاهزية المركبات والعهد", keywords: "vehicle inspection handover fuel شاحنة وقود", formIds: ["vehicle-handover","vehicle-inspection","fuel-request"] },
+  { id: "fleet-equipment", category: "fleet", label: "تشغيل المعدات والحفارات اليومي", keywords: "excavator equipment daily log engine hours fuel حفار معدات عداد ساعات خمول تشغيل وقود", formIds: ["equipment-daily-log"] },
   { id: "operations-trips", category: "operations", label: "الرحلات والتسليم", keywords: "trip cargo dispatch delivery journey نقل شحنات", formIds: ["trip-order","cargo-delivery","trip-report"] },
+  { id: "operations-hauling", category: "operations", label: "رحلات الترحيل وكميات القلابات", keywords: "haul truck trips disposal quarry load نقل ترحيل قلابات رحلات مرادم", formIds: ["hauling-daily-log"] },
   { id: "hse-incidents", category: "hse", label: "السلامة والبلاغات", keywords: "safety incident injury HSE إصابة حادث", formIds: ["incident-report"] },
   { id: "projects-delivery", category: "projects", label: "إنجاز المشاريع", keywords: "work completion project إنجاز", formIds: ["work-completion"] },
+  { id: "projects-daily", category: "projects", label: "الحفر والإنتاجية والتقدم اليومي", keywords: "excavation measurement progress productivity geometric volume حفر قياس متر مكعب مستخلص كميات يومية انتاجية", formIds: ["excavation-daily-measurement","project-daily-progress"] },
   { id: "it-access", category: "it", label: "صلاحيات تقنية المعلومات", keywords: "IT system access permission وصول حساب", formIds: ["it-access"] },
   { id: "legal-contracts", category: "legal", label: "العقود والمراجعات", keywords: "legal contracts review عقد", formIds: ["contract-review"] },
   { id: "admin-governance", category: "admin", label: "المراسلات والتفويضات", keywords: "memo meeting delegation decision قرار تكليف محضر مذكرة تفويض", formIds: ["internal-memo","meeting-minutes","delegation","administrative-decision"] },
