@@ -1,6 +1,6 @@
 import type React from "react";
 import { Link } from "@tanstack/react-router";
-import { Layers3, Workflow } from "lucide-react";
+import { Layers3 } from "lucide-react";
 import logo from "@/assets/alostool-logo.png.asset.json";
 
 export function Wordmark({ className = "h-[30mm]" }: { className?: string }) {
@@ -22,10 +22,6 @@ export function AppHeader() {
           <Link to="/" activeOptions={{ exact: true }} className="app-nav-link">
             <Layers3 size={17} aria-hidden="true" />
             <span>مكتبة النماذج</span>
-          </Link>
-          <Link to="/workflows" className="app-nav-link">
-            <Workflow size={17} aria-hidden="true" />
-            <span>مسارات المعاملات</span>
           </Link>
         </nav>
       </div>
