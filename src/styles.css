@@ -696,3 +696,90 @@
   .smart-table-delete { justify-items: start; }
   .smart-review, .smart-summary { padding: 12px; }
 }
+
+
+/* Consistent mobile-friendly independent entry for all 75 company templates. */
+.smart-editor-progress {
+  margin: 2px 0 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 190px);
+  align-items: center;
+  gap: 8px 18px;
+  padding: 13px 15px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--secondary);
+}
+.smart-editor-progress > div { display: grid; gap: 3px; min-width: 0; }
+.smart-editor-progress strong { color: var(--charcoal); font-size: 13px; }
+.smart-editor-progress span { font-size: 11px; line-height: 1.6; color: var(--muted-foreground); }
+.smart-editor-progress progress { width: 100%; height: 12px; accent-color: var(--gold); }
+.smart-editor-section.smart-editor-metadata { margin-bottom: 8px; }
+.smart-editor-section:where(details) {
+  margin: 10px 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  overflow: clip;
+  background: var(--card);
+}
+.smart-editor-section:where(details) > summary {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 14px 16px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--charcoal);
+}
+.smart-editor-section:where(details) > summary::-webkit-details-marker { display: none; }
+.smart-editor-section:where(details)[open] > summary { background: var(--secondary); border-bottom: 1px solid var(--border); }
+.smart-editor-section:where(details) > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.smart-section-number {
+  flex: 0 0 30px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  min-height: 30px;
+  border-radius: 8px;
+  font-size: 11px;
+  color: #745822;
+  background: #f9efda;
+}
+.smart-section-name { flex: 1; min-width: 0; line-height: 1.6; }
+.smart-section-progress { white-space: nowrap; color: var(--muted-foreground); font-size: 11px; font-weight: 600; }
+.smart-section-chevron { flex-shrink: 0; color: var(--muted-foreground); transform: rotate(-90deg); transition: transform 130ms ease; }
+.smart-editor-section:where(details)[open] .smart-section-chevron { transform: rotate(90deg); }
+.smart-editor-section:where(details) > .smart-editor-fields { padding: 16px; }
+.smart-editor-section:where(details) > .smart-editor-note { padding: 0 16px 14px; margin-top: 0; }
+.smart-editor .form-field select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.smart-editor .form-field select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.smart-editor .form-field input[readonly] { background: var(--secondary); font-weight: 700; }
+.smart-signoff-section { margin-top: 18px !important; }
+.smart-signoff-group { border-top: 1px solid var(--border); padding: 13px 16px; }
+.smart-signoff-group h4 { margin: 0 0 10px; font-weight: 750; font-size: 12px; }
+.smart-signoff-group .smart-editor-fields { padding: 0; }
+@media (max-width: 680px) {
+  .smart-editor-progress { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .smart-editor-section:where(details) > summary { padding: 12px; gap: 8px; }
+  .smart-editor-section:where(details) > .smart-editor-fields { padding: 12px; }
+  .smart-editor-section:where(details) > .smart-editor-note { padding: 0 12px 12px; }
+  .smart-editor .form-field select { min-height: 46px; font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .smart-section-chevron { transition: none; }
+}
