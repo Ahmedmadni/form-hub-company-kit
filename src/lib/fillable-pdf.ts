@@ -11,21 +11,33 @@ let fontCssCache: Promise<string> | null = null;
 /** Inline the brand font files so the captured page keeps Noto Kufi Arabic. */
 function brandFontCss() {
   fontCssCache ??= (async () => {
-    const css = await (await fetch(FONT_CSS)).text();
-    const urls = [...new Set([...css.matchAll(/url\((https:[^)]+)\)/g)].flatMap((m) => m[1] ? [m[1]] : []))];
-    let out = css;
-    await Promise.all(
-      urls.map(async (u) => {
-        const blob = await (await fetch(u)).blob();
-        const data = await new Promise<string>((res) => {
-          const r = new FileReader();
-          r.onload = () => res(r.result as string);
-          r.readAsDataURL(blob);
+    try {
+      // Never make PDF export depend indefinitely on Google's font endpoint.
+      // If offline, use the font already loaded by the application or browser.
+      const response = await fetch(FONT_CSS, { signal: AbortSignal.timeout(5500) });
+      if (response.ok === false) return "";
+      const css = await response.text();
+      const urls = [...new Set([...css.matchAll(/url\\((https:[^)]+)\\)/g)].flatMap((match) =>
+        match[1] ? [match[1]] : []))];
+      if (!urls.length) return css;
+      let embedded = css;
+      for (const url of urls) {
+        const font = await fetch(url, { signal: AbortSignal.timeout(5500) });
+        if (font.ok === false) return "";
+        const blob = await font.blob();
+        const data = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error("Unable to embed font"));
+          reader.onload = () => resolve(reader.result as string);
+          reader.readAsDataURL(blob);
         });
-        out = out.split(u).join(data);
-      }),
-    );
-    return out;
+        embedded = embedded.split(url).join(data);
+      }
+      return embedded;
+    } catch {
+      // A failed request must not leave PDF generation unusable forever.
+      return "";
+    }
   })();
   return fontCssCache;
 }
