@@ -57,6 +57,7 @@ def main() -> None:
     wait_for_server()
     errors = []
     console_errors = []
+    bad_responses = []
     with sync_playwright() as play:
         browser = play.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
         mobile = browser.new_page(
@@ -68,6 +69,7 @@ def main() -> None:
         )
         mobile.on("pageerror", lambda err: errors.append(str(err)))
         mobile.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
+        mobile.on("response", lambda response: bad_responses.append((response.status, response.url)) if response.status >= 400 else None)
         paths = [
             "subcontractor-certificate",
             "project-cost-variance",
@@ -161,6 +163,7 @@ def main() -> None:
                     print("PDF UI alerts:", mobile.locator('[role="alert"]').all_text_contents(), flush=True)
                     print("PDF button state:", mobile.get_by_role("button", name="تنزيل PDF لاستكماله إلكترونيًا").count(), flush=True)
                     print("PDF browser console errors:", repr(console_errors[-20:]), flush=True)
+                    print("PDF HTTP failures:", repr(bad_responses[-15:]), flush=True)
                     mobile.screenshot(path=str(OUT / "pdf_export_failure.png"), full_page=True)
                     raise
                 pdf_path = OUT / "subcontractor_export.pdf"
