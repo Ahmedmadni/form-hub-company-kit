@@ -92,7 +92,14 @@ def main() -> None:
                 assert inputs.count() >= 7
                 for index, value in enumerate(["حفر", "م³", "200", "20", "60", "50"]):
                     inputs.nth(index).fill(value)
-                assert inputs.nth(6).input_value() == "2000", "Incremental subcontractor amount not shown"
+                mobile.wait_for_timeout(450)
+                current = inputs.all_input_values()
+                if len(current) < 7 or current[6] != "2000":
+                    print("DIAGNOSTIC subcontractor input values:", repr(current), flush=True)
+                    print("DIAGNOSTIC column titles:", mobile.locator(".smart-editor .form-table").first.locator("th").all_text_contents(), flush=True)
+                    print("DIAGNOSTIC summaries:", mobile.locator(".smart-summary").all_text_contents(), flush=True)
+                    mobile.screenshot(path=str(OUT / "mobile_subcontractor_failure.png"), full_page=True)
+                assert len(current) >= 7 and current[6] == "2000", "Incremental subcontractor amount not shown"
                 assert inputs.nth(6).get_attribute("readonly") is not None
                 mobile.locator(".smart-summary").get_by_text("2000", exact=False).first.wait_for(timeout=10000)
                 mobile.screenshot(path=str(OUT / "mobile_subcontractor.png"), full_page=True)
