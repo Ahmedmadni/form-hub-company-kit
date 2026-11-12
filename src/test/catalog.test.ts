@@ -11,7 +11,7 @@ describe("Company library taxonomy and search", () => {
     const categoryIds = new Set(categories.map((category) => category.id));
     const taggedIds = catalogTopics.flatMap((topic) => [...topic.formIds]);
     expect(categories).toHaveLength(12);
-    expect(forms).toHaveLength(72);
+    expect(forms).toHaveLength(75);
     expect(new Set(taggedIds).size).toBe(forms.length);
     expect(taggedIds.length).toBe(forms.length);
     expect(catalogTopics.map((topic) => topic.id).length).toBe(new Set(catalogTopics.map((topic) => topic.id)).size);
@@ -48,12 +48,15 @@ describe("Company library taxonomy and search", () => {
     expect(filterCatalog({ query: "عداد ساعات حفار" }).map((form) => form.id)).toContain("equipment-daily-log");
     expect(filterCatalog({ query: "حفر قياس" }).map((form) => form.id)).toContain("excavation-daily-measurement");
     expect(filterCatalog({ query: "قلاب ترحيل" }).map((form) => form.id)).toContain("hauling-daily-log");
+    expect(filterCatalog({ query: "مستخلص مقاول" }).map((form) => form.id)).toContain("subcontractor-certificate");
+    expect(filterCatalog({ query: "حصر كميات" }).map((form) => form.id)).toContain("boq-quantity-survey");
+    expect(filterCatalog({ query: "موازنة انحراف" }).map((form) => form.id)).toContain("project-cost-variance");
     expect(filterCatalog({ query: "هذا الطلب غير موجود" })).toHaveLength(0);
   });
 
   it("combines category/topic/query filters without losing result order or mutating forms", () => {
     const all = filterCatalog({});
-    expect(all).toHaveLength(72);
+    expect(all).toHaveLength(75);
     const disciplinary = filterCatalog({ category: "hr", topic: "hr-disciplinary" });
     expect(disciplinary.map((form) => form.id).sort()).toEqual(
       ["written-warning", "disciplinary-hearing", "dismissal-review"].sort(),
@@ -62,7 +65,7 @@ describe("Company library taxonomy and search", () => {
     expect(filterCatalog({ category: "hr", topic: "hr-exit", query: "termination" }).length).toBeGreaterThan(0);
     expect(topicCount("hr-exit")).toBe(7);
     expect(bilingualHRCount()).toBe(23);
-    expect(filterCatalog({ sort: "name" })).toHaveLength(72);
+    expect(filterCatalog({ sort: "name" })).toHaveLength(75);
     const byCode = filterCatalog({ sort: "code" });
     expect(byCode.every((form, index) => index === 0 || byCode[index - 1]!.code.localeCompare(form.code, "en") <= 0)).toBe(true);
     expect(forms.map((form) => form.id)).toEqual(all.map((form) => form.id));

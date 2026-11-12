@@ -1,5 +1,6 @@
 import { additionalNumbering } from "@/lib/additional-forms";
 import { constructionNumbering } from "@/lib/construction-forms";
+import { projectFinanceNumbering } from "@/lib/project-finance-forms";
 export type AutoNumberedFormId = string;
 
 type NumberingConfig = {
@@ -76,6 +77,7 @@ const configs: Record<string, NumberingConfig> = {
   "delegation": { prefix: "ADM-DG", label: "رقم التفويض", labelEn: "Delegation No." },
   ...additionalNumbering,
   ...constructionNumbering,
+  ...projectFinanceNumbering,
   "service-request": { prefix: "ADM-SR", label: "رقم طلب الخدمة", labelEn: "Service Request No." },
 };
 

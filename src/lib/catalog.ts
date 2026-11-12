@@ -25,6 +25,8 @@ export const catalogTopics: readonly CatalogTopic[] = [
   { id: "finance-reconcile", category: "finance", label: "التسويات والمطابقات", keywords: "reconciliation settlement تسوية مورد", formIds: ["expense-settlement","vendor-reconciliation"] },
 
   { id: "finance-budget", category: "finance", label: "الميزانيات والإشعارات", keywords: "budget transfer debit credit note vat ميزانية مناقلة إشعار مدين دائن", formIds: ["budget-request","debit-credit-note"] },
+  { id: "finance-contractors", category: "finance", label: "مستخلصات مقاولي الباطن والتكاليف", keywords: "subcontractor interim certificate payment works claim مستخلص مقاول الباطن صرف مقاولي مقاولين", formIds: ["subcontractor-certificate"] },
+  { id: "finance-project-costs", category: "finance", label: "مراقبة موازنة المشاريع والانحرافات", keywords: "cost variance forecast budget actual commitments estimate completion EAC مراقبة تكاليف مشروع موازنة انحراف", formIds: ["project-cost-variance"] },
   { id: "purchase-demand", category: "procurement", label: "طلبات وأوامر الشراء", keywords: "purchase request order طلب أمر", formIds: ["purchase-request","purchase-order"] },
   { id: "purchase-tenders", category: "procurement", label: "العروض والمنافسات", keywords: "quotation tender bid rfq comparison عروض موردين ترسية", formIds: ["price-quotation","rfq","bid-comparison"] },
   { id: "purchase-receipt", category: "procurement", label: "الاستلام من الموردين", keywords: "goods receipt استلام مشتريات", formIds: ["goods-receipt","supplier-evaluation"] },
@@ -41,6 +43,7 @@ export const catalogTopics: readonly CatalogTopic[] = [
   { id: "hse-incidents", category: "hse", label: "السلامة والبلاغات", keywords: "safety incident injury HSE إصابة حادث", formIds: ["incident-report"] },
   { id: "projects-delivery", category: "projects", label: "إنجاز المشاريع", keywords: "work completion project إنجاز", formIds: ["work-completion"] },
   { id: "projects-daily", category: "projects", label: "الحفر والإنتاجية والتقدم اليومي", keywords: "excavation measurement progress productivity geometric volume حفر قياس متر مكعب مستخلص كميات يومية انتاجية", formIds: ["excavation-daily-measurement","project-daily-progress"] },
+  { id: "projects-quantities", category: "projects", label: "حصر الكميات وبنود العقد", keywords: "bill quantities measurement survey boq quantity مستخلص حصر كميات عقد القطاعات", formIds: ["boq-quantity-survey"] },
   { id: "it-access", category: "it", label: "صلاحيات تقنية المعلومات", keywords: "IT system access permission وصول حساب", formIds: ["it-access"] },
   { id: "legal-contracts", category: "legal", label: "العقود والمراجعات", keywords: "legal contracts review عقد", formIds: ["contract-review"] },
   { id: "admin-governance", category: "admin", label: "المراسلات والتفويضات", keywords: "memo meeting delegation decision قرار تكليف محضر مذكرة تفويض", formIds: ["internal-memo","meeting-minutes","delegation","administrative-decision"] },
