@@ -57,8 +57,8 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
   if (["asset-financial-assessment", "asset-sale-close"].includes(formId)) {
     calculate("book_value", ["original_cost", "accumulated_depreciation", "impairment"], (a, b, c) => a - b - c);
   }
-  if (formId === "asset-financial-assessment") calculate("expected_gain_loss", ["estimated_value", "book_value"], (value, book) => value - book);
-  if (formId === "asset-sale-close") calculate("gain_loss", ["net_proceeds", "book_value"], (a, b) => a - b);
+  if (formId === "asset-financial-assessment") calculate("expected_gain_loss", ["estimated_market_value", "book_value"], (value, book) => value - book);
+  if (formId === "asset-sale-close") calculate("gain_loss", ["net_sale_proceeds", "book_value"], (a, b) => a - b);
   if (formId === "asset-maintenance") calculate("total", ["parts", "labor"], (a, b) => a + b);
   if (formId === "asset-acquisition") calculate("capitalized_cost", ["purchase_price", "transport", "installation", "other_direct"], (a, b, c, d) => a + b + c + d);
 
@@ -169,7 +169,7 @@ export function completeItemRow(columns: readonly string[], row: readonly string
     const spent = n(row[spentIdx]);
     const requested = n(row[requestedIdx]);
     next[balanceIndex] = current !== undefined && spent !== undefined && requested !== undefined
-      ? roundMoney(current - spent + requested)
+      ? roundMoney(current - spent - requested)
       : "";
   }
   return next;
