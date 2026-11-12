@@ -82,14 +82,10 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
         <thead><tr><th>#</th>{cols.map((col) => <th key={col}>{col}</th>)}{screenEditor && <th>إجراء</th>}</tr></thead>
         <tbody>{visibleRows.map((row, i) => {
           const rowIndex = tableStart + i;
-          const qtyIndex = cols.findIndex((col) => /الكمية|quantity|qty/i.test(col));
-          const priceIndex = cols.findIndex((col) => /سعر الوحدة|السعر التقديري|unit price|estimated price/i.test(col));
           return <tr key={rowIndex}>
             <td data-column="رقم البند">{rowIndex + 1}</td>
             {cols.map((col, columnIndex) => {
-              const computed = columnIndex === calculatedColumn
-                && String(row[qtyIndex] ?? "").trim() !== ""
-                && String(row[priceIndex] ?? "").trim() !== "";
+              const computed = columnIndex === calculatedColumn;
               return <td key={columnIndex} data-column={col}><span className={tableMoneyColumn(col) ? "sar-table-cell" : ""}>
                 {tableMoneyColumn(col) && <span className="sar-symbol" aria-hidden="true">{SAR_SYMBOL}</span>}
                 <input aria-label={col + " — صف " + (rowIndex + 1)}
@@ -164,13 +160,26 @@ function FormEditor() {
   const set = (name: string, value: unknown) => { setValues((s) => ({ ...s, [name]: value })); setReviewRequested(false); };
   const calculated = useMemo(() => deriveFormValues(form.id, values), [form.id, values]);
   const effectiveValues = { ...values, ...calculated };
-  const guided = ["payment-request", "purchase-request", "purchase-order", "price-quotation", "budget-request", "debit-credit-note"].includes(form.id);
+  const constructionIds = ["equipment-daily-log", "excavation-daily-measurement", "hauling-daily-log", "project-daily-progress"];
+  const construction = constructionIds.includes(form.id);
+  const guided = construction || ["payment-request", "purchase-request", "purchase-order", "price-quotation", "budget-request", "debit-credit-note"].includes(form.id);
   const reviewIssues = useMemo(() => guided ? reviewStandaloneForm(form.id, values) : [], [form.id, guided, values]);
   const summaryFields = form.id === "payment-request" ? ["amount"] :
     form.id === "purchase-request" ? ["estimated_total"] :
     ["purchase-order", "price-quotation"].includes(form.id) ? ["subtotal", "vat_amount", "total"] :
     form.id === "budget-request" ? ["budget_total"] :
-    form.id === "debit-credit-note" ? ["note_net", "note_vat", "note_total"] : [];
+    form.id === "debit-credit-note" ? ["note_net", "note_vat", "note_total"] :
+    form.id === "equipment-daily-log" ? ["engine_hours", "productive_hours", "fuel_cost", "operating_cost", "productivity_m3_per_hour", "unit_cost"] :
+    form.id === "excavation-daily-measurement" ? ["geometric_volume_m3", "estimated_work_value"] :
+    form.id === "hauling-daily-log" ? ["total_trips", "estimated_haul_volume_m3", "estimated_haul_cost"] :
+    form.id === "project-daily-progress" ? ["cumulative_completed", "remaining_quantity", "completion_percent", "estimated_completed_value", "daily_cost_per_unit"] : [];
+  const summaryUnits: Readonly<Record<string, string>> = {
+    engine_hours: "ساعة", productive_hours: "ساعة", productivity_m3_per_hour: "م³/ساعة",
+    geometric_volume_m3: "م³", estimated_haul_volume_m3: "م³", total_trips: "رحلة",
+    cumulative_completed: form.id === "project-daily-progress" ? String(values["unit"] || "وحدة") : "وحدة",
+    remaining_quantity: form.id === "project-daily-progress" ? String(values["unit"] || "وحدة") : "وحدة",
+    completion_percent: "%",
+  };
   const english = form.category === "hr" && language === "en";
   const autoNumbered = isAutoNumberedForm(form.id);
   const numberConfig = numberingConfig(form.id);
@@ -314,7 +323,7 @@ function FormEditor() {
     ...(form.id === "final-settlement" ? continuousSections : contentBlocks),
     ...(form.signatures.length ? [<div className="form-signatures" key="signatures">{form.signatures.map((name, index) => <Signature key={name} name={name} index={index + 1} values={values} set={set} english={english} />)}</div>] : []),
     ...approvalSections.map((section, i) => <div key={section.title}>
-      {i === 0 && <SectionBar number={contentSections.length + 1} title={english ? "Review and Approval" : "المراجعة والاعتماد"} />}
+      {i === 0 && <SectionBar number={contentSections.length + 1} title={construction ? "توثيق التقرير (اختياري، دون إحالة موظفين)" : english ? "Review and Approval" : "المراجعة والاعتماد"} />}
       <section className="form-approval" data-section-title={section.title}><h3><span>{i + 1}</span>{section.title}</h3><div className="form-grid">{section.fields.map((field) => <Field key={field.name} field={{ ...field, readOnly: isDerivedField(form.id, field.name) }} values={effectiveValues} set={set} english={english} />)}</div></section>
     </div>),
     ...(form.notice && !contentSections.some((section) => section.note === form.notice) ? [<p className="form-notice" key="notice">{form.notice}</p>] : []),
@@ -414,10 +423,12 @@ function FormEditor() {
         <div className="smart-summary-values">
           {summaryFields.map((name) => {
             const label = form.sections.flatMap((section) => section.fields).find((field) => field.name === name)?.label ?? name;
-            return <div key={name}><span>{label}</span><strong dir="ltr">{String(effectiveValues[name] ?? "—")} {SAR_SYMBOL}</strong></div>;
+            return <div key={name}><span>{label}</span><strong dir="ltr">{String(effectiveValues[name] ?? "—")} {summaryUnits[name] ?? SAR_SYMBOL}</strong></div>;
           })}
         </div>
-        <p>نسبة الضريبة لا تُفترض تلقائيًا؛ حدد النسبة المنطبقة على المعاملة قبل اعتماد المستند.</p>
+        <p>{construction
+          ? "هذه مؤشرات تشغيلية وتقديرية؛ لا تُعتمد أرقام الحفر والترحيل ككميات مستخلص تلقائيًا. المراجع المكتوبة اختيارية ولا تربط السجلات بين الأجهزة."
+          : "نسبة الضريبة لا تُفترض تلقائيًا؛ حدد النسبة المنطبقة على المعاملة قبل اعتماد المستند."}</p>
       </div>}
       {reviewRequested && <div className="smart-review" role="status" aria-live="polite">
         <h3>مراجعة البيانات قبل إصدار المستند</h3>
