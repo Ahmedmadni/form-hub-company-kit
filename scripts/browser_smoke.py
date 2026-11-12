@@ -84,7 +84,9 @@ def main() -> None:
             # Wait for hydration or fills can change pixels but not application state.
             mobile.wait_for_function("""() => {
                 const input = document.querySelector('.smart-editor input');
-                return !!input && Object.keys(input).some(key => key.startsWith('__reactFiber
+                return Boolean(input) && Object.keys(input).some(key => key.startsWith('__reactFiber'));
+            }""", timeout=60000)
+            mobile.wait_for_timeout(200)
             assert mobile.locator(".smart-editor").is_visible(), form_id
             assert mobile.locator(".document-sheet").count() >= 1, form_id
             assert mobile.locator(".smart-editor-progress").count() == 1, form_id
