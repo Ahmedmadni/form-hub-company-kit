@@ -14,6 +14,7 @@ import { isAutoNumberedForm, numberingConfig, reserveDocumentNumber } from "@/li
 import { paginateDocumentBlocks } from "@/lib/document-pagination";
 import { previewScale, previewFootprint, type PreviewMode } from "@/lib/document-preview";
 import { hasExportableTable } from "@/lib/form-excel-export";
+import { normalizeFormValues, restoreDraftValues, sectionEntryCounts } from "@/lib/form-entry";
 import { rememberDocumentNumber } from "@/lib/document-linkage";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
@@ -37,13 +38,25 @@ type FieldProps = { field: FormField; values: Values; set: (name: string, value:
 function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader = false, screenEditor = false, tableStart = 0, tableEnd }: FieldProps) {
   const controlGroupId = useId();
   const value = values[f.name] ?? f.defaultValue;
+  if (screenEditor && f.type === "select" && (f.options?.length ?? 0) >= 7) {
+    return <label className="form-field form-field-full">
+      <span>{english ? (f.labelEn ?? f.label) : f.label}</span>
+      <select aria-label={english ? (f.labelEn ?? f.label) : f.label}
+        value={typeof value === "string" ? value : ""}
+        onChange={(event) => set(f.name, event.target.value)}>
+        <option value="">{english ? "Choose an option" : "اختر من القائمة…"}</option>
+        {(f.options ?? []).map((option, index) =>
+          <option key={option} value={option}>{english ? (f.optionsEn?.[index] ?? option) : option}</option>)}
+      </select>
+    </label>;
+  }
   if (f.type === "panels") return <div className={`form-field ${f.full ? "form-field-full" : ""} structured-panels`}>
     {f.entries?.map((item) => <div className="structured-panel" key={item.label}><h3>{item.label}</h3><div className="form-grid">{item.fields.map((field) => <Field key={field.name} field={field} values={values} set={set} english={english} screenEditor={screenEditor} />)}</div></div>)}
   </div>;
   if (f.type === "structured-table") return <div className="form-field form-field-full"><table className="form-table structured-table"><colgroup><col className="structured-index-column" /><col className="structured-label-column" /><col /><col /></colgroup>{!hideTableHeader && <thead><tr><th>#</th>{f.columns?.map((label) => <th key={label}>{label}</th>)}</tr></thead>}<tbody>
     {f.entries?.map((item, i) => item.heading ? <tr className="structured-total" key={item.label}><td colSpan={4}>{item.label}</td></tr> : <tr className={item.total ? "structured-total" : undefined} key={item.label}>
       <td>{item.total ? "" : rowOffset + (f.entries?.slice(0, i).filter((row) => !row.heading && !row.total).length ?? 0) + 1}</td><td>{item.label}</td>
-      {item.fields.map((field) => <td key={field.name}><Field field={field} values={values} set={set} english={english} /></td>)}
+      {item.fields.map((field) => <td key={field.name}><Field field={field} values={values} set={set} english={english} screenEditor={screenEditor} /></td>)}
       {item.fields.length === 1 && <td />}
     </tr>)}
   </tbody></table></div>;
@@ -174,13 +187,20 @@ function FormEditor() {
     update();
     return () => observer.disconnect();
   }, []);
-  const calculated = useMemo(() => deriveFormValues(form.id, values), [form.id, values]);
-  const effectiveValues = { ...values, ...calculated };
+  const normalizedValues = useMemo(() => normalizeFormValues(form, values), [form, values]);
+  const calculated = useMemo(() => deriveFormValues(form.id, normalizedValues), [form.id, normalizedValues]);
+  const effectiveValues = { ...normalizedValues, ...calculated };
   const constructionIds = ["equipment-daily-log", "excavation-daily-measurement", "hauling-daily-log", "project-daily-progress"];
   const construction = constructionIds.includes(form.id);
   const financeProjects = ["subcontractor-certificate", "boq-quantity-survey", "project-cost-variance"].includes(form.id);
-  const guided = construction || financeProjects || ["payment-request", "purchase-request", "purchase-order", "price-quotation", "budget-request", "debit-credit-note"].includes(form.id);
-  const reviewIssues = useMemo(() => guided ? reviewStandaloneForm(form.id, values) : [], [form.id, guided, values]);
+  // Every catalogue template has a responsive editor, not only the first 13.
+  const guided = true;
+  // Detailed validation exists only for these specialised templates; don't
+  // incorrectly report all other templates as fully validated.
+  const reviewAvailable = construction || financeProjects ||
+    ["payment-request", "purchase-request", "purchase-order", "price-quotation", "budget-request", "debit-credit-note"].includes(form.id);
+  const reviewIssues = useMemo(() => reviewAvailable ? reviewStandaloneForm(form.id, normalizedValues) : [],
+    [form.id, reviewAvailable, normalizedValues]);
   const summaryFields = form.id === "payment-request" ? ["amount"] :
     form.id === "purchase-request" ? ["estimated_total"] :
     ["purchase-order", "price-quotation"].includes(form.id) ? ["subtotal", "vat_amount", "total"] :
@@ -209,6 +229,26 @@ function FormEditor() {
   // Every template is an independent printable document. No assigned role or
   // workflow stage is required to fill in or export a form.
   const visibleSections = form.sections;
+  // The administrative decision uses a bespoke bilingual letter rather than
+  // generic section rendering. Only expose fields actually on that letter.
+  const adminDecisionFields = new Set([
+    "employee_name", "employee_name_en", "employee_id", "assigned_position",
+    "assigned_position_en", "supervisor", "supervisor_en", "effective_date",
+    "decision_ceo_name", "decision_ceo_capacity", "decision_ceo_signature",
+  ]);
+  const editorSections = form.sections.map((section) => ({
+    ...section,
+    fields: form.id === "administrative-decision"
+      ? section.fields.filter((field) => adminDecisionFields.has(field.name))
+      : section.fields,
+  })).filter((section) => section.fields.length > 0);
+  const entrySections = editorSections.filter((section) => !section.approval);
+  const optionalSignoffs = editorSections.filter((section) => section.approval);
+  const populatedSections = [...entrySections, ...optionalSignoffs];
+  const entryCounts = populatedSections.reduce((totals, section) => {
+    const count = sectionEntryCounts(form.id, section, normalizedValues);
+    return { entered: totals.entered + count.entered, total: totals.total + count.total };
+  }, { entered: 0, total: 0 });
   const measureRef = useRef<HTMLDivElement>(null);
   const [pageBlocks, setPageBlocks] = useState<number[][]>([]);
   const [layoutReady, setLayoutReady] = useState(false);
@@ -225,7 +265,7 @@ function FormEditor() {
   const draftKey = `form-hub-company-kit:manual-draft:${form.id}`;
   const saveDraft = () => {
     try {
-      window.localStorage.setItem(draftKey, JSON.stringify({ values, savedAt: new Date().toISOString() }));
+      window.localStorage.setItem(draftKey, JSON.stringify({ values: normalizedValues, savedAt: new Date().toISOString() }));
       setDraftMessage("حُفظت المسودة على هذا المتصفح فقط. لا تستخدم الحفظ المحلي للبيانات الحساسة على جهاز مشترك.");
     } catch {
       setDraftMessage("تعذر حفظ المسودة محليًا. يمكنك تنزيل نسخة PDF.");
@@ -237,8 +277,8 @@ function FormEditor() {
       if (!raw) { setDraftMessage("لا توجد مسودة محفوظة لهذا النموذج على هذا المتصفح."); return; }
       const saved = JSON.parse(raw) as { values?: Values };
       if (!saved.values || typeof saved.values !== "object" || Array.isArray(saved.values)) throw new Error("Invalid draft");
-      setValues(saved.values);
-      setDraftMessage("تم استرجاع المسودة المحلية.");
+      setValues((current) => restoreDraftValues(form, saved.values!, current));
+      setDraftMessage("استُعيدت بيانات المسودة بعد فحصها، وأُعيد حساب الإجماليات مع الاحتفاظ برقم المستند الحالي بدل إعادة استخدام رقم قديم.");
     } catch {
       setDraftMessage("تعذر استرجاع المسودة. قد تكون البيانات المحفوظة تالفة.");
     }
@@ -252,7 +292,7 @@ function FormEditor() {
     const sheets = sheetsRef.current;
     if (!sheets || busy || !layoutReady) return;
     setBusy(true); setError("");
-    if (guided && reviewIssues.length) setReviewRequested(true);
+    if (reviewAvailable && reviewIssues.length) setReviewRequested(true);
     // A scaled preview changes getBoundingClientRect(). Disable its transform
     // throughout PDF capture so all AcroForm fields align with the true A4 page.
     sheets.classList.add("pdf-export-unscaled");
@@ -428,10 +468,10 @@ function FormEditor() {
         </AlertDialog>
         <Button variant="outline" onClick={saveDraft}><Save />حفظ مسودة محلية</Button>
         <Button variant="outline" onClick={loadDraft}><FolderOpen />استرجاع المسودة</Button>
-        {guided && <Button variant="outline" onClick={() => setReviewRequested(true)}><ClipboardCheck />مراجعة البيانات</Button>}
+        {reviewAvailable && <Button variant="outline" onClick={() => setReviewRequested(true)}><ClipboardCheck />مراجعة البيانات</Button>}
         {hasTable && <Button variant="outline" disabled={busy} onClick={downloadExcel} title="تصدير جدول البنود مع الإجماليات إلى Excel دون إرسال البيانات للخادم"><FileSpreadsheet />تنزيل Excel للبنود</Button>}
         <Button variant="outline" disabled={busy || !layoutReady} onClick={download}><FileDown />{busy ? "جارٍ التجهيز..." : "تنزيل PDF لاستكماله إلكترونيًا"}</Button>
-        <Button size="icon" disabled={!layoutReady} title="طباعة" aria-label="طباعة" onClick={() => { if (guided && reviewIssues.length) setReviewRequested(true); window.print(); }}><Printer /></Button>
+        <Button size="icon" disabled={!layoutReady} title="طباعة" aria-label="طباعة" onClick={() => { if (reviewAvailable && reviewIssues.length) setReviewRequested(true); window.print(); }}><Printer /></Button>
       </div>
       {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
       {draftMessage && <p role="status" className="w-full text-xs text-muted-foreground">{draftMessage}</p>}
@@ -440,27 +480,66 @@ function FormEditor() {
       <div className="smart-editor-heading">
         <div>
           <h2>تعبئة النموذج</h2>
-          <p>أدخل البيانات هنا، وستظهر تلقائيًا على الورقة الرسمية أدناه. لا توجد إحالة إلكترونية أو سلسلة موظفين.</p>
+          <p>اختر القسم وأدخل البيانات هنا. ستظهر فورًا في ورقة A4 الرسمية بالأسفل، دون تمرير طلبات أو موافقات إلكترونية بين الموظفين.</p>
         </div>
         <a href="#a4-preview" className="smart-preview-link"><FileDown size={16} /> معاينة الورقة</a>
       </div>
-      <div className="smart-editor-section">
+      <div className="smart-editor-progress">
+        <div><strong>الحقول المدخلة: {entryCounts.entered} من {entryCounts.total}</strong>
+          <span>مؤشر تنظيم فقط؛ الحقول قد تكون اختيارية، وليس فحصًا لصحة المستند أو اعتمادًا له</span>
+        </div>
+        <progress max={Math.max(entryCounts.total, 1)} value={entryCounts.entered}
+          aria-label="الحقول التي تم إدخال بيانات فيها" />
+      </div>
+      <div className="smart-editor-section smart-editor-metadata">
         <h3>بيانات المستند</h3>
         <div className="smart-editor-fields">
           <Field field={{ name: "request_date", label: "تاريخ إعداد المستند", type: "date" }} values={effectiveValues} set={set} screenEditor />
-          <div className="smart-reference"><span>الرقم المرجعي — محلي فقط</span><strong dir="ltr">{String(values["request_number"] ?? "—")}</strong></div>
+          <div className="smart-reference"><span>الرقم المرجعي — محلي لهذا المتصفح فقط</span>
+            <strong dir="ltr">{String(values["request_number"] ?? "—")}</strong></div>
         </div>
       </div>
-      {form.sections.filter((section) => !section.approval).map((section, index) =>
-        <div className="smart-editor-section" key={section.title + index}>
-          <h3><span>{String(index + 1).padStart(2, "0")}</span> {section.title}</h3>
+      {entrySections.map((section, index) => {
+        const count = sectionEntryCounts(form.id, section, normalizedValues);
+        return <details className="smart-editor-section" key={section.title + index} open={index === 0}>
+          <summary><span className="smart-section-number">{String(index + 1).padStart(2, "0")}</span>
+            <span className="smart-section-name">{section.title}</span>
+            <span className="smart-section-progress">{count.entered} / {count.total}</span>
+            <ChevronLeft aria-hidden="true" size={18} className="smart-section-chevron" />
+          </summary>
           <div className="smart-editor-fields">
             {section.fields.map((field) => <Field key={field.name} field={prepareField(field)} values={effectiveValues} set={set} screenEditor />)}
           </div>
+          {section.supportingDocuments && <p className="smart-editor-note">
+            تحديد أنواع المرفقات لا يرفع ملفات فعليًا؛ سجل مرجع المستندات ثم احتفظ بالنسخ الأصلية بصورة آمنة.
+          </p>}
           {section.note && <p className="smart-editor-note">{section.note}</p>}
+        </details>;
+      })}
+      {(optionalSignoffs.length > 0 || form.signatures.length > 0) && <details className="smart-editor-section smart-signoff-section">
+        <summary><span className="smart-section-number"><Info size={16} /></span>
+          <span className="smart-section-name">بيانات التوثيق والتوقيع (اختيارية)</span>
+          <ChevronLeft aria-hidden="true" size={18} className="smart-section-chevron" />
+        </summary>
+        <p className="smart-editor-note">هذه خانات توثيق ورقية داخل المستند؛ لا تُرسل لأي موظف ولا تشترط موافقة إلكترونية لإعداد النموذج أو طباعته.</p>
+        {form.signatures.map((name, index) => <div className="smart-signoff-group" key={name + index}>
+          <h4>{name}</h4>
+          <div className="smart-editor-fields">
+            <Field field={{ name: "sign_" + (index + 1) + "_name", label: "اسم الموقّع", type: "text" }} values={effectiveValues} set={set} screenEditor />
+            <Field field={{ name: "sign_" + (index + 1) + "_capacity", label: "الصفة", type: "text" }} values={effectiveValues} set={set} screenEditor />
+            <Field field={{ name: "sign_" + (index + 1) + "_signature", label: "نص التوقيع", type: "text" }} values={effectiveValues} set={set} screenEditor />
+            <Field field={{ name: "sign_" + (index + 1) + "_date", label: "تاريخ التوثيق", type: "date" }} values={effectiveValues} set={set} screenEditor />
+          </div>
         </div>)}
+        {optionalSignoffs.map((section, index) => <div className="smart-signoff-group" key={section.title + index}>
+          <h4>{section.title}</h4>
+          <div className="smart-editor-fields">
+            {section.fields.map((field) => <Field key={field.name} field={prepareField(field)} values={effectiveValues} set={set} screenEditor />)}
+          </div>
+        </div>)}
+      </details>}
       {!!summaryFields.length && <div className="smart-summary">
-        <h3>ملخص القيم</h3>
+        <h3>ملخص القيم المحسوبة</h3>
         <div className="smart-summary-values">
           {summaryFields.map((name) => {
             const label = form.sections.flatMap((section) => section.fields).find((field) => field.name === name)?.label ?? name;
@@ -468,15 +547,15 @@ function FormEditor() {
           })}
         </div>
         <p>{financeProjects
-          ? "هذا تقرير حسابي من بيانات أدخلها المستخدم، ولا يمثل مستخلصًا معتمدًا أو إثبات صرف أو قيدًا في دفتر الأستاذ. تحقق من المستندات، وفصل الالتزامات عن الفعليات وتجنب احتساب الحسميات مرتين."
+          ? "هذا تقرير حسابي ولا يمثل مستخلصًا معتمدًا أو أمر صرف أو قيدًا محاسبيًا. تحقق من المستندات، وفصل الالتزامات عن الفعليات وتجنب تكرار الحسميات."
           : construction
-            ? "هذه مؤشرات تشغيلية وتقديرية؛ لا تُعتمد أرقام الحفر والترحيل ككميات مستخلص تلقائيًا. المراجع المكتوبة اختيارية ولا تربط السجلات بين الأجهزة."
-            : "نسبة الضريبة لا تُفترض تلقائيًا؛ حدد النسبة المنطبقة على المعاملة قبل اعتماد المستند."}</p>
+            ? "هذه مؤشرات تشغيلية تقديرية وليست كميات مستخلص معتمدة تلقائيًا. المراجع النصية لا تربط السجلات بين الأجهزة."
+            : "المبالغ المحسوبة تحتاج مراجعة المستندات ونسبة الضريبة المنطبقة قبل إصدار المستند."}</p>
       </div>}
-      {reviewRequested && <div className="smart-review" role="status" aria-live="polite">
+      {reviewRequested && reviewAvailable && <div className="smart-review" role="status" aria-live="polite">
         <h3>مراجعة البيانات قبل إصدار المستند</h3>
         {reviewIssues.length === 0
-          ? <p>لم تظهر ملاحظات في الفحوص البرمجية المتاحة. هذا لا يعد موافقة مالية أو ضريبية نهائية.</p>
+          ? <p>لم تظهر ملاحظات ضمن القواعد الآلية المحددة لهذا النموذج. هذا لا يعد موافقة مالية أو ضريبية نهائية.</p>
           : <>
             <p>توجد {reviewIssues.filter((issue) => issue.severity === "error").length} ملاحظة استكمال و{reviewIssues.filter((issue) => issue.severity === "warning").length} تنبيه. يمكنك تنزيل مسودة PDF رغم الملاحظات.</p>
             <ul>{reviewIssues.map((issue) => <li key={issue.code} data-severity={issue.severity}>{issue.message}</li>)}</ul>
