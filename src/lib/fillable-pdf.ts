@@ -4,6 +4,8 @@ import { getPdfFieldState } from "@/lib/pdf-field-state";
 
 const A4 = { w: 595.28, h: 841.89 };
 const CAPTURE = "pdf-capture";
+// A broken branded image must not abort otherwise valid A4 PDF generation.
+const TRANSPARENT_IMAGE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScRr6QAAAABJRU5ErkJggg==";
 const FONT_CSS =
   "https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;600;700&display=swap";
 let fontCssCache: Promise<string> | null = null;
@@ -87,7 +89,7 @@ export async function buildFillablePdfBytes(sheet: HTMLElement, filename: string
         const r = el.getBoundingClientRect();
         return { x: (r.left - box.left) * sx, y: A4.h - (r.bottom - box.top) * sy, width: r.width * sx, height: r.height * sy };
       };
-      const img = await toJpeg(sheetPage, { fontEmbedCSS, width: box.width, height: box.height, style: { margin: "0", transform: "none", boxShadow: "none" }, quality: 0.9, pixelRatio: pages.length > 1 ? 1.8 : 2.3, backgroundColor: getComputedStyle(sheetPage).backgroundColor });
+      const img = await toJpeg(sheetPage, { fontEmbedCSS, width: box.width, height: box.height, style: { margin: "0", transform: "none", boxShadow: "none" }, quality: 0.9, pixelRatio: pages.length > 1 ? 1.8 : 2.3, imagePlaceholder: TRANSPARENT_IMAGE, backgroundColor: getComputedStyle(sheetPage).backgroundColor });
       const page = pdf.addPage([A4.w, A4.h]);
       const jpg = await pdf.embedJpg(img);
       page.drawImage(jpg, { x: 0, y: 0, width: A4.w, height: A4.h });
