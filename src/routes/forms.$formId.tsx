@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowRight, ChevronLeft, FileDown, FolderOpen, Info, Plus, Printer, RotateCcw, Save, Trash2, ClipboardCheck } from "lucide-react";
+import { ArrowRight, ChevronLeft, FileDown, FileSpreadsheet, FolderOpen, Info, Plus, Printer, RotateCcw, Save, Trash2, ClipboardCheck } from "lucide-react";
 import { categories, getForm, type FormField, type FormSection } from "@/lib/forms";
 import { AppHeader, Wordmark } from "@/components/Brand";
 import { AdministrativeDecision } from "@/components/AdministrativeDecision";
@@ -12,6 +12,7 @@ import { deriveFormValues, isDerivedField, isMoneyField, tableMoneyColumn, compl
 import { reviewStandaloneForm } from "@/lib/form-validation";
 import { isAutoNumberedForm, numberingConfig, reserveDocumentNumber } from "@/lib/document-numbering";
 import { paginateDocumentBlocks } from "@/lib/document-pagination";
+import { hasExportableTable } from "@/lib/form-excel-export";
 import { rememberDocumentNumber } from "@/lib/document-linkage";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
@@ -69,6 +70,7 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
       ? rawRows as string[][]
       : Array.from({ length: screenEditor ? 2 : (f.rows ?? 5) }, () => cols.map(() => ""));
     const computedColumns = calculatedTableColumns(cols);
+    const wideTable = cols.length >= 6;
     const visibleRows = allRows.slice(tableStart, tableEnd ?? allRows.length);
     const updateCell = (rowIndex: number, colIndex: number, cellValue: string) => {
       const next = allRows.map((row) => [...row]);
@@ -78,7 +80,7 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
       set(f.name, next);
     };
     return <div className={"form-field form-field-full" + (screenEditor ? " smart-table" : "")}>
-      <div className="smart-table-scroll"><table className="form-table">
+      <div className="smart-table-scroll"><table className={"form-table" + (wideTable ? " form-table-wide" : "")}>
         <thead><tr><th>#</th>{cols.map((col) => <th key={col}>{col}</th>)}{screenEditor && <th>إجراء</th>}</tr></thead>
         <tbody>{visibleRows.map((row, i) => {
           const rowIndex = tableStart + i;
@@ -91,7 +93,7 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
                 <input aria-label={col + " — صف " + (rowIndex + 1)}
                   data-field={f.name + "_r" + (rowIndex + 1) + "_c" + (columnIndex + 1)}
                   value={String(row[columnIndex] ?? "")} readOnly={computed}
-                  inputMode={/كمية|سعر|قيمة|إجمالي|المطلوب|المعتمد|المصروف|qty|quantity|price|amount|total/i.test(col) ? "decimal" : undefined}
+                  inputMode={/الكمية|كمية|سعر|قيمة|إجمالي|المطلوب|المعتمد|المصروف|تراكم|التزامات|الفعلي|الطول|العرض|العمق|انحراف|موازنة|qty|quantity|price|amount|total/i.test(col) ? "decimal" : undefined}
                   onChange={(event) => updateCell(rowIndex, columnIndex, event.target.value)} />
               </span></td>;
             })}
@@ -156,6 +158,7 @@ function FormEditor() {
   const sheetsRef = useRef<HTMLDivElement>(null);
   const numberReservationRef = useRef<{ formId: string; number: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const hasTable = hasExportableTable(form);
   const [error, setError] = useState("");
   const set = (name: string, value: unknown) => { setValues((s) => ({ ...s, [name]: value })); setReviewRequested(false); };
   const calculated = useMemo(() => deriveFormValues(form.id, values), [form.id, values]);
@@ -248,6 +251,18 @@ function FormEditor() {
       await exportFillablePdf(sheets, `${form.title}_${form.code}_${String(effectiveValues["request_number"] ?? values["request_number"] ?? "draft")}.pdf`);
     } catch (e) {
       console.error(e); setError("تعذّر إنشاء ملف PDF، حاول مرة أخرى.");
+    } finally { setBusy(false); }
+  };
+  const downloadExcel = async () => {
+    if (busy || !hasTable) return;
+    setBusy(true); setError("");
+    try {
+      // No network call, login, file upload or database.
+      const { downloadFormXlsx } = await import("@/lib/form-excel-export");
+      downloadFormXlsx(form, effectiveValues, form.code + "_" + String(effectiveValues["request_number"] ?? "draft") + ".xlsx");
+    } catch (error) {
+      console.error(error);
+      setError("تعذر إنشاء ملف Excel، تحقق من المساحة المتاحة وأعد المحاولة.");
     } finally { setBusy(false); }
   };
   const renderSection = (section: FormSection, si: number) => <section className="form-section" data-section-title={section.title} key={section.title}>
@@ -396,6 +411,7 @@ function FormEditor() {
         <Button variant="outline" onClick={saveDraft}><Save />حفظ مسودة محلية</Button>
         <Button variant="outline" onClick={loadDraft}><FolderOpen />استرجاع المسودة</Button>
         {guided && <Button variant="outline" onClick={() => setReviewRequested(true)}><ClipboardCheck />مراجعة البيانات</Button>}
+        {hasTable && <Button variant="outline" disabled={busy} onClick={downloadExcel} title="تصدير جدول البنود مع الإجماليات إلى Excel دون إرسال البيانات للخادم"><FileSpreadsheet />تنزيل Excel للبنود</Button>}
         <Button variant="outline" disabled={busy || !layoutReady} onClick={download}><FileDown />{busy ? "جارٍ التجهيز..." : "تنزيل PDF لاستكماله إلكترونيًا"}</Button>
         <Button size="icon" disabled={!layoutReady} title="طباعة" aria-label="طباعة" onClick={() => { if (guided && reviewIssues.length) setReviewRequested(true); window.print(); }}><Printer /></Button>
       </div>
@@ -457,7 +473,9 @@ function FormEditor() {
       }}><option value="">انتقل إلى قسم…</option>{visibleSections.map((section, index) => <option key={section.title} value={section.title}>{index + 1}. {section.title}</option>)}</select>
       <span>{layoutReady ? `${pages.length} ${english ? "pages" : "صفحات"}` : "جارٍ ترتيب الصفحات…"}</span>
     </nav>
-    <div className="no-print form-mobile-hint">{guided ? "استخدم نموذج التعبئة الميسرة بالأعلى؛ الورقة التالية للمعاينة والطباعة." : "يمكنك تمرير الورقة أفقيًا على الهاتف لمراجعة جميع الحقول."}</div>
+    <div className="no-print form-mobile-hint">{guided
+      ? "املأ البيانات بسهولة من الأعلى؛ هذه معاينة ورقة A4 بالمقاس الحقيقي. مررها أفقيًا للتكبير البصري دون التأثير على الطباعة."
+      : "معاينة A4 بالمقاس الحقيقي؛ مرر أفقيًا على الهاتف لقراءة جميع الأعمدة. الطباعة وPDF يحتفظان بتنسيق الورقة."}</div>
     <div className="form-workspace" id="a4-preview"><div ref={sheetsRef} dir={english ? "ltr" : "rtl"} lang={english ? "en" : "ar"} className={`form-pages ${form.id === "final-settlement" ? "settlement-document" : ""}`} key={form.id}>
       {pages.map((indices, pageIndex) => <div data-pdf-page className="print-sheet document-sheet" key={pageIndex}>
         <header className="document-header">
