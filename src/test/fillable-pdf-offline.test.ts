@@ -31,12 +31,12 @@ describe("PDF font network outage fallback", () => {
     // missing company logo (it would cover the A4 letterhead).
     const placeholder = vi.mocked(toJpeg).mock.calls[0]?.[1]?.imagePlaceholder;
     expect(placeholder).toMatch(/^data:image\/png;base64,/);
-    const bytes = Buffer.from(String(placeholder).split(",")[1] ?? "", "base64");
-    expect(bytes.readUInt8(25)).toBe(6); // PNG RGBA
-    const idat = bytes.indexOf(Buffer.from("IDAT"));
+    const pngBytes = Buffer.from(String(placeholder).split(",")[1] ?? "", "base64");
+    expect(pngBytes.readUInt8(25)).toBe(6); // PNG RGBA
+    const idat = pngBytes.indexOf(Buffer.from("IDAT"));
     expect(idat).toBeGreaterThan(0);
-    const size = bytes.readUInt32BE(idat - 4);
-    const raw = inflateSync(bytes.subarray(idat + 4, idat + 4 + size));
+    const size = pngBytes.readUInt32BE(idat - 4);
+    const raw = inflateSync(pngBytes.subarray(idat + 4, idat + 4 + size));
     expect(raw[4]).toBe(0); // fully transparent alpha
 
   });
