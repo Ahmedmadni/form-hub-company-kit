@@ -27,6 +27,6 @@ jobs:
       # are tracked and resolved separately. The full `bun run lint`
       # command remains available for formatting clean-up.
       - name: Lint (code rules)
-        run: bunx eslint . --rule "prettier/prettier: off"
+        run: 'bunx eslint . --rule "prettier/prettier: off"'
       - name: Build
         run: bun run build
