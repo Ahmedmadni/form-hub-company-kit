@@ -10,14 +10,14 @@ export interface ReviewIssue {
 const read = (values: FormInputValues, name: string): string => String(values[name] ?? "").trim();
 const parse = (value: string): number | undefined => {
   const normalized = normalizeNumericText(value).replace(/,/g, "");
-  if (!/^-?\\d+(\\.\\d+)?$/.test(normalized)) return undefined;
+  if (!/^-?\d+(\.\d+)?$/.test(normalized)) return undefined;
   const result = Number(normalized);
   return Number.isFinite(result) ? result : undefined;
 };
 
 export function isValidSaudiIban(value: string): boolean {
-  const iban = value.toUpperCase().replace(/\\s+/g, "");
-  if (!/^SA\\d{2}[A-Z0-9]{20}$/.test(iban)) return false;
+  const iban = value.toUpperCase().replace(/\s+/g, "");
+  if (!/^SA\d{2}[A-Z0-9]{20}$/.test(iban)) return false;
   const rearranged = iban.slice(4) + iban.slice(0, 4);
   let remainder = 0;
   for (const char of rearranged) {
