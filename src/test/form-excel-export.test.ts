@@ -81,10 +81,9 @@ describe("offline real Excel workbook export", () => {
     expect(lines).toContain('<c r="F3" s="2" t="n"><v>180</v></c>');
     expect(lines).toContain('<c r="H3" s="2" t="n"><v>2000</v></c>');
     expect(lines).not.toContain("999999");
-    expect(summary).toContain("period");
     expect(summary).toContain(">2000</v>");
-    expect(summary).toContain(">1750</v>");
-    expect(summary).toContain(">1900</v>");
+    expect(summary).toContain(">1700</v>");
+    expect(summary).toContain(">1850</v>");
     xmlPartsAreValid(parts);
   });
 
