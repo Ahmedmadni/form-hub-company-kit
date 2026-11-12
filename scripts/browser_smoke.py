@@ -93,7 +93,7 @@ def main() -> None:
                 for index, value in enumerate(["حفر", "م³", "200", "20", "60", "50"]):
                     inputs.nth(index).fill(value)
                 mobile.wait_for_timeout(450)
-                current = inputs.all_input_values()
+                current = [inputs.nth(i).input_value() for i in range(inputs.count())]
                 if len(current) < 7 or current[6] != "2000":
                     print("DIAGNOSTIC subcontractor input values:", repr(current), flush=True)
                     print("DIAGNOSTIC column titles:", mobile.locator(".smart-editor .form-table").first.locator("th").all_text_contents(), flush=True)
