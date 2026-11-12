@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { PDFDocument } from "pdf-lib";
+import { toJpeg } from "html-to-image";
+import { inflateSync } from "node:zlib";
 import { buildFillablePdfBytes } from "@/lib/fillable-pdf";
 
 vi.mock("html-to-image", () => ({
@@ -25,5 +27,17 @@ describe("PDF font network outage fallback", () => {
     expect(pdf.getForm().getFieldMaybe("net_amount")).toBeUndefined();
     expect(root.classList.contains("pdf-capture")).toBe(false);
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+    // Prevent returning a fully opaque red image as a replacement for a
+    // missing company logo (it would cover the A4 letterhead).
+    const placeholder = vi.mocked(toJpeg).mock.calls[0]?.[1]?.imagePlaceholder;
+    expect(placeholder).toMatch(/^data:image\/png;base64,/);
+    const bytes = Buffer.from(String(placeholder).split(",")[1] ?? "", "base64");
+    expect(bytes.readUInt8(25)).toBe(6); // PNG RGBA
+    const idat = bytes.indexOf(Buffer.from("IDAT"));
+    expect(idat).toBeGreaterThan(0);
+    const size = bytes.readUInt32BE(idat - 4);
+    const raw = inflateSync(bytes.subarray(idat + 4, idat + 4 + size));
+    expect(raw[4]).toBe(0); // fully transparent alpha
+
   });
 });
