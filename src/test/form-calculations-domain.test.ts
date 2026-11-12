@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deriveFormValues, isDerivedField, isMoneyField, completeItemRow, SAR_SYMBOL } from "@/lib/form-calculations";
+import { deriveFormValues, isDerivedField, isMoneyField, completeItemRow, calculatedTableColumn, normalizeNumericText, SAR_SYMBOL } from "@/lib/form-calculations";
 import type { FormField } from "@/lib/forms";
 
 describe("domain calculations", () => {
@@ -94,6 +94,29 @@ describe("domain calculations", () => {
     expect(isDerivedField("debit-credit-note", "note_total")).toBe(true);
   });
 
+
+
+  it("recalculates estimated purchase values and invoice note line amounts", () => {
+    const request = ["الصنف", "الوحدة", "الكمية", "السعر التقديري", "الإجمالي"];
+    expect(calculatedTableColumn(request)).toBe(4);
+    expect(completeItemRow(request, ["متر مكعب", "م3", "3", "120.5", ""])[4]).toBe("361.5");
+    expect(completeItemRow(["الوصف", "الكمية", "سعر الوحدة", "القيمة"], ["فاتورة", "2", "25", ""])[3]).toBe("50");
+    expect(completeItemRow(request, ["متر مكعب", "م3", "3", "", "800"])[4]).toBe("");
+  });
+
+  it("avoids presenting a partial budget or invoice note as the full total", () => {
+    expect(deriveFormValues("budget-request", { budget_lines: [
+      ["A", "1000", "200", "200", ""], ["B", "500", "100", "", ""],
+    ] })["budget_total"]).toBeUndefined();
+    expect(deriveFormValues("debit-credit-note", { note_lines: [
+      ["مرتجع", "1", "100", "100"], ["تعديل سعر", "", "", ""],
+    ], note_vat_rate: "15" })["note_total"]).toBeUndefined();
+  });
+
+  it("recognizes Arabic digits and decimal separators in financial inputs", () => {
+    expect(normalizeNumericText("١٬٢٣٤٫٥")).toBe("1234.5");
+    expect(deriveFormValues("cash-advance", { amount: "١٢٠٠", installments: "٦" })["installment_amount"]).toBe("200");
+  });
 
   it("uses the Saudi Riyal sign code for explicit monetary fields", () => {
     const field: FormField = { name: "total_wage", label: "إجمالي الأجر (ر.س)", type: "number", monetary: true };

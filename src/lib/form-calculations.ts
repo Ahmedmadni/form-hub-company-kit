@@ -24,8 +24,18 @@ export function isMoneyField(field: FormField): boolean {
   return /\(ر\.س\)|\(SAR\)|أجر |أجرة|راتب|مبلغ|تكلفة|قيمة (?!مئوية)|حصيلة|تعويضات|حسميات/.test(field.label) || monetaryNames.has(field.name);
 }
 
+/** Normalize Arabic and Persian digits without treating ordinary text as numbers. */
+export function normalizeNumericText(value: string): string {
+  return value
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x660))
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x6f0))
+    .replace(/٫/g, ".")
+    .replace(/٬/g, "");
+}
+
 const n = (value: unknown): number | undefined => {
-  const text = typeof value === "string" || typeof value === "number" ? String(value).trim().replace(/,/g, "") : "";
+  const text = typeof value === "string" || typeof value === "number"
+    ? normalizeNumericText(String(value).trim()).replace(/,/g, "") : "";
   if (!text || !/^-?\d+(\.\d+)?$/.test(text)) return undefined;
   const parsed = Number(text);
   return Number.isFinite(parsed) ? parsed : undefined;
@@ -100,20 +110,22 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
   if (formId === "budget-request") {
     const rows = input["budget_lines"];
     if (Array.isArray(rows)) {
-      const requested = rows
-        .filter((row): row is string[] => Array.isArray(row) && String(row[0] ?? "").trim() !== "" && n(row[3]) !== undefined)
-        .reduce((sum, row) => sum + (n(row[3]) ?? 0), 0);
-      if (requested > 0) result["budget_total"] = roundMoney(requested);
+      const nonempty = rows.filter((row): row is string[] =>
+        Array.isArray(row) && row.some((cell) => String(cell ?? "").trim() !== ""));
+      if (nonempty.length && nonempty.every((row) => String(row[0] ?? "").trim() && n(row[3]) !== undefined)) {
+        result["budget_total"] = roundMoney(nonempty.reduce((sum, row) => sum + (n(row[3]) ?? 0), 0));
+      }
     }
   }
 
   if (formId === "debit-credit-note") {
     const rows = input["note_lines"];
     if (Array.isArray(rows)) {
-      const net = rows
-        .filter((row): row is string[] => Array.isArray(row) && String(row[0] ?? "").trim() !== "" && n(row[3]) !== undefined)
-        .reduce((sum, row) => sum + (n(row[3]) ?? 0), 0);
-      if (net !== 0) result["note_net"] = roundMoney(net);
+      const nonempty = rows.filter((row): row is string[] =>
+        Array.isArray(row) && row.some((cell) => String(cell ?? "").trim() !== ""));
+      if (nonempty.length && nonempty.every((row) => String(row[0] ?? "").trim() && n(row[3]) !== undefined)) {
+        result["note_net"] = roundMoney(nonempty.reduce((sum, row) => sum + (n(row[3]) ?? 0), 0));
+      }
     }
     const net = get("note_net");
     const vatRate = get("note_vat_rate");
@@ -157,11 +169,18 @@ export function isDerivedField(formId: string, name: string): boolean {
 export function tableMoneyColumn(label: string): boolean {
   return /سعر|الإجمالي|قيمة|المبلغ|price|amount|total/i.test(label) && !/نسبة|%|rate/i.test(label);
 }
-/** Recalculate row total only when quantity and unit price are present. */
+/** A total is calculated only after both quantity and price are entered. */
+export function calculatedTableColumn(columns: readonly string[]): number {
+  const qtyIndex = columns.findIndex((c) => /الكمية|quantity|qty/i.test(c));
+  const unitIndex = columns.findIndex((c) => /سعر الوحدة|السعر التقديري|unit price|estimated price/i.test(c));
+  const totalIndex = columns.findIndex((c) => /الإجمالي|^القيمة$|^amount$|^total$/i.test(c));
+  return qtyIndex >= 0 && unitIndex >= 0 ? totalIndex : -1;
+}
+
 export function completeItemRow(columns: readonly string[], row: readonly string[]): string[] {
   const qtyIndex = columns.findIndex((c) => /الكمية|quantity|qty/i.test(c));
-  const unitIndex = columns.findIndex((c) => /سعر الوحدة|unit price/i.test(c));
-  const totalIndex = columns.findIndex((c) => /الإجمالي|total/i.test(c));
+  const unitIndex = columns.findIndex((c) => /سعر الوحدة|السعر التقديري|unit price|estimated price/i.test(c));
+  const totalIndex = calculatedTableColumn(columns);
   const next = [...row];
   if (qtyIndex >= 0 && unitIndex >= 0 && totalIndex >= 0) {
     const qty = n(row[qtyIndex]);
