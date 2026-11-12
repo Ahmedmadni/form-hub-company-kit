@@ -5,7 +5,7 @@ import { getPdfFieldState } from "@/lib/pdf-field-state";
 const A4 = { w: 595.28, h: 841.89 };
 const CAPTURE = "pdf-capture";
 // A broken branded image must not abort otherwise valid A4 PDF generation.
-const TRANSPARENT_IMAGE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScRr6QAAAABJRU5ErkJggg==";
+const TRANSPARENT_IMAGE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==";
 const FONT_CSS =
   "https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;600;700&display=swap";
 let fontCssCache: Promise<string> | null = null;
