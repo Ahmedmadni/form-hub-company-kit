@@ -117,17 +117,28 @@ def main() -> None:
             if index % 15 == 0:
                 print("AUDIT", index + 1, "/", len(ids), form_id, "pages", dims["pages"], flush=True)
 
+        # Preserve the full-catalog results before the more expensive stress tests.
+        (ARTIFACTS / "all_75_a4_audit.json").write_text(
+            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        initial_issues = [(form["id"], item) for form in report["forms"]
+            for item in form["measurements"]
+            if item["blockOverflow"] or item["oversizedBlocks"] or item["horizontalOverflowTables"]]
+        print("AUDIT all 75 baseline complete; layout problems:", len(initial_issues),
+              "examples:", repr(initial_issues[:8]), flush=True)
+
         # Stress test reusing real editor controls, not injecting React state.
         # 30 table rows is the documented editor limit; pagination must retain
         # every row on paper without clipping the A4 body or table columns.
         for form_id in ["subcontractor-certificate", "project-cost-variance", "boq-quantity-survey", "purchase-order"]:
             page.goto(BASE + "/forms/" + form_id, wait_until="domcontentloaded", timeout=45000)
-            page.locator(".smart-editor .form-table").first.wait_for(timeout=30000)
+            page.locator(".smart-editor").wait_for(timeout=30000)
+            page.locator(".smart-editor details").evaluate_all("(nodes) => nodes.forEach(n => n.open = true)")
+            page.locator(".smart-editor .form-table").first.wait_for(state="visible", timeout=30000)
             page.wait_for_function("""() => {
                 const input = document.querySelector('.smart-editor .form-table input');
                 return !!input && Object.keys(input).some(key => key.startsWith('__reactFiber'));
             }""", timeout=30000)
-            page.locator(".smart-editor details").evaluate_all("(nodes) => nodes.forEach(n => n.open = true)")
             add = page.get_by_role("button", name="إضافة بند").first
             for _ in range(28):
                 add.click()
