@@ -4,6 +4,8 @@ import { getPdfFieldState } from "@/lib/pdf-field-state";
 
 const A4 = { w: 595.28, h: 841.89 };
 const CAPTURE = "pdf-capture";
+// A broken branded image must not abort otherwise valid A4 PDF generation.
+const TRANSPARENT_IMAGE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==";
 const FONT_CSS =
   "https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;600;700&display=swap";
 let fontCssCache: Promise<string> | null = null;
@@ -11,21 +13,36 @@ let fontCssCache: Promise<string> | null = null;
 /** Inline the brand font files so the captured page keeps Noto Kufi Arabic. */
 function brandFontCss() {
   fontCssCache ??= (async () => {
-    const css = await (await fetch(FONT_CSS)).text();
-    const urls = [...new Set([...css.matchAll(/url\((https:[^)]+)\)/g)].flatMap((m) => m[1] ? [m[1]] : []))];
-    let out = css;
-    await Promise.all(
-      urls.map(async (u) => {
-        const blob = await (await fetch(u)).blob();
-        const data = await new Promise<string>((res) => {
-          const r = new FileReader();
-          r.onload = () => res(r.result as string);
-          r.readAsDataURL(blob);
+    try {
+      // Never make PDF export depend indefinitely on Google's font endpoint.
+      // If offline, use the font already loaded by the application or browser.
+      const response = await fetch(FONT_CSS, { signal: AbortSignal.timeout(5500) });
+      if (response.ok === false) return "";
+      const css = await response.text();
+      const urls = [...new Set([...css.matchAll(/url\\((https:[^)]+)\\)/g)].flatMap((match) =>
+        match[1] ? [match[1]] : []))];
+      if (!urls.length) return css;
+      // Resolve font subsets concurrently: sequential requests can keep the
+      // PDF button busy for minutes on a weak connection.
+      const replacements = await Promise.all(urls.map(async (url) => {
+        const font = await fetch(url, { signal: AbortSignal.timeout(5500) });
+        if (font.ok === false) throw new Error("Unable to fetch font asset");
+        const blob = await font.blob();
+        const data = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error("Unable to embed font"));
+          reader.onload = () => resolve(reader.result as string);
+          reader.readAsDataURL(blob);
         });
-        out = out.split(u).join(data);
-      }),
-    );
-    return out;
+        return { url, data };
+      }));
+      let embedded = css;
+      for (const { url, data } of replacements) embedded = embedded.split(url).join(data);
+      return embedded;
+    } catch {
+      // A failed request must not leave PDF generation unusable forever.
+      return "";
+    }
   })();
   return fontCssCache;
 }
@@ -72,7 +89,7 @@ export async function buildFillablePdfBytes(sheet: HTMLElement, filename: string
         const r = el.getBoundingClientRect();
         return { x: (r.left - box.left) * sx, y: A4.h - (r.bottom - box.top) * sy, width: r.width * sx, height: r.height * sy };
       };
-      const img = await toJpeg(sheetPage, { fontEmbedCSS, width: box.width, height: box.height, style: { margin: "0", transform: "none", boxShadow: "none" }, quality: 0.92, pixelRatio: 2.5, backgroundColor: getComputedStyle(sheetPage).backgroundColor });
+      const img = await toJpeg(sheetPage, { fontEmbedCSS, width: box.width, height: box.height, style: { margin: "0", transform: "none", boxShadow: "none" }, quality: 0.9, pixelRatio: pages.length > 1 ? 1.8 : 2.3, imagePlaceholder: TRANSPARENT_IMAGE, backgroundColor: getComputedStyle(sheetPage).backgroundColor });
       const page = pdf.addPage([A4.w, A4.h]);
       const jpg = await pdf.embedJpg(img);
       page.drawImage(jpg, { x: 0, y: 0, width: A4.w, height: A4.h });
