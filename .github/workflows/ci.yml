@@ -35,7 +35,7 @@ jobs:
     needs: verify
     # Playwright 1.56 Chromium is supported on Ubuntu 24.04, not rolling latest 26.04.
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -46,7 +46,7 @@ jobs:
       - name: Install project dependencies
         run: bun install --frozen-lockfile
       - name: Check Python smoke script syntax
-        run: python -m py_compile scripts/browser_smoke.py
+        run: python -m py_compile scripts/browser_smoke.py scripts/browser_all_forms.py
       - name: Install Chromium and PDF parser
         run: |
           python -m pip install --break-system-packages playwright==1.56.0 pypdf==6.1.1
@@ -57,6 +57,8 @@ jobs:
           echo $! > /tmp/form-hub-vite.pid
       - name: Browser smoke – mobile, desktop, real Excel and fillable A4 PDF
         run: python scripts/browser_smoke.py
+      - name: Audit all 75 forms and four long 30-row A4 tables
+        run: python scripts/browser_all_forms.py
       - name: Print server logs on failure
         if: failure()
         run: tail -n 120 /tmp/form-hub-vite.log || true
