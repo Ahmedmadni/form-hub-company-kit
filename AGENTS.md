@@ -21,3 +21,4 @@
 - Choice controls use per-renderer group names while retaining stable PDF field identifiers. Why: hidden pagination measurements must not uncheck the visible document's radio choices.
 - Form editors are keyed by form ID and section navigation targets only visible sheets. Why: entries must not carry into another template, and hidden measurements must not receive navigation.
 - Catalog organization supports departments and functional topics using the same filtered results. Why: alternate grouping must not change search results or domain definitions.
+- Project finance cross-document review uses explicitly imported, validated browser-only JSON references and session-only transfer audits; stable project/contract/item/unit identities gate transfer. Why: independent forms cannot infer shared accounting truth from local document numbers or descriptions.
