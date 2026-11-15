@@ -308,7 +308,18 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
     required("boq_measurement_ref", "مرجع قياس الكميات");
     const detail = rows("items");
     if (!detail.length) add("subcontract-lines", "أدخل بند أعمال واحدًا على الأقل", "items");
+    // Without a BOQ item identifier column a repeated description may be
+    // legitimate; warn about accidental duplicates rather than rejecting them.
+    const repeatedSubcontract = new Set<string>();
     detail.forEach((line, index) => {
+      const description = String(line[0] ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("ar");
+      const unit = String(line[1] ?? "").trim();
+      const signature = description + "|" + unit;
+      if (description && repeatedSubcontract.has(signature)) {
+        add("subcontract-duplicate:" + index, "وصف ووحدة البند في السطر " + (index + 1) +
+          " مكرران؛ تأكد من عدم تكرار احتساب نفس أعمال العقد", "items", "warning");
+      }
+      if (description) repeatedSubcontract.add(signature);
       if (!String(line[0] ?? "").trim()) add("subcontract-item:" + index, "اسم بند الأعمال مطلوب في السطر " + (index + 1), "items");
       if (!String(line[1] ?? "").trim()) add("subcontract-unit:" + index, "وحدة القياس مطلوبة في السطر " + (index + 1), "items");
       const contract = parse(String(line[2] ?? ""));
@@ -365,7 +376,15 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
     positive("contract_quantity", "كمية العقد");
     const detail = rows("items");
     if (!detail.length) add("boq-lines", "أضف قطاع قياس واحدًا على الأقل", "items");
+    const repeatedSectors = new Set<string>();
     detail.forEach((line, index) => {
+      const sector = String(line[0] ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("ar");
+      if (sector && repeatedSectors.has(sector)) {
+        add("boq-duplicate-sector:" + index,
+          "القطاع في السطر " + (index + 1) + " مكرر؛ تحقق من عدم تكرار القياس لنفس الموضع",
+          "items", "warning");
+      }
+      if (sector) repeatedSectors.add(sector);
       if (!String(line[0] ?? "").trim()) add("boq-sector:" + index, "أدخل القطاع للسطر " + (index + 1), "items");
       for (const column of [1, 2]) {
         const quantity = parse(String(line[column] ?? ""));
@@ -393,9 +412,25 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
     required("report_date", "تاريخ التقرير");
     required("cutoff_date", "تاريخ قطع التكلفة");
     required("budget_version", "نسخة الموازنة");
+    // Dates are ISO YYYY-MM-DD from the standalone local date controls.
+    const reportDate = read(values, "report_date");
+    const cutoffDate = read(values, "cutoff_date");
+    if (/^\d{4}-\d{2}-\d{2}$/.test(reportDate) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(cutoffDate) && cutoffDate > reportDate) {
+      add("cost-cutoff-after-report", "تاريخ قطع التكاليف بعد تاريخ إعداد التقرير؛ راجع فترة التقرير ومصادر البيانات",
+        "cutoff_date", "warning");
+    }
     const detail = rows("items");
     if (!detail.length) add("cost-lines", "أدخل بند تكلفة واحدًا على الأقل", "items");
+    const repeatedCostLines = new Set<string>();
     detail.forEach((line, index) => {
+      const label = String(line[0] ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("ar");
+      if (label && repeatedCostLines.has(label)) {
+        add("cost-duplicate:" + index,
+          "اسم بند التكلفة في السطر " + (index + 1) +
+          " مكرر؛ تحقق من أن التقرير لا يحتسب نفس مركز التكلفة مرتين", "items", "warning");
+      }
+      if (label) repeatedCostLines.add(label);
       if (!String(line[0] ?? "").trim()) add("cost-label:" + index, "بند التكلفة غير معروف في السطر " + (index + 1), "items");
       for (const column of [1, 2, 3, 4]) {
         const amount = parse(String(line[column] ?? ""));
