@@ -135,20 +135,21 @@ def main() -> None:
                 assert inputs.nth(6).get_attribute("readonly") is not None
                 mobile.locator(".smart-summary").get_by_text("2000", exact=False).first.wait_for(timeout=10000)
                 # Focused mobile row editor must preserve the table and A4 output.
-                mobile.get_by_role("button", name="تحرير بند واحد").click()
+                primary_table = mobile.locator(".smart-editor .smart-table").first
+                primary_table.get_by_role("button", name="تحرير بند واحد").click()
                 assert mobile.locator(".smart-editor .form-table").first.locator("tbody tr").count() == 1
-                assert mobile.locator(".smart-row-stepper select").input_value() == "0"
-                mobile.get_by_role("button", name="البند التالي").click()
-                assert mobile.locator(".smart-row-stepper select").input_value() == "1"
-                mobile.get_by_role("button", name="البند السابق").click()
-                assert mobile.locator(".smart-row-stepper select").input_value() == "0"
-                mobile.get_by_role("button", name="نسخ البند 1").click()
-                assert mobile.locator(".smart-row-stepper select option").count() == 3
-                assert mobile.locator(".smart-row-stepper select").input_value() == "1"
+                assert primary_table.locator(".smart-row-stepper select").input_value() == "0"
+                primary_table.get_by_role("button", name="البند التالي").click()
+                assert primary_table.locator(".smart-row-stepper select").input_value() == "1"
+                primary_table.get_by_role("button", name="البند السابق").click()
+                assert primary_table.locator(".smart-row-stepper select").input_value() == "0"
+                primary_table.get_by_role("button", name="نسخ البند 1").click()
+                assert primary_table.locator(".smart-row-stepper select option").count() == 3
+                assert primary_table.locator(".smart-row-stepper select").input_value() == "1"
                 assert mobile.locator(".smart-editor .form-table").first.locator("tbody tr input").nth(6).input_value() == "2000"
-                mobile.get_by_role("button", name="حذف البند 2").click()
-                assert mobile.locator(".smart-row-stepper select option").count() == 2
-                mobile.get_by_role("button", name="عرض جميع البنود").click()
+                primary_table.get_by_role("button", name="حذف البند 2").click()
+                assert primary_table.locator(".smart-row-stepper select option").count() == 2
+                primary_table.get_by_role("button", name="عرض جميع البنود").click()
                 assert mobile.locator(".smart-editor .form-table").first.locator("tbody tr").count() == 2
                 mobile.screenshot(path=str(OUT / "mobile_subcontractor.png"), full_page=True)
                 # Every table must create a real XLSX ZIP with a numeric computed amount.
@@ -203,6 +204,11 @@ def main() -> None:
                 """, timeout=5000)
                 first_table.locator('input[data-table-row="0"][data-table-col="5"]').press("Tab")
                 mobile.wait_for_function("""() =>
+                    document.activeElement?.getAttribute('data-table-row') === '0' &&
+                    document.activeElement?.getAttribute('data-table-col') === '7'
+                """, timeout=5000)
+                first_table.locator('input[data-table-row="0"][data-table-col="7"]').press("Tab")
+                mobile.wait_for_function("""() =>
                     document.activeElement?.getAttribute('data-table-row') === '1' &&
                     document.activeElement?.getAttribute('data-table-col') === '0'
                 """, timeout=5000)
@@ -226,7 +232,7 @@ def main() -> None:
                 """, timeout=10000)
                 assert first_table.locator('input[data-table-row="1"][data-table-col="6"]').input_value() == "6"
                 # Append a new row with reordered headings; do not overwrite existing rows.
-                mobile.get_by_role("button", name="لصق بنود من Excel").click()
+                primary_table.get_by_role("button", name="لصق بنود من Excel").click()
                 header = "الوحدة\tالبند / وصف العمل\tسعر الوحدة (ر.س)\tالكمية التراكمية الموثقة\tالكمية السابقة الموثقة\tكمية العقد"
                 new_line = "م³\tنقل جديد\t5\t10\t0\t100"
                 mobile.get_by_role("textbox", name="بيانات البنود المنسوخة من Excel").fill("حفر إضافي\tم³\t100\t0\t25\t-5")

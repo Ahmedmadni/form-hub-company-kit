@@ -38,7 +38,7 @@ export function ProjectReferenceReview({ formId, values, onTransfer }: { formId:
       setConfirmed(false);
     } catch (e) { setMessage(e instanceof Error ? e.message : "تعذر قراءة الملف"); }
   };
-  return <section className="no-print smart-editor" dir="rtl" aria-label="مراجعة المراجع التعاقدية والمستندية">
+  return <section className="no-print reference-review" dir="rtl" aria-label="مراجعة المراجع التعاقدية والمستندية">
     <h2 className="text-lg font-semibold">مراجعة المراجع التعاقدية والمستندية</h2>
     <p className="my-2 text-sm text-muted-foreground">مراجعة استرشادية في المتصفح، لا تعتمد المستند ولا تمنع الطباعة. لا تُرفع الملفات ولا تُحفظ المراجع تلقائيًا. لا يمكن إثبات التكرار بين أجهزة مختلفة بلا مصدر مشترك. صحة الملف وأصالته تحتاج الرجوع إلى المستند الأصلي؛ البصمة تكشف تغيير المحتوى دون تحديثها فقط.</p>
     <div className="flex flex-wrap gap-2">
@@ -60,7 +60,7 @@ export function ProjectReferenceReview({ formId, values, onTransfer }: { formId:
           <option value="">اختر حصرًا مستوردًا…</option>{sources.filter(s => s.formId === "boq-quantity-survey").map(s => <option key={s.checksum} value={s.checksum}>{String(s.values["request_number"] || "حصر")} / {String(s.values["boq_item_ref"] || "بند مفقود")}</option>)}
         </select></label>
         <label className="form-field"><span>بند المستخلص المستهدف</span><select aria-label="بند المستخلص المستهدف" value={row} onChange={e => { setRow(Number(e.target.value)); setConfirmed(false); }}>
-          {(Array.isArray(values["items"]) ? values["items"] : []).filter(r => Array.isArray(r) && r.some(c => String(c).trim())).map((r: string[], i: number) => <option key={i} value={i}>{i + 1}. {r[7] || "رقم BOQ مفقود"} — {r[1]}</option>)}
+          {(Array.isArray(values["items"]) ? values["items"] : []).map((r: string[], i: number) => Array.isArray(r) && r.some(c => String(c).trim()) ? <option key={i} value={i}>{i + 1}. {r[7] || "رقم BOQ مفقود"} — {r[1]}</option> : null)}
         </select></label>
       </div>
       {transferError && <p role="alert" className="text-sm text-destructive">{transferError}</p>}
@@ -84,3 +84,4 @@ export function ProjectReferenceReview({ formId, values, onTransfer }: { formId:
     </div>
   </section>;
 }
+

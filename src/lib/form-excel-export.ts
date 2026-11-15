@@ -154,7 +154,10 @@ export function buildFormXlsxBytes(form: FormDef, input: Readonly<Record<string,
     if (!known.has(key)) summary.push([cell(key), cell(value, true)]);
   }
   sheets.push({ name: sanitizeName("بيانات النموذج", names), rows: details, widths: [47, 59] });
-  tables.forEach(({ field, section }, index) => {
+  // Keep the accounting table and summary in their established positions;
+  // documentary reference tables follow as separate sheets.
+  const orderedTables = [...tables].sort((a, b) => Number(b.field.name === "items") - Number(a.field.name === "items"));
+  orderedTables.forEach(({ field, section }, index) => {
     const columns = field.columns ?? [], raw = input[field.name];
     const lines = (Array.isArray(raw) ? raw : [])
       .filter((values): values is string[] => Array.isArray(values) && values.some((value) => String(value ?? "").trim()))
@@ -166,12 +169,15 @@ export function buildFormXlsxBytes(form: FormDef, input: Readonly<Record<string,
     ]));
     if (!lines.length) rows.push([cell("لا توجد بنود مدخلة")]);
     sheets.push({
-      name: sanitizeName(tables.length === 1 ? "البنود" : "بنود " + (index + 1), names),
+      name: sanitizeName(field.name === "items" ? "البنود" : field.label, names),
       rows, widths: [7, ...columns.map((column, ci) =>
         ci === 0 && columns.length < 6 ? 37 : Math.max(18, Math.min(column.length * 0.7, 35)))],
     });
   });
-  if (summary.length > 3) sheets.push({ name: sanitizeName("الملخص الحسابي", names), rows: summary, widths: [53, 50] });
+  if (summary.length > 3) {
+    const summarySheet = { name: sanitizeName("الملخص الحسابي", names), rows: summary, widths: [53, 50] };
+    sheets.splice(orderedTables.some(({ field }) => field.name === "items") ? 2 : sheets.length, 0, summarySheet);
+  }
 
   const prefix = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const contentTypes = prefix + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
@@ -215,3 +221,4 @@ export function downloadFormXlsx(form: FormDef, values: Readonly<Record<string, 
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
 }
+

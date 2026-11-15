@@ -168,6 +168,22 @@ export function reviewProjectReferences(formId: string, current: Values, sources
       if (!detail.length) add("cost-sum-unknown:" + i + c, "بند " + text(item[0]) + " / " + category + ": تعذر التحقق من المطابقة — تفصيل المصدر مفقود", "unknown");
       else if (detail.every(r => num(r[5]) !== undefined)) equalNumber("cost-sum:" + i + c, "بند " + text(item[0]) + " / " + category + " مقابل تفصيل المصدر", item[c + 2], String(detail.reduce((sum, r) => sum + (num(r[5]) ?? 0), 0)));
     }));
+    for (const [i, certificate] of compatible.filter(s => s.formId === "subcontractor-certificate").entries()) {
+      const ids = [certificate.values["request_number"], certificate.values["tax_invoice_ref"]].map(text).filter(Boolean);
+      if (!ids.length) {
+        add("certificate-id-unknown:" + i, "المستخلص المستورد بلا رقم مستند أو فاتورة؛ تعذر ربطه بمصادر التكلفة", "unknown");
+        continue;
+      }
+      const linked = entries.filter(r => ids.includes(text(r[2])));
+      if (!linked.length) {
+        add("certificate-cost-unlinked:" + i, "المستخلص " + ids[0] + ": تعذر التحقق من إدراجه ضمن التكلفة — لا يوجد معرف مستند مطابق في التفصيل", "unknown");
+        continue;
+      }
+      const actual = linked.filter(r => text(r[1]) === "فعلي"), commitments = linked.filter(r => text(r[1]) === "التزام");
+      if (actual.length && commitments.length) add("certificate-cost-overlap:" + i,
+        "المستخلص " + ids[0] + " مرتبط بمصدر فعلي ومصدر التزام: راجع إقفال الالتزام عند إثبات المصروف؛ قد تكون البنود مختلفة، ولا يثبت هذا ازدواجًا محاسبيًا.");
+      else add("certificate-cost-linked:" + i, "المستخلص " + ids[0] + " له " + linked.length + " مصدر تكلفة مطابق للمعرف المدخل فقط؛ راجع المبالغ والبنود مع المستند الأصلي", "match");
+    }
     for (const [i, s] of compatible.filter(s => s.formId === "project-cost-variance").entries()) {
       equalText("cost-date:" + i, "تاريخ القطع", current["cutoff_date"], s.values["cutoff_date"]);
       for (const key of ["actual_source", "commitment_source", "remaining_source"]) equalText(key + i, "مصدر " + key, current[key], s.values[key]);
@@ -179,7 +195,9 @@ export type SurveyTransfer = { rows: string[][]; itemReferences: string[][]; dif
 /** Never create an unidentifiable row, mix contracts/units, or overwrite silently. */
 export function prepareSurveyTransfer(current: Values, source: LocalReference, rowIndex: number): SurveyTransfer {
   if (source.formId !== "boq-quantity-survey" || !compatibleIdentity(current, source.values)) throw new Error("يُمنع نقل الحصر: المشروع أو العقد مختلف أو معرفاته مفقودة");
-  const allRows = rows(current["items"]), row = allRows[rowIndex], v = source.values;
+  // Row indices in the editor refer to the original table, including blank rows.
+  const allRows = Array.isArray(current["items"]) ? current["items"] as string[][] : [];
+  const row = allRows[rowIndex], v = source.values;
   if (!row || !text(row[7]) || text(row[7]) !== text(v["boq_item_ref"]) || !text(row[1]) || text(row[1]) !== text(v["measurement_unit"])) throw new Error("يُمنع نقل الحصر: رقم البند أو الوحدة مختلف أو مفقود");
   if (allRows.filter(r => text(r[7]) === text(row[7])).length !== 1) throw new Error("رقم البند مكرر؛ حدد بندًا غير ملتبس");
   if (!text(current["period_start"]) || text(current["period_start"]) !== text(v["period_start"]) || !text(current["period_end"]) || text(current["period_end"]) !== text(v["period_end"])) throw new Error("فترة الحصر لا تطابق فترة المستخلص أو مفقودة");
@@ -204,3 +222,4 @@ export function prepareSurveyTransfer(current: Values, source: LocalReference, r
   itemReferences.push(replacement);
   return { rows: next, itemReferences, differences };
 }
+
