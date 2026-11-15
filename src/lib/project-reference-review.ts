@@ -107,6 +107,16 @@ export function reviewProjectReferences(formId: string, current: Values, sources
         }
         const previous = previousItems[0];
         if (!previous) return;
+        if (!text(row[1]) || !text(previous[1])) {
+          add("certificate-unit-unknown:" + index + ":" + sourceIndex,
+            prefix + ": تعذر مقارنة نطاق الكميات مع المستخلص المستورد — وحدة القياس مفقودة", "unknown");
+          return;
+        }
+        if (text(row[1]) !== text(previous[1])) {
+          add("certificate-unit-mismatch:" + index + ":" + sourceIndex,
+            prefix + ": وحدة القياس تختلف بين المستخلصين؛ راجع البند قبل مقارنة نطاق الكميات");
+          return;
+        }
         const from = text(certificate.values["period_start"]), to = text(certificate.values["period_end"]);
         const currentPrior = num(row[3]), currentTotal = num(row[4]);
         const sourcePrior = num(previous[3]), sourceTotal = num(previous[4]);
@@ -125,6 +135,12 @@ export function reviewProjectReferences(formId: string, current: Values, sources
             prefix + ": تداخل محتمل في فترة الأعمال ونطاق كمية قدرها " + round(overlap) +
             " مع المستخلص " + (text(certificate.values["request_number"]) || "المستورد") +
             ". تحقق من محاضر القياس؛ لا يثبت هذا وحده تكرار الصرف.");
+        } else {
+          add("certificate-quantity-reused:" + index + ":" + sourceIndex,
+            prefix + ": نطاق كمية قدره " + round(overlap) +
+            " يظهر مجددًا رغم اختلاف فترة الأعمال عن المستخلص " +
+            (text(certificate.values["request_number"]) || "المستورد") +
+            ". راجع التسلسل التراكمي ومحاضر القياس؛ قد يكون تصحيحًا موثقًا.");
         }
       });
       const localRefs = rows(current["item_references"]).filter(r => text(r[0]) === item && item);
