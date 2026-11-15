@@ -84,29 +84,30 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
   if (formId === "asset-maintenance") calculate("total", ["parts", "labor"], (a, b) => a + b);
   if (formId === "asset-acquisition") calculate("capitalized_cost", ["purchase_price", "transport", "installation", "other_direct"], (a, b, c, d) => a + b + c + d);
 
-  if (["purchase-order", "price-quotation"].includes(formId)) {
-    const rows = input["items"];
-    if (Array.isArray(rows)) {
-      const valid = rows.filter((row): row is string[] => Array.isArray(row) && row.some((v) => String(v).trim() !== ""));
-      if (valid.length && valid.every((row) => n(row[2]) !== undefined && n(row[3]) !== undefined)) {
-        result["subtotal"] = roundMoney(valid.reduce((sum, row) => sum + (n(row[2]) ?? 0) * (n(row[3]) ?? 0), 0));
-      }
-    }
-    const subtotal = get("subtotal");
-    const discount = get("discount") ?? 0;
-    const vatRate = get("vat_rate");
-    if (subtotal !== undefined && vatRate !== undefined && subtotal >= discount) {
-      result["vat_amount"] = roundMoney((subtotal - discount) * vatRate / 100);
-      result["total"] = roundMoney(subtotal - discount + Number(result["vat_amount"]));
-    }
-  }
-
-  if (formId === "purchase-request") {
-    const rows = input["items"];
-    if (Array.isArray(rows)) {
-      const valid = rows.filter((row): row is string[] => Array.isArray(row) && row.some((v) => String(v).trim() !== ""));
-      if (valid.length && valid.every((row) => n(row[2]) !== undefined && n(row[3]) !== undefined)) {
-        result["estimated_total"] = roundMoney(valid.reduce((sum, row) => sum + (n(row[2]) ?? 0) * (n(row[3]) ?? 0), 0));
+  if (["purchase-order", "price-quotation", "purchase-request"].includes(formId)) {
+    const lines = nonemptyTableRows(input["items"]);
+    // Never show a certified-looking total from missing descriptions, negative
+    // quantities or rates, or a mixture of complete and incomplete lines.
+    // Sum the displayed two-decimal line amounts, rather than rounding a hidden
+    // high-precision aggregate that could differ by halalas.
+    if (lines.length && lines.every((row) => String(row[0] ?? "").trim() &&
+      (n(row[2]) ?? 0) > 0 && (n(row[3]) ?? -1) >= 0)) {
+      const subtotal = roundMoney(lines.reduce((sum, row) =>
+        sum + Number(roundMoney((n(row[2]) ?? 0) * (n(row[3]) ?? 0))), 0));
+      if (formId === "purchase-request") {
+        result["estimated_total"] = subtotal;
+      } else {
+        result["subtotal"] = subtotal;
+        const discountText = input["discount"];
+        const discount = discountText === undefined || String(discountText).trim() === ""
+          ? 0 : n(discountText);
+        const vatRate = get("vat_rate");
+        if (discount !== undefined && discount >= 0 && Number(subtotal) >= discount &&
+          vatRate !== undefined && vatRate >= 0 && vatRate <= 100) {
+          const base = Number(roundMoney(Number(subtotal) - discount));
+          result["vat_amount"] = roundMoney(base * vatRate / 100);
+          result["total"] = roundMoney(base + Number(result["vat_amount"]));
+        }
       }
     }
   }
@@ -116,7 +117,7 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
     if (Array.isArray(rows)) {
       const nonempty = rows.filter((row): row is string[] =>
         Array.isArray(row) && row.some((cell) => String(cell ?? "").trim() !== ""));
-      if (nonempty.length && nonempty.every((row) => String(row[0] ?? "").trim() && n(row[3]) !== undefined)) {
+      if (nonempty.length && nonempty.every((row) => String(row[0] ?? "").trim() && (n(row[3]) ?? -1) >= 0)) {
         result["budget_total"] = roundMoney(nonempty.reduce((sum, row) => sum + (n(row[3]) ?? 0), 0));
       }
     }
@@ -127,15 +128,17 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
     if (Array.isArray(rows)) {
       const nonempty = rows.filter((row): row is string[] =>
         Array.isArray(row) && row.some((cell) => String(cell ?? "").trim() !== ""));
-      if (nonempty.length && nonempty.every((row) => String(row[0] ?? "").trim() && n(row[3]) !== undefined)) {
+      if (nonempty.length && nonempty.every((row) => String(row[0] ?? "").trim() && (n(row[3]) ?? -1) >= 0)) {
         result["note_net"] = roundMoney(nonempty.reduce((sum, row) => sum + (n(row[3]) ?? 0), 0));
       }
     }
-    const net = get("note_net");
+    // No VAT or final note amount is derived from a stale manual note_net
+    // value when the detailed lines are incomplete or have been removed.
+    const net = n(result["note_net"]);
     const vatRate = get("note_vat_rate");
-    if (net !== undefined && vatRate !== undefined) {
+    if (net !== undefined && net >= 0 && vatRate !== undefined && vatRate >= 0 && vatRate <= 100) {
       result["note_vat"] = roundMoney(net * vatRate / 100);
-      result["note_total"] = roundMoney(net + net * vatRate / 100);
+      result["note_total"] = roundMoney(net + Number(result["note_vat"]));
     }
   }
 
