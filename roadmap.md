@@ -43,11 +43,17 @@
 - [x] Revise existing forms: phase 14 targets the BOQ survey, subcontractor certificate and cost variance report.
 
 # Phase 14 — explicit local documentary reconciliation
-- [ ] Add contractual, item, period, deduction and cost-source references without changing existing arithmetic.
-- [ ] Implement validated local JSON review and explicit survey transfer with visible differences.
-- [ ] Run regression tests and Chromium checks for review, A4, 30 rows, PDF, Excel and paste.
+- [x] Add contractual, item, period, deduction and cost-source references without changing existing arithmetic.
+- [x] Implement validated local JSON review and explicit survey transfer with visible differences.
+- [x] Run regression tests and Chromium checks for review, A4, 30 rows, PDF, Excel and paste.
+
+# Phase 15 — certificate cross-check refinement
+- [x] Flag a repeated certificate number in an explicitly imported reference for the same project and contract.
+- [x] Compare BOQ quantity intervals and units across imported certificates; distinguish touching boundaries, overlapping periods and repeated quantities in separate periods.
+- [x] Verify the new cases in CI and recheck the complete browser suite before delivery.
 
 # Administrative decision reference verification
 - [x] Verify bilingual entry and shared employee ID/effective date on the actual form.
 - [x] Verify completed PDF and print stay on one A4 page with editable unfinished signoffs.
 - [x] Keep and run a regression test for shared bilingual PDF fields and unfinished signoffs.
+

@@ -76,4 +76,37 @@ describe("Phase 14 — local document reference review", () => {
     } }]);
     expect(findings.some(f => f.code === "certificate-cost-overlap:0" && f.status === "difference")).toBe(true);
   });
+
+  it("flags reused certificate numbers and quantitative ranges across periods", () => {
+    const prior: LocalReference = { ...survey, formId: "subcontractor-certificate", values: {
+      project_id: "P-1", subcontract_reference: "C-1", request_number: "CERT-1",
+      period_start: "2026-11-01", period_end: "2026-11-15",
+      items: [["حفر", "م³", "100", "10", "20", "20", "200", "B-1"]],
+    } };
+    const current = { ...certificate, request_number: "CERT-1", items: [
+      ["حفر", "م³", "100", "15", "25", "20", "200", "B-1"],
+    ] };
+    const overlap = reviewProjectReferences("subcontractor-certificate", current, [prior]);
+    expect(overlap.some(f => f.code === "certificate-number-reused:0")).toBe(true);
+    expect(overlap.some(f => f.code === "certificate-quantity-overlap:0:0" && f.status === "difference")).toBe(true);
+
+    const touching = reviewProjectReferences("subcontractor-certificate", {
+      ...current, request_number: "CERT-2", items: [
+        ["حفر", "م³", "100", "20", "25", "20", "100", "B-1"],
+      ],
+    }, [prior]);
+    expect(touching.some(f => f.code.startsWith("certificate-quantity-overlap:"))).toBe(false);
+
+    const separatePeriod = reviewProjectReferences("subcontractor-certificate", {
+      ...current, request_number: "CERT-3", period_start: "2026-11-16", period_end: "2026-11-30",
+    }, [prior]);
+    expect(separatePeriod.some(f => f.code.startsWith("certificate-quantity-overlap:"))).toBe(false);
+    expect(separatePeriod.some(f => f.code === "certificate-quantity-reused:0:0")).toBe(true);
+
+    const differentUnit = reviewProjectReferences("subcontractor-certificate", {
+      ...current, items: [["حفر", "م²", "100", "15", "25", "20", "200", "B-1"]],
+    }, [prior]);
+    expect(differentUnit.some(f => f.code === "certificate-unit-mismatch:0:0")).toBe(true);
+    expect(differentUnit.some(f => f.code.startsWith("certificate-quantity-overlap:"))).toBe(false);
+  });
 });
