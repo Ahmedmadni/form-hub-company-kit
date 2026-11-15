@@ -69,6 +69,15 @@ describe("Financial line-item and tax integrity", () => {
     }
   });
 
+  it("refuses stale or incomplete value-by-quantity note totals", () => {
+    expect(deriveFormValues("debit-credit-note", {
+      note_lines: [["مرتجع", "2", "50", "99999"]], note_vat_rate: "15",
+    })).toEqual({ note_net: "100", note_vat: "15", note_total: "115" });
+    expect(deriveFormValues("debit-credit-note", {
+      note_lines: [["مرتجع", "2", "", "99999"]], note_vat_rate: "15",
+    })["note_total"]).toBeUndefined();
+  });
+
   it("preserves manual amount-only note lines but corrects spoofed calculated amounts", () => {
     const form = getForm("debit-credit-note");
     if (!form) throw Error("Note template missing");
