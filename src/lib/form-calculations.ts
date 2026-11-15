@@ -262,19 +262,23 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
   if (formId === "subcontractor-certificate") {
     const rows = nonemptyTableRows(input["items"]);
     if (rows.length && rows.every((row) => String(row[0] ?? "").trim() &&
+      String(row[1] ?? "").trim() &&
       (n(row[2]) ?? -1) >= 0 && (n(row[3]) ?? -1) >= 0 &&
       (n(row[4]) ?? -1) >= (n(row[3]) ?? 0) && (n(row[5]) ?? -1) >= 0)) {
+      // Reconcile gross to the two-decimal line amounts on the printable
+      // certificate. Prior certificates are represented by quantity only:
+      // their monetary value must never be subtracted a second time.
       const gross = rows.reduce((sum, row) =>
-        sum + ((n(row[4]) ?? 0) - (n(row[3]) ?? 0)) * (n(row[5]) ?? 0), 0);
+        sum + Number(roundMoney(((n(row[4]) ?? 0) - (n(row[3]) ?? 0)) * (n(row[5]) ?? 0))), 0);
       result["period_gross"] = roundMoney(gross);
       const retention = get("retention_rate");
       if (retention !== undefined && retention >= 0 && retention <= 100) {
-        const retained = Number(roundMoney(gross * retention / 100));
+        const retained = Number(roundMoney(Number(result["period_gross"]) * retention / 100));
         result["retention_amount"] = roundMoney(retained);
         const advance = get("advance_recovery");
         const deductions = get("other_deductions");
         if (advance !== undefined && advance >= 0 && deductions !== undefined && deductions >= 0) {
-          const net = Number(roundMoney(gross - retained - advance - deductions));
+          const net = Number(roundMoney(Number(result["period_gross"]) - retained - advance - deductions));
           if (net >= 0) {
             result["net_before_vat"] = roundMoney(net);
             // The VAT is a MANUAL verified tax-invoice amount, not a hard-coded tax rate.
@@ -292,9 +296,11 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
     const rows = nonemptyTableRows(input["items"]);
     if (rows.length && rows.every((row) => String(row[0] ?? "").trim() &&
       (n(row[1]) ?? -1) >= 0 && (n(row[2]) ?? -1) >= 0)) {
-      const prior = rows.reduce((sum, row) => sum + (n(row[1]) ?? 0), 0);
-      const period = rows.reduce((sum, row) => sum + (n(row[2]) ?? 0), 0);
-      const total = prior + period;
+      // BOQ quantities are displayed to three decimals. Aggregate the same
+      // precision used by each sector and its calculated cumulative quantity.
+      const prior = rows.reduce((sum, row) => sum + Number(roundQuantity(n(row[1]) ?? 0)), 0);
+      const period = rows.reduce((sum, row) => sum + Number(roundQuantity(n(row[2]) ?? 0)), 0);
+      const total = Number(roundQuantity(prior + period));
       result["prior_quantity_total"] = roundQuantity(prior);
       result["period_quantity_total"] = roundQuantity(period);
       result["cumulative_quantity_total"] = roundQuantity(total);
@@ -309,11 +315,14 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
     const rows = nonemptyTableRows(input["items"]);
     if (rows.length && rows.every((row) => String(row[0] ?? "").trim() &&
       [1, 2, 3, 4].every((i) => (n(row[i]) ?? -1) >= 0))) {
+      // Monetary input columns reconcile at halala precision. This keeps
+      // component totals, per-line forecasts and grand totals consistent even
+      // when copied sources carry excess decimal precision.
       const sums = [1, 2, 3, 4].map((col) =>
-        rows.reduce((sum, row) => sum + (n(row[col]) ?? 0), 0));
+        rows.reduce((sum, row) => sum + Number(roundMoney(n(row[col]) ?? 0)), 0));
       const [budget, actual, commitments, remaining] = sums;
-      const forecast = actual + commitments + remaining;
-      const variance = budget - forecast;
+      const forecast = Number(roundMoney(actual + commitments + remaining));
+      const variance = Number(roundMoney(budget - forecast));
       result["budget_total"] = roundMoney(budget);
       result["actual_total"] = roundMoney(actual);
       result["open_commitments_total"] = roundMoney(commitments);
@@ -434,9 +443,11 @@ export function completeItemRow(columns: readonly string[], row: readonly string
     const components = [1, 2, 3, 4].map((i) => n(row[i]));
     if (components.every((v) => v !== undefined && v >= 0)) {
       const [budget, actual, commitments, remaining] = components as number[];
-      const forecast = actual! + commitments! + remaining!;
+      const [budgetMoney, actualMoney, commitmentMoney, remainingMoney] =
+        components.map((value) => Number(roundMoney(value ?? 0)));
+      const forecast = Number(roundMoney(actualMoney! + commitmentMoney! + remainingMoney!));
       next[forecastIndex] = roundMoney(forecast);
-      next[varianceIndex] = roundMoney(budget! - forecast);
+      next[varianceIndex] = roundMoney(budgetMoney! - forecast);
     } else {
       next[forecastIndex] = "";
       next[varianceIndex] = "";
@@ -445,7 +456,7 @@ export function completeItemRow(columns: readonly string[], row: readonly string
     const previous = n(row[surveyPrior]);
     const current = n(row[surveyPeriod]);
     next[surveyTotal] = previous !== undefined && previous >= 0 && current !== undefined && current >= 0
-      ? roundQuantity(previous + current) : "";
+      ? roundQuantity(Number(roundQuantity(previous)) + Number(roundQuantity(current))) : "";
   }
   const lengthIndex = columns.findIndex((c) => /الطول|length/i.test(c));
   const widthIndex = columns.findIndex((c) => /العرض|width/i.test(c));
