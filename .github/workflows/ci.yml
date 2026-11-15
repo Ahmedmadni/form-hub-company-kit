@@ -23,6 +23,8 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Test
         run: bun run test
+      - name: Typecheck
+        run: bun run typecheck
       # Preserve semantic linting while legacy Prettier-only violations
       # are tracked and resolved separately. The full `bun run lint`
       # command remains available for formatting clean-up.
