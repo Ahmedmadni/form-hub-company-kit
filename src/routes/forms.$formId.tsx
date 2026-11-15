@@ -202,7 +202,7 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
                   onChange={(event) => updateCell(rowIndex, columnIndex, event.target.value)}
                   onPaste={screenEditor && !computed ? (event) => {
                     const incoming = event.clipboardData.getData("text/plain");
-                    if (!incoming.includes("\\t") && !/[\\r\\n]/.test(incoming)) return;
+                    if (!incoming.includes("\t") && !/[\r\n]/.test(incoming)) return;
                     const grid = parseExcelTsv(incoming);
                     if (grid.length === 1 && grid[0]?.length === 1) return;
                     event.preventDefault();
