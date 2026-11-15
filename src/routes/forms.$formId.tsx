@@ -15,6 +15,7 @@ import { paginateDocumentBlocks } from "@/lib/document-pagination";
 import { previewScale, previewFootprint, type PreviewMode } from "@/lib/document-preview";
 import { hasExportableTable } from "@/lib/form-excel-export";
 import { normalizeFormValues, restoreDraftValues, sectionEntryCounts } from "@/lib/form-entry";
+import { clampRowIndex, describeItemRow, duplicateItemRow } from "@/lib/table-entry";
 import { rememberDocumentNumber } from "@/lib/document-linkage";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
@@ -37,6 +38,8 @@ type FieldProps = { field: FormField; values: Values; set: (name: string, value:
 
 function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader = false, screenEditor = false, tableStart = 0, tableEnd }: FieldProps) {
   const controlGroupId = useId();
+  const [focusSingleRow, setFocusSingleRow] = useState(false);
+  const [focusedRow, setFocusedRow] = useState(0);
   const value = values[f.name] ?? f.defaultValue;
   if (screenEditor && f.type === "select" && (f.options?.length ?? 0) >= 7) {
     return <label className="form-field form-field-full">
@@ -85,7 +88,21 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
       : Array.from({ length: screenEditor ? 2 : (f.rows ?? 5) }, () => cols.map(() => ""));
     const computedColumns = calculatedTableColumns(cols);
     const wideTable = cols.length >= 6;
-    const visibleRows = allRows.slice(tableStart, tableEnd ?? allRows.length);
+    const selectedRow = clampRowIndex(focusedRow, allRows.length);
+    const visibleRows = screenEditor && focusSingleRow
+      ? allRows.slice(selectedRow, selectedRow + 1)
+      : allRows.slice(tableStart, tableEnd ?? allRows.length);
+    const firstVisibleIndex = screenEditor && focusSingleRow ? selectedRow : tableStart;
+    const removeRow = (index: number) => {
+      const next = allRows.filter((_, rowIndex) => rowIndex !== index);
+      set(f.name, next.length ? next : [cols.map(() => "")]);
+      setFocusedRow(clampRowIndex(index, Math.max(1, next.length)));
+    };
+    const addRow = () => {
+      if (allRows.length >= 30) return;
+      set(f.name, [...allRows, cols.map(() => "")]);
+      if (focusSingleRow) setFocusedRow(allRows.length);
+    };
     const updateCell = (rowIndex: number, colIndex: number, cellValue: string) => {
       const next = allRows.map((row) => [...row]);
       if (!next[rowIndex]) return;
@@ -94,10 +111,33 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
       set(f.name, next);
     };
     return <div className={"form-field form-field-full" + (screenEditor ? " smart-table" : "")}>
+      {screenEditor && <div className="smart-row-navigation" aria-label="التنقل بين بنود الجدول">
+        <div className="smart-row-navigation-heading">
+          <strong>بنود المستند ({allRows.length})</strong>
+          <button type="button" className="smart-row-mode" aria-pressed={focusSingleRow}
+            onClick={() => { setFocusSingleRow((current) => !current); setFocusedRow(clampRowIndex(focusedRow, allRows.length)); }}>
+            {focusSingleRow ? "عرض جميع البنود" : "تحرير بند واحد"}
+          </button>
+        </div>
+        {focusSingleRow && <div className="smart-row-stepper">
+          <button type="button" disabled={selectedRow === 0}
+            aria-label="البند السابق" onClick={() => setFocusedRow((current) => clampRowIndex(current - 1, allRows.length))}>السابق</button>
+          <label>البند
+            <select aria-label="اختيار البند للتحرير" value={String(selectedRow)}
+              onChange={(event) => setFocusedRow(clampRowIndex(Number(event.target.value), allRows.length))}>
+              {allRows.map((row, index) => <option key={index} value={String(index)}>
+                {index + 1} — {describeItemRow(row, cols, index + 1)}
+              </option>)}
+            </select>
+          </label>
+          <button type="button" disabled={selectedRow >= allRows.length - 1}
+            aria-label="البند التالي" onClick={() => setFocusedRow((current) => clampRowIndex(current + 1, allRows.length))}>التالي</button>
+        </div>}
+      </div>}
       <div className="smart-table-scroll"><table className={"form-table" + (wideTable ? " form-table-wide" : "")}>
         <thead><tr><th>#</th>{cols.map((col) => <th key={col}>{col}</th>)}{screenEditor && <th>إجراء</th>}</tr></thead>
         <tbody>{visibleRows.map((row, i) => {
-          const rowIndex = tableStart + i;
+          const rowIndex = firstVisibleIndex + i;
           return <tr key={rowIndex}>
             <td data-column="رقم البند">{rowIndex + 1}</td>
             {cols.map((col, columnIndex) => {
@@ -113,16 +153,18 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
             })}
             {screenEditor && <td data-column="إجراء" className="smart-table-delete"><button type="button"
               aria-label={"حذف البند " + (rowIndex + 1)}
-              onClick={() => {
-                const next = allRows.filter((_, index) => index !== rowIndex);
-                set(f.name, next.length ? next : [cols.map(() => "")]);
-              }}><Trash2 size={16} /></button></td>}
+              onClick={() => removeRow(rowIndex)}><Trash2 size={16} /></button>
+              <button type="button" aria-label={"نسخ البند " + (rowIndex + 1)} disabled={allRows.length >= 30}
+                onClick={() => {
+                  set(f.name, duplicateItemRow(allRows, rowIndex, cols, completeItemRow));
+                  if (focusSingleRow) setFocusedRow(rowIndex + 1);
+                }}><span aria-hidden="true">⧉</span></button></td>}
           </tr>;
         })}</tbody>
       </table></div>
       {screenEditor && <div className="smart-table-actions">
         <button type="button" disabled={allRows.length >= 30}
-          onClick={() => set(f.name, [...allRows, cols.map(() => "")])}><Plus size={16} /> إضافة بند</button>
+          onClick={addRow}><Plus size={16} /> إضافة بند</button>
         <span>{allRows.length} من 30 بندًا</span>
       </div>}
     </div>;
