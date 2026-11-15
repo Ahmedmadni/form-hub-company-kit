@@ -38,7 +38,7 @@ export function ProjectReferenceReview({ formId, values, onTransfer }: { formId:
       setConfirmed(false);
     } catch (e) { setMessage(e instanceof Error ? e.message : "تعذر قراءة الملف"); }
   };
-  return <section className="no-print smart-editor" dir="rtl" aria-label="مراجعة المراجع التعاقدية والمستندية">
+  return <section className="no-print reference-review" dir="rtl" aria-label="مراجعة المراجع التعاقدية والمستندية">
     <h2 className="text-lg font-semibold">مراجعة المراجع التعاقدية والمستندية</h2>
     <p className="my-2 text-sm text-muted-foreground">مراجعة استرشادية في المتصفح، لا تعتمد المستند ولا تمنع الطباعة. لا تُرفع الملفات ولا تُحفظ المراجع تلقائيًا. لا يمكن إثبات التكرار بين أجهزة مختلفة بلا مصدر مشترك. صحة الملف وأصالته تحتاج الرجوع إلى المستند الأصلي؛ البصمة تكشف تغيير المحتوى دون تحديثها فقط.</p>
     <div className="flex flex-wrap gap-2">
