@@ -101,8 +101,8 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
       add("vat-rate", "حدد نسبة الضريبة بعد التحقق من المعالجة الضريبية للمعاملة (يمكن إدخال 0)", "vat_rate");
     }
     const rate = parse(read(values, "vat_rate"));
-    if (rate !== undefined && (rate < 0 || rate > 100)) {
-      add("vat-range", "نسبة الضريبة خارج النطاق من 0% إلى 100%", "vat_rate");
+    if (read(values, "vat_rate") && (rate === undefined || rate < 0 || rate > 100)) {
+      add("vat-range", "نسبة الضريبة يجب أن تكون رقمًا بين 0% و100% بعد التحقق من المعالجة الضريبية", "vat_rate");
     }
     positive("discount", "الخصم", true);
     const discount = parse(read(values, "discount")) ?? 0;
@@ -122,6 +122,12 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
       if (!String(row[0] ?? "").trim() || requested === undefined || requested < 0) {
         add("budget-item:" + index, "أكمل البند والمبلغ المطلوب في سطر الميزانية " + (index + 1), "budget_lines");
       }
+      if ([approved, spent].some((value) => value !== undefined && value < 0)) {
+        add("budget-negative-input:" + index, "الموازنة والمصروف الفعلي لا يُدخلان هنا كقيم سالبة؛ تحقق من السطر " + (index + 1), "budget_lines");
+      }
+      if (approved !== undefined && spent !== undefined && spent > approved) {
+        add("budget-overspent:" + index, "المصروف يتجاوز الاعتماد قبل الطلب في السطر " + (index + 1) + "؛ راجع المناقلات أو تعديل الموازنة", "budget_lines", "warning");
+      }
       if (approved !== undefined && spent !== undefined && requested !== undefined && approved - spent - requested < 0) {
         add("budget-negative:" + index, "الرصيد المتبقي للبند " + (index + 1) + " سيكون سالبًا؛ تحقق من طلب الزيادة أو المناقلة", "budget_lines", "warning");
       }
@@ -130,8 +136,30 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
   if (formId === "debit-credit-note") {
     required("note_type", "نوع الإشعار");
     required("original_invoice", "رقم الفاتورة الأصلية");
-    if (!rows("note_lines").length) add("note-lines", "أضف بندًا للإشعار", "note_lines");
-    if (read(values, "note_vat_rate") === "") add("note-vat", "أدخل المعالجة الضريبية الصحيحة للإشعار", "note_vat_rate");
+    const noteLines = rows("note_lines");
+    if (!noteLines.length) add("note-lines", "أضف بندًا للإشعار", "note_lines");
+    noteLines.forEach((line, index) => {
+      if (!String(line[0] ?? "").trim()) {
+        add("note-description:" + index, "وصف سبب التسوية مطلوب في البند " + (index + 1), "note_lines");
+      }
+      const amount = parse(String(line[3] ?? ""));
+      if (amount === undefined || amount < 0) {
+        add("note-amount:" + index, "مبلغ البند " + (index + 1) + " يجب أن يكون رقمًا غير سالب", "note_lines");
+      }
+      const qtyText = String(line[1] ?? "").trim();
+      const priceText = String(line[2] ?? "").trim();
+      if ((qtyText && !priceText) || (priceText && !qtyText)) {
+        add("note-partial-line:" + index, "أكمل الكمية وسعر الوحدة معًا أو أدخل قيمة التسوية مباشرة", "note_lines");
+      }
+    });
+    if (read(values, "note_vat_rate") === "") {
+      add("note-vat", "أدخل المعالجة الضريبية الصحيحة للإشعار؛ لا يفترض النظام نسبة ثابتة", "note_vat_rate");
+    } else {
+      const noteRate = parse(read(values, "note_vat_rate"));
+      if (noteRate === undefined || noteRate < 0 || noteRate > 100) {
+        add("note-vat-range", "نسبة ضريبة الإشعار يجب أن تكون رقمًا بين 0% و100% بعد مراجعة الفاتورة الأصلية", "note_vat_rate");
+      }
+    }
   }
 
   if (formId === "equipment-daily-log") {
