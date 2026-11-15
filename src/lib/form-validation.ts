@@ -31,7 +31,7 @@ export function isValidSaudiIban(value: string): boolean {
 export function reviewStandaloneForm(formId: string, values: FormInputValues): ReviewIssue[] {
   const issues: ReviewIssue[] = [];
   const add = (code: string, message: string, field?: string, severity: ReviewIssue["severity"] = "error") => {
-    issues.push({ code, message, field, severity });
+    issues.push({ code, message, ...(field ? { field } : {}), severity });
   };
   const required = (key: string, label: string) => {
     if (!read(values, key)) add("required:" + key, "أدخل " + label, key);
@@ -196,7 +196,7 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
       ["downtime_hours", "التوقف"], ["fuel_liters", "الوقود"],
       ["fuel_price_per_liter", "سعر الوقود"], ["hourly_rate_ex_fuel", "تكلفة الساعة باستثناء الوقود"],
       ["output_quantity_m3", "الإنتاج"],
-    ]) positive(key, label, true);
+    ]) positive(key ?? "", label ?? "", true);
     const engine = start !== undefined && end !== undefined ? end - start : undefined;
     const idle = parse(read(values, "idle_hours"));
     if (engine !== undefined && engine >= 0 && idle !== undefined && idle > engine) {
@@ -287,7 +287,7 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
       ["completed_before", "المنجز السابق"], ["planned_today", "المخطط اليوم"],
       ["actual_today", "المنجز اليوم"], ["unit_rate", "السعر التعاقدي"],
       ["daily_direct_cost", "التكلفة المباشرة"],
-    ]) positive(key, label, true);
+    ]) positive(key ?? "", label ?? "", true);
     const contract = parse(read(values, "contract_quantity"));
     const previous = parse(read(values, "completed_before"));
     const today = parse(read(values, "actual_today"));
@@ -312,12 +312,12 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
     // legitimate; warn about accidental duplicates rather than rejecting them.
     const repeatedSubcontract = new Set<string>();
     detail.forEach((line, index) => {
-      const description = String(line[0] ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("ar");
+      const description = String(line[7] ?? "").trim();
       const unit = String(line[1] ?? "").trim();
       const signature = description + "|" + unit;
       if (description && repeatedSubcontract.has(signature)) {
-        add("subcontract-duplicate:" + index, "وصف ووحدة البند في السطر " + (index + 1) +
-          " مكرران؛ تأكد من عدم تكرار احتساب نفس أعمال العقد", "items", "warning");
+        add("subcontract-duplicate:" + index, "رقم BOQ ووحدة البند في السطر " + (index + 1) +
+          " مكرران؛ احتمال تكرار أعمال العقد يحتاج مراجعة المستندات", "items", "warning");
       }
       if (description) repeatedSubcontract.add(signature);
       if (!String(line[0] ?? "").trim()) add("subcontract-item:" + index, "اسم بند الأعمال مطلوب في السطر " + (index + 1), "items");
@@ -344,7 +344,7 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
       ["advance_recovery", "استرداد الدفعة المقدمة"],
       ["other_deductions", "الحسميات الأخرى"],
       ["invoice_vat_amount", "ضريبة الفاتورة"],
-    ]) positive(key, label, true);
+    ]) positive(key ?? "", label ?? "", true);
     const retention = parse(read(values, "retention_rate"));
     if (retention !== undefined && retention > 100) add("retention-range", "نسبة الحجز تتجاوز 100%", "retention_rate");
     const gross = parse(purchaseTotal["period_gross"] ?? "");

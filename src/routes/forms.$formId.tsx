@@ -4,6 +4,8 @@ import { ArrowRight, ChevronLeft, FileDown, FileSpreadsheet, FolderOpen, Info, P
 import { categories, getForm, type FormField, type FormSection } from "@/lib/forms";
 import { AppHeader, Wordmark } from "@/components/Brand";
 import { AdministrativeDecision } from "@/components/AdministrativeDecision";
+import { ProjectReferenceReview } from "@/components/ProjectReferenceReview";
+import { referenceFormIds } from "@/lib/project-reference-review";
 import tyre from "@/assets/letterhead-tyre.png.asset.json";
 import tyreLight from "@/assets/letterhead-tyre-light.png.asset.json";
 import { Button } from "@/components/ui/button";
@@ -457,7 +459,7 @@ function FormEditor() {
     if (numberReservationRef.current?.formId === form.id) return;
     const number = reserveDocumentNumber(form.id);
     numberReservationRef.current = { formId: form.id, number };
-    rememberDocumentNumber(form.id, number);
+    if (!referenceFormIds.some(id => id === form.id)) rememberDocumentNumber(form.id, number);
     setValues((current) => current["request_number"] ? current : { ...current, request_number: number });
   }, [form.id]);
 
@@ -499,7 +501,7 @@ function FormEditor() {
       if (autoNumbered && !values["request_number"]) {
         const number = reserveDocumentNumber(form.id);
         numberReservationRef.current = { formId: form.id, number };
-        rememberDocumentNumber(form.id, number);
+        if (!referenceFormIds.some(id => id === form.id)) rememberDocumentNumber(form.id, number);
         setValues((current) => ({ ...current, request_number: number }));
       }
       const { exportFillablePdf } = await import("@/lib/fillable-pdf");
@@ -767,6 +769,9 @@ function FormEditor() {
           </>}
       </div>}
     </section>}
+    {referenceFormIds.map(id => id === form.id ? <ProjectReferenceReview key={id} formId={id} values={normalizedValues} onTransfer={(items, references) => {
+      setValues(current => ({ ...current, items, item_references: references })); setReviewRequested(false);
+    }} /> : null)}
     <nav className="no-print form-section-navigation" aria-label="أقسام النموذج">
       <label htmlFor="form-section-jump">أقسام النموذج</label>
       <select id="form-section-jump" value="" onChange={(event) => {
