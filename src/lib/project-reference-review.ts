@@ -88,8 +88,45 @@ export function reviewProjectReferences(formId: string, current: Values, sources
   const start = text(current["period_start"]), end = text(current["period_end"]);
   if (start && end && start > end) add("period-order", "بداية الفترة بعد نهايتها: " + start + " > " + end);
   if (formId === "subcontractor-certificate") {
+    const importedCertificates = compatible.filter(s => s.formId === "subcontractor-certificate");
+    importedCertificates.forEach((certificate, sourceIndex) => {
+      const documentNumber = text(current["request_number"]);
+      if (documentNumber && documentNumber === text(certificate.values["request_number"])) {
+        add("certificate-number-reused:" + sourceIndex,
+          "رقم المستخلص " + documentNumber + " موجود في مرجع مستورد للعقد والمشروع نفسيهما؛ راجع الأصل قبل استخدام الرقم مجددًا.");
+      }
+    });
     rows(current["items"]).forEach((row, index) => {
       const item = text(row[7]), prefix = "البند " + (item || String(index + 1));
+      if (item) importedCertificates.forEach((certificate, sourceIndex) => {
+        const previousItems = rows(certificate.values["items"]).filter(previous => text(previous[7]) === item);
+        if (previousItems.length > 1) {
+          add("certificate-item-ambiguous:" + index + ":" + sourceIndex,
+            prefix + ": رقم BOQ مكرر في مستخلص مستورد؛ تعذر مقارنة نطاق الكميات", "unknown");
+          return;
+        }
+        const previous = previousItems[0];
+        if (!previous) return;
+        const from = text(certificate.values["period_start"]), to = text(certificate.values["period_end"]);
+        const currentPrior = num(row[3]), currentTotal = num(row[4]);
+        const sourcePrior = num(previous[3]), sourceTotal = num(previous[4]);
+        if ([currentPrior, currentTotal, sourcePrior, sourceTotal].some(value => value === undefined)) {
+          add("certificate-quantity-unknown:" + index + ":" + sourceIndex,
+            prefix + ": تعذر التحقق من تداخل الكميات مع المستخلص المستورد — حد كمي مفقود", "unknown");
+          return;
+        }
+        const overlap = Math.min(currentTotal!, sourceTotal!) - Math.max(currentPrior!, sourcePrior!);
+        if (overlap <= 0.000001) return;
+        if (!start || !end || !from || !to) {
+          add("certificate-period-unknown:" + index + ":" + sourceIndex,
+            prefix + ": تتقاطع الكميات مع مستخلص مستورد، لكن الفترة مفقودة؛ تعذر تحديد تداخل الأعمال", "unknown");
+        } else if (start <= to && from <= end) {
+          add("certificate-quantity-overlap:" + index + ":" + sourceIndex,
+            prefix + ": تداخل محتمل في فترة الأعمال ونطاق كمية قدرها " + round(overlap) +
+            " مع المستخلص " + (text(certificate.values["request_number"]) || "المستورد") +
+            ". تحقق من محاضر القياس؛ لا يثبت هذا وحده تكرار الصرف.");
+        }
+      });
       const localRefs = rows(current["item_references"]).filter(r => text(r[0]) === item && item);
       if (localRefs.length > 1) add("ambiguous-item:" + index, prefix + ": أكثر من مرجع قياس/تغيير للبند؛ تعذر تحديد المرجع", "unknown");
       const local = localRefs.length === 1 ? localRefs[0] : undefined;
