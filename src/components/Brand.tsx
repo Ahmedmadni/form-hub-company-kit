@@ -13,11 +13,16 @@ export function Wordmark({ className = "h-[30mm]" }: { className?: string }) {
 }
 
 export function AppHeader() {
+  const [logoLoaded, setLogoLoaded] = useState(false);
   return (
     <header className="no-print app-header">
       <div className="app-header-inner">
         <Link to="/" className="app-brand-link" aria-label="الأسطول الآلي — مكتبة النماذج">
-          <Wordmark className="app-brand-logo" />
+          <span className="app-brand-mark" aria-hidden="true">
+            <Hub className="app-brand-icon" />
+            <img src={logo.url} alt="" className={`app-brand-overlay ${logoLoaded ? "is-loaded" : ""}`}
+              onLoad={() => setLogoLoaded(true)} onError={() => setLogoLoaded(false)} />
+          </span>
           <span className="app-brand-name">
             <strong>الأسطول الآلي</strong>
             <small>منصة النماذج الإدارية</small>
