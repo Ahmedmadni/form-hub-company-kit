@@ -156,7 +156,17 @@ def main() -> None:
                 button => button.textContent.includes('تنزيل PDF') && !button.disabled
             )""", timeout=30000)
             measurements = page.evaluate(MEASURE_PAGES)
-            paper_rows = page.locator(".form-pages [data-pdf-page] .form-table tbody tr").count()
+            primary_column = {
+                "subcontractor-certificate": "البند / وصف العمل",
+                "project-cost-variance": "بند التكلفة",
+            }.get(form_id)
+            if primary_column:
+                paper_rows = page.locator(
+                    '.form-pages [data-pdf-page] .form-table:has(td[data-column="' +
+                    primary_column + '"]) tbody tr'
+                ).count()
+            else:
+                paper_rows = page.locator(".form-pages [data-pdf-page] .form-table tbody tr").count()
             stress = {
                 "id": form_id,
                 "editorRows": rows.count(),
