@@ -833,3 +833,30 @@
   .smart-editor .smart-table-delete { justify-content: start; }
   .smart-editor .smart-table-delete button { width: 42px; height: 42px; }
 }
+
+/* Paste is opt-in, local-only; printable A4 never contains editing utilities. */
+.smart-row-paste-toggle {
+  justify-self: start;
+  min-height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+  color: var(--foreground);
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.smart-excel-paste-panel { min-width: 0; display: grid; gap: 10px; padding: 12px; border: 1px solid #d6b66e; border-radius: 9px; background: white; }
+.smart-excel-paste-panel p, .smart-row-help, .smart-paste-message { margin: 0; color: var(--muted-foreground); font-size: 11px; line-height: 1.75; }
+.smart-excel-paste-panel textarea { box-sizing: border-box; resize: vertical; width: 100%; min-height: 95px; max-height: 260px; border: 1px solid var(--border); border-radius: 8px; padding: 11px; font: 12px/1.6 ui-monospace, monospace; background: var(--card); }
+.smart-excel-paste-panel textarea:focus-visible, .smart-row-paste-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.smart-excel-paste-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.smart-excel-paste-actions button { min-height: 40px; padding: 8px 12px; font-size: 12px; font-weight: 750; border-radius: 8px; border: 1px solid var(--border); background: white; }
+.smart-excel-paste-actions button:first-child { background: #75551b; color: white; border-color: #75551b; }
+.smart-excel-paste-actions button:disabled { opacity: .45; cursor: not-allowed; }
+.smart-paste-message { border: 1px solid #dbc58d; background: #fffaf1; padding: 8px 10px; border-radius: 8px; }
+.smart-editor .smart-table input:focus-visible { outline: 2px solid #97741e; outline-offset: 1px; background: #fffdf4; }
+@media (max-width: 680px) {
+  .smart-excel-paste-actions button:first-child { flex: 1; }
+  .smart-excel-paste-panel textarea { min-height: 120px; }
+}

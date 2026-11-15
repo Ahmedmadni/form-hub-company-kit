@@ -16,6 +16,7 @@ import { previewScale, previewFootprint, type PreviewMode } from "@/lib/document
 import { hasExportableTable } from "@/lib/form-excel-export";
 import { normalizeFormValues, restoreDraftValues, sectionEntryCounts } from "@/lib/form-entry";
 import { clampRowIndex, describeItemRow, duplicateItemRow } from "@/lib/table-entry";
+import { nextEditableCell, parseExcelTsv, pasteExcelCells } from "@/lib/table-clipboard";
 import { rememberDocumentNumber } from "@/lib/document-linkage";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
@@ -40,6 +41,10 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
   const controlGroupId = useId();
   const [focusSingleRow, setFocusSingleRow] = useState(false);
   const [focusedRow, setFocusedRow] = useState(0);
+  const [pastePanelOpen, setPastePanelOpen] = useState(false);
+  const [pasteText, setPasteText] = useState("");
+  const [pasteMessage, setPasteMessage] = useState("");
+  const tableEditorRef = useRef<HTMLDivElement>(null);
   const value = values[f.name] ?? f.defaultValue;
   if (screenEditor && f.type === "select" && (f.options?.length ?? 0) >= 7) {
     return <label className="form-field form-field-full">
@@ -110,7 +115,33 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
       next[rowIndex] = completeItemRow(cols, next[rowIndex]!);
       set(f.name, next);
     };
-    return <div className={"form-field form-field-full" + (screenEditor ? " smart-table" : "")}>
+    const pasteRange = (text: string, mode: "append" | "replace", row = 0, column = 0) => {
+      const result = pasteExcelCells({
+        rows: allRows, columns: cols, text, mode, startRow: row,
+        startColumn: column,
+      });
+      setPasteMessage(result.message);
+      if (!result.ok) return false;
+      set(f.name, result.rows);
+      if (mode === "append") { setPasteText(""); setPastePanelOpen(false); }
+      if (focusSingleRow && mode === "replace") {
+        setFocusedRow(clampRowIndex(row + result.written - 1, result.rows.length));
+      }
+      return true;
+    };
+    const focusGridCell = (row: number, column: number) => {
+      const action = () => {
+        const input = tableEditorRef.current?.querySelector<HTMLInputElement>(
+          'input[data-table-row="' + row + '"][data-table-col="' + column + '"]'
+        );
+        if (!input) return;
+        input.focus();
+        input.select();
+      };
+      if (focusSingleRow && selectedRow !== row) setFocusedRow(row);
+      requestAnimationFrame(action);
+    };
+    return <div ref={tableEditorRef} className={"form-field form-field-full" + (screenEditor ? " smart-table" : "")}>
       {screenEditor && <div className="smart-row-navigation" aria-label="التنقل بين بنود الجدول">
         <div className="smart-row-navigation-heading">
           <strong>بنود المستند ({allRows.length})</strong>
@@ -119,6 +150,10 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
             {focusSingleRow ? "عرض جميع البنود" : "تحرير بند واحد"}
           </button>
         </div>
+        <button type="button" className="smart-row-paste-toggle"
+          aria-expanded={pastePanelOpen} onClick={() => { setPastePanelOpen((open) => !open); setPasteMessage(""); }}>
+          {pastePanelOpen ? "إغلاق لصق Excel" : "لصق بنود من Excel"}
+        </button>
         {focusSingleRow && <div className="smart-row-stepper">
           <button type="button" disabled={selectedRow === 0}
             aria-label="البند السابق" onClick={() => setFocusedRow((current) => clampRowIndex(current - 1, allRows.length))}>السابق</button>
@@ -133,6 +168,20 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
           <button type="button" disabled={selectedRow >= allRows.length - 1}
             aria-label="البند التالي" onClick={() => setFocusedRow((current) => clampRowIndex(current + 1, allRows.length))}>التالي</button>
         </div>}
+        {pastePanelOpen && <div className="smart-excel-paste-panel">
+          <p>انسخ نطاقًا من Excel أو Google Sheets وألصقه هنا. تُضاف البنود بعد البنود الحالية،
+            وتُتجاهل أعمدة الإجماليات المحسوبة. يمكن لصق العناوين المطابقة لأعمدة النموذج.</p>
+          <textarea rows={4} dir="auto" aria-label="بيانات البنود المنسوخة من Excel"
+            placeholder="انسخ الخلايا من Excel ثم ألصقها هنا…"
+            value={pasteText} onChange={(event) => setPasteText(event.target.value)} />
+          <div className="smart-excel-paste-actions">
+            <button type="button" disabled={!pasteText.trim()}
+              onClick={() => pasteRange(pasteText, "append")}>إضافة البنود المنسوخة</button>
+            <button type="button" onClick={() => { setPastePanelOpen(false); setPasteText(""); }}>إلغاء</button>
+          </div>
+        </div>}
+        {pasteMessage && <p role="status" aria-live="polite" className="smart-paste-message">{pasteMessage}</p>}
+        <p className="smart-row-help">اختصار: Tab أو Enter للحقل التالي، وShift للرجوع، وAlt+↑/↓ للانتقال بين الصفوف. يمكن لصق خلايا Excel داخل أول خلية مستهدفة مباشرة.</p>
       </div>}
       <div className="smart-table-scroll"><table className={"form-table" + (wideTable ? " form-table-wide" : "")}>
         <thead><tr><th>#</th>{cols.map((col) => <th key={col}>{col}</th>)}{screenEditor && <th>إجراء</th>}</tr></thead>
@@ -146,9 +195,36 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
                 {tableMoneyColumn(col) && <span className="sar-symbol" aria-hidden="true">{SAR_SYMBOL}</span>}
                 <input aria-label={col + " — صف " + (rowIndex + 1)}
                   data-field={f.name + "_r" + (rowIndex + 1) + "_c" + (columnIndex + 1)}
+                  data-table-row={screenEditor ? rowIndex : undefined}
+                  data-table-col={screenEditor ? columnIndex : undefined}
                   value={String(row[columnIndex] ?? "")} readOnly={computed}
                   inputMode={/الكمية|كمية|سعر|قيمة|إجمالي|المطلوب|المعتمد|المصروف|تراكم|التزامات|الفعلي|الطول|العرض|العمق|انحراف|موازنة|qty|quantity|price|amount|total/i.test(col) ? "decimal" : undefined}
-                  onChange={(event) => updateCell(rowIndex, columnIndex, event.target.value)} />
+                  onChange={(event) => updateCell(rowIndex, columnIndex, event.target.value)}
+                  onPaste={screenEditor && !computed ? (event) => {
+                    const incoming = event.clipboardData.getData("text/plain");
+                    if (!incoming.includes("\t") && !/[\r\n]/.test(incoming)) return;
+                    const grid = parseExcelTsv(incoming);
+                    if (grid.length === 1 && grid[0]?.length === 1) return;
+                    event.preventDefault();
+                    pasteRange(incoming, "replace", rowIndex, columnIndex);
+                  } : undefined}
+                  onKeyDown={screenEditor && !computed ? (event) => {
+                    const direction = event.altKey && event.key === "ArrowDown" ? "down"
+                      : event.altKey && event.key === "ArrowUp" ? "up"
+                      : event.key === "Enter" || event.key === "Tab"
+                        ? (event.shiftKey ? "previous" : "next") : null;
+                    if (!direction || event.ctrlKey || event.metaKey) return;
+                    const target = nextEditableCell(
+                      { row: rowIndex, column: columnIndex },
+                      allRows.length, cols.length, computedColumns, direction,
+                    );
+                    if (!target) {
+                      if (event.key === "Enter") event.preventDefault();
+                      return;
+                    }
+                    event.preventDefault();
+                    focusGridCell(target.row, target.column);
+                  } : undefined} />
               </span></td>;
             })}
             {screenEditor && <td data-column="إجراء" className="smart-table-delete"><button type="button"
