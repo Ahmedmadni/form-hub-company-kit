@@ -811,3 +811,25 @@
   border-radius: 0 3px 3px 0;
 }
 .letterhead-artwork-fallback .letterhead-tyre { display: none !important; }
+
+/* Optional one-row editor: greatly reduces vertical scrolling on mobile.
+   Tables shown in print and A4 measuring never inherit these editor styles. */
+.smart-row-navigation { display: grid; gap: 10px; margin: 0 0 12px; padding: 12px; background: var(--secondary); border: 1px solid var(--border); border-radius: 10px; }
+.smart-row-navigation-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.smart-row-navigation-heading strong { font-size: 12px; color: var(--foreground); }
+.smart-row-mode { border: 1px solid #cda652; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 750; background: #fff9eb; color: #745822; min-height: 38px; }
+.smart-row-mode[aria-pressed="true"] { background: #75551b; color: white; }
+.smart-row-stepper { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.smart-row-stepper button { border: 1px solid var(--border); border-radius: 8px; background: white; padding: 8px 10px; font-size: 12px; min-height: 42px; }
+.smart-row-stepper button:disabled { opacity: .4; cursor: not-allowed; }
+.smart-row-stepper label { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; font-size: 12px; }
+.smart-row-stepper select { flex: 1; min-width: 0; min-height: 42px; width: 100%; border: 1px solid var(--border); border-radius: 8px; background: white; padding: 8px; font-size: 12px; }
+.smart-editor .smart-table-delete { display: flex; gap: 6px; align-items: center; justify-content: center; }
+.smart-editor .smart-table-delete button[disabled] { opacity: .35; cursor: not-allowed; }
+@media (max-width: 680px) {
+  .smart-row-navigation { padding: 10px; }
+  .smart-row-stepper { flex-wrap: wrap; }
+  .smart-row-stepper label { flex-basis: 100%; order: -1; }
+  .smart-editor .smart-table-delete { justify-content: start; }
+  .smart-editor .smart-table-delete button { width: 42px; height: 42px; }
+}
