@@ -143,7 +143,7 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
       });
       if (nonempty.length && nonempty.every((row) => String(row[0] ?? "").trim()) &&
         amounts.every((amount) => amount !== undefined && amount >= 0)) {
-        result["note_net"] = roundMoney(amounts.reduce((sum, amount) => sum + (amount ?? 0), 0));
+        result["note_net"] = roundMoney(amounts.reduce<number>((sum, amount) => sum + (amount ?? 0), 0));
       }
     }
     // No VAT or final note amount is derived from a stale manual note_net
