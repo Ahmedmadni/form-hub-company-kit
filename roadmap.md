@@ -49,7 +49,7 @@
 
 # Phase 15 — certificate cross-check refinement
 - [x] Flag a repeated certificate number in an explicitly imported reference for the same project and contract.
-- [x] Compare BOQ quantity intervals and work periods across imported certificates; distinguish touching boundaries and separate periods from possible overlap.
+- [x] Compare BOQ quantity intervals and units across imported certificates; distinguish touching boundaries, overlapping periods and repeated quantities in separate periods.
 - [ ] Verify the new cases in CI and recheck the complete browser suite before delivery.
 
 # Administrative decision reference verification
