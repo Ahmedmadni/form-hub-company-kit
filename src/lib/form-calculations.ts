@@ -320,7 +320,7 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
       // when copied sources carry excess decimal precision.
       const sums = [1, 2, 3, 4].map((col) =>
         rows.reduce((sum, row) => sum + Number(roundMoney(n(row[col]) ?? 0)), 0));
-      const [budget, actual, commitments, remaining] = sums;
+      const [budget = 0, actual = 0, commitments = 0, remaining = 0] = sums;
       const forecast = Number(roundMoney(actual + commitments + remaining));
       const variance = Number(roundMoney(budget - forecast));
       result["budget_total"] = roundMoney(budget);
@@ -390,7 +390,7 @@ export function calculatedTableColumn(columns: readonly string[]): number {
   if (forecast >= 0 && variance >= 0) return forecast;
 
   // Survey cumulative quantity for one BOQ item and one measurement unit.
-  const qtyPrior = contains(/الكمية السابقة المثبتة|previous measured quantity/i);
+  const qtyPrior = contains(/الكمية السابقة المثبتة|الكمية السابقة الموثقة|previous measured quantity/i);
   const qtyPeriod = contains(/كمية الفترة المقاسة|period measured quantity/i);
   const qtyTotal = contains(/التراكمي المحسوب|calculated cumulative/i);
   if ([qtyPrior, qtyPeriod, qtyTotal].every((v) => v >= 0)) return qtyTotal;

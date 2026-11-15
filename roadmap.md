@@ -40,7 +40,12 @@
 # Next forms work
 - [x] Add 3 HR and 3 finance/procurement forms.
 - [x] Calculate totals automatically in the new forms (training, budget, debit/credit note).
-- [ ] Revise existing forms (waiting on which forms and changes).
+- [x] Revise existing forms: phase 14 targets the BOQ survey, subcontractor certificate and cost variance report.
+
+# Phase 14 — explicit local documentary reconciliation
+- [ ] Add contractual, item, period, deduction and cost-source references without changing existing arithmetic.
+- [ ] Implement validated local JSON review and explicit survey transfer with visible differences.
+- [ ] Run regression tests and Chromium checks for review, A4, 30 rows, PDF, Excel and paste.
 
 # Administrative decision reference verification
 - [x] Verify bilingual entry and shared employee ID/effective date on the actual form.

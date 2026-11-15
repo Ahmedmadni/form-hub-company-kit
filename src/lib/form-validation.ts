@@ -31,7 +31,7 @@ export function isValidSaudiIban(value: string): boolean {
 export function reviewStandaloneForm(formId: string, values: FormInputValues): ReviewIssue[] {
   const issues: ReviewIssue[] = [];
   const add = (code: string, message: string, field?: string, severity: ReviewIssue["severity"] = "error") => {
-    issues.push({ code, message, field, severity });
+    issues.push({ code, message, ...(field ? { field } : {}), severity });
   };
   const required = (key: string, label: string) => {
     if (!read(values, key)) add("required:" + key, "أدخل " + label, key);
@@ -312,12 +312,12 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
     // legitimate; warn about accidental duplicates rather than rejecting them.
     const repeatedSubcontract = new Set<string>();
     detail.forEach((line, index) => {
-      const description = String(line[0] ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("ar");
+      const description = String(line[7] ?? "").trim();
       const unit = String(line[1] ?? "").trim();
       const signature = description + "|" + unit;
       if (description && repeatedSubcontract.has(signature)) {
-        add("subcontract-duplicate:" + index, "وصف ووحدة البند في السطر " + (index + 1) +
-          " مكرران؛ تأكد من عدم تكرار احتساب نفس أعمال العقد", "items", "warning");
+        add("subcontract-duplicate:" + index, "رقم BOQ ووحدة البند في السطر " + (index + 1) +
+          " مكرران؛ احتمال تكرار أعمال العقد يحتاج مراجعة المستندات", "items", "warning");
       }
       if (description) repeatedSubcontract.add(signature);
       if (!String(line[0] ?? "").trim()) add("subcontract-item:" + index, "اسم بند الأعمال مطلوب في السطر " + (index + 1), "items");
