@@ -168,6 +168,22 @@ export function reviewProjectReferences(formId: string, current: Values, sources
       if (!detail.length) add("cost-sum-unknown:" + i + c, "بند " + text(item[0]) + " / " + category + ": تعذر التحقق من المطابقة — تفصيل المصدر مفقود", "unknown");
       else if (detail.every(r => num(r[5]) !== undefined)) equalNumber("cost-sum:" + i + c, "بند " + text(item[0]) + " / " + category + " مقابل تفصيل المصدر", item[c + 2], String(detail.reduce((sum, r) => sum + (num(r[5]) ?? 0), 0)));
     }));
+    for (const [i, certificate] of compatible.filter(s => s.formId === "subcontractor-certificate").entries()) {
+      const ids = [certificate.values["request_number"], certificate.values["tax_invoice_ref"]].map(text).filter(Boolean);
+      if (!ids.length) {
+        add("certificate-id-unknown:" + i, "المستخلص المستورد بلا رقم مستند أو فاتورة؛ تعذر ربطه بمصادر التكلفة", "unknown");
+        continue;
+      }
+      const linked = entries.filter(r => ids.includes(text(r[2])));
+      if (!linked.length) {
+        add("certificate-cost-unlinked:" + i, "المستخلص " + ids[0] + ": تعذر التحقق من إدراجه ضمن التكلفة — لا يوجد معرف مستند مطابق في التفصيل", "unknown");
+        continue;
+      }
+      const actual = linked.filter(r => text(r[1]) === "فعلي"), commitments = linked.filter(r => text(r[1]) === "التزام");
+      if (actual.length && commitments.length) add("certificate-cost-overlap:" + i,
+        "المستخلص " + ids[0] + " مرتبط بمصدر فعلي ومصدر التزام: راجع إقفال الالتزام عند إثبات المصروف؛ قد تكون البنود مختلفة، ولا يثبت هذا ازدواجًا محاسبيًا.");
+      else add("certificate-cost-linked:" + i, "المستخلص " + ids[0] + " له " + linked.length + " مصدر تكلفة مطابق للمعرف المدخل فقط؛ راجع المبالغ والبنود مع المستند الأصلي", "match");
+    }
     for (const [i, s] of compatible.filter(s => s.formId === "project-cost-variance").entries()) {
       equalText("cost-date:" + i, "تاريخ القطع", current["cutoff_date"], s.values["cutoff_date"]);
       for (const key of ["actual_source", "commitment_source", "remaining_source"]) equalText(key + i, "مصدر " + key, current[key], s.values[key]);
