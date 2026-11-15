@@ -123,6 +123,22 @@ function Index() {
         </div>
       </header>
 
+      <section className="catalog-overview" aria-labelledby="workspace-overview">
+        <div className="catalog-overview-copy">
+          <span className="catalog-overview-kicker"><ShieldCheck size={15} aria-hidden="true" /> مساحة عمل مستندات الشركة</span>
+          <h2 id="workspace-overview">كل النماذج.<br /><span>مسار عمل أوضح.</span></h2>
+          <p>اختر النموذج المناسب، املأ بياناته بسهولة، وراجع ورقة A4 قبل تنزيلها أو طباعتها.
+            لا يتطلب النظام تسجيل دخول أو نقل المستندات بين الموظفين.</p>
+          <a className="catalog-overview-action" href="#catalog-search"><Search size={17} aria-hidden="true" /> ابحث عن نموذج</a>
+        </div>
+        <div className="catalog-overview-steps" aria-label="طريقة الاستخدام">
+          <div><span>01</span><div><strong>اختر النموذج</strong><small>ابحث بالاسم أو الرمز أو الإدارة</small></div><FileText size={20} aria-hidden="true" /></div>
+          <div><span>02</span><div><strong>عبّئ وراجع</strong><small>حقول واضحة وحسابات مساعدة</small></div><ClipboardList size={20} aria-hidden="true" /></div>
+          <div><span>03</span><div><strong>عاين وصدّر</strong><small>مستند PDF بتخطيط A4</small></div><ShieldCheck size={20} aria-hidden="true" /></div>
+          <p>المراجعة الآلية مساعدة فقط؛ اعتماد المستند يتم وفق إجراءات المنشأة.</p>
+        </div>
+      </section>
+
       <section className="catalog-search-panel" role="search" aria-label="البحث في مكتبة النماذج">
         <div className="catalog-search-box">
           <Search size={21} aria-hidden="true" />
