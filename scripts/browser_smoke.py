@@ -185,6 +185,44 @@ def main() -> None:
                 pdf_path = OUT / "subcontractor_export.pdf"
                 pdf_info.value.save_as(pdf_path)
                 assert_a4_pdf(pdf_path)
+                # Real Chromium keyboard navigation, skipping the read-only subtotal.
+                first_table = mobile.locator(".smart-editor .form-table").first
+                first_table.locator('input[data-table-row="0"][data-table-col="0"]').press("Enter")
+                mobile.wait_for_function("""() =>
+                    document.activeElement?.getAttribute('data-table-row') === '0' &&
+                    document.activeElement?.getAttribute('data-table-col') === '1'
+                """, timeout=5000)
+                first_table.locator('input[data-table-row="0"][data-table-col="5"]').press("Tab")
+                mobile.wait_for_function("""() =>
+                    document.activeElement?.getAttribute('data-table-row') === '1' &&
+                    document.activeElement?.getAttribute('data-table-col') === '0'
+                """, timeout=5000)
+                # Simulate the native browser paste event with a real TSV clipboard payload.
+                direct_paste = "حفر جديد\\tم³\\t١٠٠\\t٠\\t٢٥\\t٥\\nنقل إضافي\\tم³\\t10\\t0\\t2\\t3"
+                accepted = first_table.locator('input[data-table-row="0"][data-table-col="0"]').evaluate("""(input, data) => {
+                    const clipboard = new DataTransfer();
+                    clipboard.setData('text/plain', data);
+                    const event = new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true });
+                    input.dispatchEvent(event);
+                    return event.defaultPrevented;
+                }""", direct_paste)
+                assert accepted, "Clipboard multi-row paste was not recognized"
+                mobile.wait_for_function("""() =>
+                    document.querySelector('.smart-editor .form-table input[data-table-row="0"][data-table-col="6"]')?.value === '125'
+                """, timeout=10000)
+                assert first_table.locator('input[data-table-row="1"][data-table-col="6"]').input_value() == "6"
+                # Append a new row with reordered headings; do not overwrite existing rows.
+                mobile.get_by_role("button", name="لصق بنود من Excel").click()
+                header = "الوحدة\\tالبند / وصف العمل\\tسعر الوحدة (ر.س)\\tالكمية التراكمية الموثقة\\tالكمية السابقة الموثقة\\tكمية العقد"
+                new_line = "م³\\tنقل جديد\\t5\\t10\\t0\\t100"
+                mobile.get_by_role("textbox", name="بيانات البنود المنسوخة من Excel").fill(header + "\\n" + new_line)
+                mobile.get_by_role("button", name="إضافة البنود المنسوخة").click()
+                mobile.wait_for_function("""() =>
+                    document.querySelector('.smart-editor .form-table input[data-table-row="2"][data-table-col="6"]')?.value === '50'
+                """, timeout=10000)
+                assert first_table.locator("tbody tr").count() == 3
+                mobile.screenshot(path=str(OUT / "mobile_excel_paste.png"), full_page=True)
+                print("PASS mobile keyboard and Excel TSV paste", flush=True)
             elif form_id == "project-cost-variance":
                 mobile.screenshot(path=str(OUT / "mobile_cost_variance.png"), full_page=True)
             elif form_id == "leave-request":
