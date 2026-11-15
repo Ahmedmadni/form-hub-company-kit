@@ -204,6 +204,11 @@ def main() -> None:
                 """, timeout=5000)
                 first_table.locator('input[data-table-row="0"][data-table-col="5"]').press("Tab")
                 mobile.wait_for_function("""() =>
+                    document.activeElement?.getAttribute('data-table-row') === '0' &&
+                    document.activeElement?.getAttribute('data-table-col') === '7'
+                """, timeout=5000)
+                first_table.locator('input[data-table-row="0"][data-table-col="7"]').press("Tab")
+                mobile.wait_for_function("""() =>
                     document.activeElement?.getAttribute('data-table-row') === '1' &&
                     document.activeElement?.getAttribute('data-table-col') === '0'
                 """, timeout=5000)
