@@ -85,6 +85,7 @@ def main() -> None:
             "equipment-daily-log",
             "leave-request",
             "administrative-decision",
+            "debit-credit-note",
         ]
         for form_id in paths:
             response = mobile.goto(BASE + "/forms/" + form_id, wait_until="domcontentloaded", timeout=45000)
@@ -245,6 +246,31 @@ def main() -> None:
                 mobile.screenshot(path=str(OUT / "mobile_cost_variance.png"), full_page=True)
             elif form_id == "leave-request":
                 mobile.screenshot(path=str(OUT / "mobile_hr.png"), full_page=True)
+            elif form_id == "debit-credit-note":
+                mobile.locator(".smart-editor details").evaluate_all("(nodes) => nodes.forEach(n => n.open = true)")
+                line = mobile.locator(".smart-editor .form-table tbody tr").first
+                amount = line.locator("input").nth(3)
+                assert amount.get_attribute("readonly") is None, "Value-only credit note must permit manual amount"
+                line.locator("input").first.fill("فرق سعر بعد الفاتورة")
+                amount.fill("600")
+                mobile.wait_for_function("""() =>
+                    Array.from(document.querySelectorAll('.smart-summary-values strong'))
+                      .some(node => node.textContent?.includes('600'))
+                """, timeout=10000)
+                mobile.locator('.smart-editor [data-field="note_vat_rate"]').fill("15")
+                mobile.wait_for_function("""() =>
+                    Array.from(document.querySelectorAll('.smart-summary-values strong'))
+                      .some(node => node.textContent?.includes('690'))
+                """, timeout=10000)
+                # Adding both quantity and price replaces manual value with a
+                # live computed value rather than preserving the stale 600.
+                line.locator("input").nth(1).fill("2")
+                line.locator("input").nth(2).fill("100")
+                assert amount.get_attribute("readonly") is not None
+                mobile.wait_for_function("""() =>
+                    document.querySelector('.smart-editor .form-table tbody tr input[data-table-col="3"]')?.value === '200'
+                """, timeout=10000)
+                mobile.screenshot(path=str(OUT / "mobile_credit_note_integrity.png"), full_page=True)
             print("PASS mobile", form_id, flush=True)
         desktop = browser.new_page(viewport={"width": 1440, "height": 900}, accept_downloads=True)
         desktop.on("pageerror", lambda err: errors.append(str(err)))

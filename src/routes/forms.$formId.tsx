@@ -115,7 +115,13 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
       const next = allRows.map((row) => [...row]);
       if (!next[rowIndex]) return;
       next[rowIndex]![colIndex] = normalizeNumericText(cellValue);
-      next[rowIndex] = completeItemRow(cols, next[rowIndex]!);
+      const source = next[rowIndex]!;
+      const calculated = completeItemRow(cols, source);
+      // A value-only debit/credit adjustment has no quantity or unit price.
+      // Keep that amount editable instead of discarding it on every keystroke.
+      if (f.name === "note_lines" && !String(source[1] ?? "").trim() &&
+        !String(source[2] ?? "").trim()) calculated[3] = source[3] ?? "";
+      next[rowIndex] = calculated;
       set(f.name, next);
     };
     const pasteReview = screenEditor && pastePanelOpen && pasteText.trim()
@@ -258,7 +264,9 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
           return <tr key={rowIndex}>
             <td data-column="رقم البند">{rowIndex + 1}</td>
             {cols.map((col, columnIndex) => {
-              const computed = computedColumns.includes(columnIndex);
+              const manualNoteAmount = f.name === "note_lines" && columnIndex === 3 &&
+                !String(row[1] ?? "").trim() && !String(row[2] ?? "").trim();
+              const computed = computedColumns.includes(columnIndex) && !manualNoteAmount;
               return <td key={columnIndex} data-column={col}><span className={tableMoneyColumn(col) ? "sar-table-cell" : ""}>
                 {tableMoneyColumn(col) && <span className="sar-symbol" aria-hidden="true">{SAR_SYMBOL}</span>}
                 <input aria-label={col + " — صف " + (rowIndex + 1)}

@@ -66,8 +66,16 @@ export function normalizeFormValues(
       if (!Array.isArray(value)) continue;
       const columns = field.columns ?? [];
       const lines = value.slice(0, 30).filter((item): item is unknown[] => Array.isArray(item));
-      output[name] = lines.map((line) => completeItemRow(columns, columns.map((_, index) =>
-        scalar(line[index], "text") ?? "")));
+      output[name] = lines.map((line) => {
+        const source = columns.map((_, index) => scalar(line[index], "text") ?? "");
+        const normalized = completeItemRow(columns, source);
+        // Debit/credit notes may contain a value-only contractual adjustment.
+        // If both quantity and unit price are blank, preserve the explicitly
+        // entered amount; otherwise always derive it from quantity × price.
+        if (form.id === "debit-credit-note" && name === "note_lines" &&
+          !source[1]?.trim() && !source[2]?.trim()) normalized[3] = source[3] ?? "";
+        return normalized;
+      });
     } else if (field.type === "checkboxes") {
       if (!Array.isArray(value)) continue;
       const options = new Set(field.options ?? []);
