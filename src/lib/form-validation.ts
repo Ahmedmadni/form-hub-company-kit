@@ -107,7 +107,23 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
     positive("discount", "الخصم", true);
     const discount = parse(read(values, "discount")) ?? 0;
     const subtotal = parse(purchaseTotal["subtotal"] ?? "");
-    if (subtotal !== undefined && discount > subtotal) add("discount-over", "الخصم يتجاوز إجمالي البنود قبل الضريبة", "discount");
+    if (subtotal !== undefined && discount > subtotal) {
+      add("discount-over", "الخصم يتجاوز إجمالي البنود المكتملة قبل الضريبة", "discount");
+    } else if (subtotal === undefined && discount > 0) {
+      // A partial document has no reliable subtotal. Flag an implausible
+      // discount as provisional without claiming the final amount is known.
+      const knownLines = rows("items").filter((line) => {
+        const qty = parse(String(line[2] ?? ""));
+        const price = parse(String(line[3] ?? ""));
+        return String(line[0] ?? "").trim() && qty !== undefined && qty > 0 &&
+          price !== undefined && price >= 0;
+      });
+      const knownTotal = knownLines.reduce((sum, line) =>
+        sum + (parse(String(line[2] ?? "")) ?? 0) * (parse(String(line[3] ?? "")) ?? 0), 0);
+      if (knownLines.length && discount > knownTotal) {
+        add("discount-over", "الخصم يتجاوز قيمة البنود المكتملة حاليًا؛ صحح البنود الناقصة قبل تحديد الإجمالي النهائي", "discount", "warning");
+      }
+    }
     if (formId === "purchase-order" && !read(values, "pr_ref")) {
       add("purchase-reference", "يُنصح بإدراج مرجع طلب الشراء أو سبب إصدار أمر مباشر", "pr_ref", "warning");
     }
