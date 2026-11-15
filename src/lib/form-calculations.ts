@@ -428,7 +428,7 @@ export function completeItemRow(columns: readonly string[], row: readonly string
   const priorCertified = columns.findIndex((c) => /الكمية السابقة الموثقة|prior certified quantity/i.test(c));
   const cumulativeCertified = columns.findIndex((c) => /الكمية التراكمية الموثقة|current cumulative certified/i.test(c));
   const periodValueIndex = columns.findIndex((c) => /قيمة أعمال الفترة|period works value/i.test(c));
-  const surveyPrior = columns.findIndex((c) => /الكمية السابقة المثبتة|previous measured quantity/i.test(c));
+  const surveyPrior = columns.findIndex((c) => /الكمية السابقة المثبتة|الكمية السابقة الموثقة|previous measured quantity/i.test(c));
   const surveyPeriod = columns.findIndex((c) => /كمية الفترة المقاسة|period measured quantity/i.test(c));
   const surveyTotal = columns.findIndex((c) => /التراكمي المحسوب|calculated cumulative/i.test(c));
   const forecastIndex = columns.findIndex((c) => /التكلفة المتوقعة عند الإقفال|forecast at completion/i.test(c));

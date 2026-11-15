@@ -196,7 +196,7 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
       ["downtime_hours", "التوقف"], ["fuel_liters", "الوقود"],
       ["fuel_price_per_liter", "سعر الوقود"], ["hourly_rate_ex_fuel", "تكلفة الساعة باستثناء الوقود"],
       ["output_quantity_m3", "الإنتاج"],
-    ]) positive(key, label, true);
+    ]) positive(key ?? "", label ?? "", true);
     const engine = start !== undefined && end !== undefined ? end - start : undefined;
     const idle = parse(read(values, "idle_hours"));
     if (engine !== undefined && engine >= 0 && idle !== undefined && idle > engine) {
@@ -287,7 +287,7 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
       ["completed_before", "المنجز السابق"], ["planned_today", "المخطط اليوم"],
       ["actual_today", "المنجز اليوم"], ["unit_rate", "السعر التعاقدي"],
       ["daily_direct_cost", "التكلفة المباشرة"],
-    ]) positive(key, label, true);
+    ]) positive(key ?? "", label ?? "", true);
     const contract = parse(read(values, "contract_quantity"));
     const previous = parse(read(values, "completed_before"));
     const today = parse(read(values, "actual_today"));
@@ -344,7 +344,7 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
       ["advance_recovery", "استرداد الدفعة المقدمة"],
       ["other_deductions", "الحسميات الأخرى"],
       ["invoice_vat_amount", "ضريبة الفاتورة"],
-    ]) positive(key, label, true);
+    ]) positive(key ?? "", label ?? "", true);
     const retention = parse(read(values, "retention_rate"));
     if (retention !== undefined && retention > 100) add("retention-range", "نسبة الحجز تتجاوز 100%", "retention_rate");
     const gross = parse(purchaseTotal["period_gross"] ?? "");
