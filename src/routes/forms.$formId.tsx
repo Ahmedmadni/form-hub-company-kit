@@ -17,6 +17,7 @@ import { hasExportableTable } from "@/lib/form-excel-export";
 import { normalizeFormValues, restoreDraftValues, sectionEntryCounts } from "@/lib/form-entry";
 import { clampRowIndex, describeItemRow, duplicateItemRow } from "@/lib/table-entry";
 import { nextEditableCell, parseExcelTsv, pasteExcelCells } from "@/lib/table-clipboard";
+import { reviewTablePaste } from "@/lib/table-paste-review";
 import { rememberDocumentNumber } from "@/lib/document-linkage";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
@@ -43,6 +44,8 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
   const [focusedRow, setFocusedRow] = useState(0);
   const [pastePanelOpen, setPastePanelOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
+  const [pasteMode, setPasteMode] = useState<"append" | "replace">("append");
+  const [pasteTarget, setPasteTarget] = useState({ row: 0, column: 0 });
   const [pasteMessage, setPasteMessage] = useState("");
   const tableEditorRef = useRef<HTMLDivElement>(null);
   const value = values[f.name] ?? f.defaultValue;
@@ -115,6 +118,12 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
       next[rowIndex] = completeItemRow(cols, next[rowIndex]!);
       set(f.name, next);
     };
+    const pasteReview = screenEditor && pastePanelOpen && pasteText.trim()
+      ? reviewTablePaste({
+        rows: allRows, columns: cols, text: pasteText, mode: pasteMode,
+        startRow: pasteMode === "replace" ? pasteTarget.row : 0,
+        startColumn: pasteMode === "replace" ? pasteTarget.column : 0,
+      }) : null;
     const pasteRange = (text: string, mode: "append" | "replace", row = 0, column = 0) => {
       const result = pasteExcelCells({
         rows: allRows, columns: cols, text, mode, startRow: row,
@@ -123,7 +132,8 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
       setPasteMessage(result.message);
       if (!result.ok) return false;
       set(f.name, result.rows);
-      if (mode === "append") { setPasteText(""); setPastePanelOpen(false); }
+      setPasteText("");
+      setPastePanelOpen(false);
       if (focusSingleRow && mode === "replace") {
         setFocusedRow(clampRowIndex(row + result.written - 1, result.rows.length));
       }
@@ -151,7 +161,10 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
           </button>
         </div>
         <button type="button" className="smart-row-paste-toggle"
-          aria-expanded={pastePanelOpen} onClick={() => { setPastePanelOpen((open) => !open); setPasteMessage(""); }}>
+          aria-expanded={pastePanelOpen} onClick={() => {
+            if (!pastePanelOpen) { setPasteMode("append"); setPasteTarget({ row: 0, column: 0 }); setPasteText(""); }
+            setPastePanelOpen((open) => !open); setPasteMessage("");
+          }}>
           {pastePanelOpen ? "إغلاق لصق Excel" : "لصق بنود من Excel"}
         </button>
         {focusSingleRow && <div className="smart-row-stepper">
@@ -169,15 +182,70 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
             aria-label="البند التالي" onClick={() => setFocusedRow((current) => clampRowIndex(current + 1, allRows.length))}>التالي</button>
         </div>}
         {pastePanelOpen && <div className="smart-excel-paste-panel">
-          <p>انسخ نطاقًا من Excel أو Google Sheets وألصقه هنا. تُضاف البنود بعد البنود الحالية،
-            وتُتجاهل أعمدة الإجماليات المحسوبة. يمكن لصق العناوين المطابقة لأعمدة النموذج.</p>
-          <textarea rows={4} dir="auto" aria-label="بيانات البنود المنسوخة من Excel"
+          <div className="smart-excel-paste-heading">
+            <span className="smart-paste-step" aria-hidden="true">01</span>
+            <div>
+              <strong>{pasteMode === "append" ? "استيراد بنود جديدة" : "مراجعة الخلايا المستبدلة"}</strong>
+              <p>{pasteMode === "append"
+                ? "ألصق خلايا Excel أو Google Sheets. لن تتم إضافة أي بنود إلا بعد التأكيد."
+                : "النطاق يبدأ من البند " + (pasteTarget.row + 1) + "، عمود «" +
+                  (cols[pasteTarget.column] ?? "") + "». لم تُعدّل بيانات النموذج بعد."}</p>
+            </div>
+          </div>
+          <label className="smart-paste-input-label" htmlFor={controlGroupId + "-excel"}>البيانات المنسوخة</label>
+          <textarea id={controlGroupId + "-excel"} rows={4} dir="auto"
+            aria-label="بيانات البنود المنسوخة من Excel"
             placeholder="انسخ الخلايا من Excel ثم ألصقها هنا…"
-            value={pasteText} onChange={(event) => setPasteText(event.target.value)} />
+            value={pasteText} onChange={(event) => { setPasteText(event.target.value); setPasteMessage(""); }} />
+          {pasteReview && <div className="smart-paste-review" aria-label="معاينة بنود Excel قبل الإضافة">
+            <div className="smart-paste-review-header">
+              <div>
+                <span className="smart-paste-step" aria-hidden="true">02</span>
+                <strong>معاينة قبل الحفظ</strong>
+              </div>
+              <span className="smart-paste-status" data-ok={pasteReview.result.ok}>
+                {pasteReview.result.ok ? pasteReview.result.written + " بندًا جاهزًا للمراجعة" : "يحتاج تصحيح النطاق"}
+              </span>
+            </div>
+            {!pasteReview.result.ok ? <p role="alert" className="smart-paste-review-error">{pasteReview.result.message}</p> : <>
+              <div className="smart-paste-review-metrics">
+                <span>بنود المعاينة <strong>{pasteReview.previewRows.length}</strong></span>
+                <span>قيم ستُستبدل <strong>{pasteReview.overwriteCount}</strong></span>
+                <span>ملاحظات آلية <strong>{pasteReview.issues.length}</strong></span>
+              </div>
+              <div className="smart-paste-review-scroll" role="region" aria-label="جدول معاينة بيانات Excel" tabIndex={0}>
+                <table>
+                  <thead><tr><th scope="col">#</th>{cols.map((column) => <th key={column} scope="col">
+                    {column}{pasteReview.computedColumns.includes(cols.indexOf(column)) ? " • محسوب" : ""}
+                  </th>)}</tr></thead>
+                  <tbody>{pasteReview.previewRows.map((line) => <tr key={line.number}>
+                    <th scope="row">{line.number}</th>
+                    {line.values.map((value, index) => <td key={index} className={line.changed[index] ? "is-updated" : ""}>
+                      {value || <span className="smart-paste-blank">—</span>}
+                    </td>)}
+                  </tr>)}</tbody>
+                </table>
+              </div>
+              {pasteReview.remainder > 0 && <p className="smart-paste-review-more">
+                + {pasteReview.remainder} بنود إضافية ستُعالج بنفس القواعد عند التأكيد
+              </p>}
+              {pasteReview.result.headersSkipped && <p className="smart-paste-review-hint">✓ تم التعرف على عناوين أعمدة Excel وربطها بأعمدة النموذج.</p>}
+              {pasteReview.issues.length > 0 && <div className="smart-paste-issues" role="note">
+                <strong>تنبيهات تحتاج مراجعة بشرية ({pasteReview.issues.length})</strong>
+                <ul>{pasteReview.issues.slice(0, 5).map((issue, index) => <li key={index}>
+                  البند {issue.row} · {issue.column}: {issue.message}
+                </li>)}</ul>
+                {pasteReview.issues.length > 5 && <small>توجد تنبيهات أخرى؛ تحقق من بيانات Excel الأصلية.</small>}
+              </div>}
+              <p className="smart-paste-review-hint">الخانات الحسابية أُعيد احتسابها، والنتائج لا تعني اعتماد المستند ماليًا أو ضريبيًا.</p>
+            </>}
+          </div>}
           <div className="smart-excel-paste-actions">
-            <button type="button" disabled={!pasteText.trim()}
-              onClick={() => pasteRange(pasteText, "append")}>إضافة البنود المنسوخة</button>
-            <button type="button" onClick={() => { setPastePanelOpen(false); setPasteText(""); }}>إلغاء</button>
+            <button type="button" disabled={!pasteReview?.result.ok}
+              onClick={() => pasteRange(pasteText, pasteMode, pasteTarget.row, pasteTarget.column)}>
+              {pasteMode === "append" ? "تأكيد إضافة البنود" : "تأكيد تحديث الخلايا"}
+            </button>
+            <button type="button" onClick={() => { setPastePanelOpen(false); setPasteText(""); setPasteMessage(""); }}>إلغاء</button>
           </div>
         </div>}
         {pasteMessage && <p role="status" aria-live="polite" className="smart-paste-message">{pasteMessage}</p>}
@@ -206,7 +274,11 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
                     const grid = parseExcelTsv(incoming);
                     if (grid.length === 1 && grid[0]?.length === 1) return;
                     event.preventDefault();
-                    pasteRange(incoming, "replace", rowIndex, columnIndex);
+                    setPasteMode("replace");
+                    setPasteTarget({ row: rowIndex, column: columnIndex });
+                    setPasteText(incoming);
+                    setPasteMessage("");
+                    setPastePanelOpen(true);
                   } : undefined}
                   onKeyDown={screenEditor && !computed ? (event) => {
                     const direction = event.altKey && event.key === "ArrowDown" ? "down"
@@ -598,10 +670,16 @@ function FormEditor() {
     {guided && <section className="no-print smart-editor" dir="rtl" aria-label="تعبئة ميسرة للنموذج">
       <div className="smart-editor-heading">
         <div>
+          <span className="smart-editor-kicker"><ClipboardCheck size={15} /> مساحة تحرير المستند</span>
           <h2>تعبئة النموذج</h2>
           <p>اختر القسم وأدخل البيانات هنا. ستظهر فورًا في ورقة A4 الرسمية بالأسفل، دون تمرير طلبات أو موافقات إلكترونية بين الموظفين.</p>
         </div>
         <a href="#a4-preview" className="smart-preview-link"><FileDown size={16} /> معاينة الورقة</a>
+      </div>
+      <div className="smart-editor-journey" aria-label="خطوات العمل">
+        <span className="is-active"><b>01</b> إدخال البيانات</span>
+        <span><b>02</b> مراجعة البنود والحقول</span>
+        <a href="#a4-preview"><b>03</b> معاينة ورقة A4</a>
       </div>
       <div className="smart-editor-progress">
         <div><strong>الحقول المدخلة: {entryCounts.entered} من {entryCounts.total}</strong>
