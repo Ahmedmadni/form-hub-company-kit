@@ -63,4 +63,17 @@ describe("Phase 14 — local document reference review", () => {
     expect(findings.some(f => f.code.startsWith("cost-overlap:") && f.status === "difference")).toBe(true);
     expect(findings.some(f => f.code === "no-source" && f.status === "unknown")).toBe(true);
   });
+
+  it("links an imported certificate to actual and open commitment by document identifier", () => {
+    const findings = reviewProjectReferences("project-cost-variance", {
+      project_id: "P-1", contract_reference: "C-1", cutoff_date: "2026-11-15",
+      cost_references: [
+        ["معدات", "فعلي", "CERT-1", "L-1", "A", "30", "2026-11-10"],
+        ["معدات", "التزام", "CERT-1", "L-2", "B", "20", "2026-11-12"],
+      ],
+    }, [{ ...survey, formId: "subcontractor-certificate", values: {
+      project_id: "P-1", subcontract_reference: "C-1", request_number: "CERT-1",
+    } }]);
+    expect(findings.some(f => f.code === "certificate-cost-overlap:0" && f.status === "difference")).toBe(true);
+  });
 });
