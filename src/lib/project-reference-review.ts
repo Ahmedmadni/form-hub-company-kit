@@ -179,7 +179,9 @@ export type SurveyTransfer = { rows: string[][]; itemReferences: string[][]; dif
 /** Never create an unidentifiable row, mix contracts/units, or overwrite silently. */
 export function prepareSurveyTransfer(current: Values, source: LocalReference, rowIndex: number): SurveyTransfer {
   if (source.formId !== "boq-quantity-survey" || !compatibleIdentity(current, source.values)) throw new Error("يُمنع نقل الحصر: المشروع أو العقد مختلف أو معرفاته مفقودة");
-  const allRows = rows(current["items"]), row = allRows[rowIndex], v = source.values;
+  // Row indices in the editor refer to the original table, including blank rows.
+  const allRows = Array.isArray(current["items"]) ? current["items"] as string[][] : [];
+  const row = allRows[rowIndex], v = source.values;
   if (!row || !text(row[7]) || text(row[7]) !== text(v["boq_item_ref"]) || !text(row[1]) || text(row[1]) !== text(v["measurement_unit"])) throw new Error("يُمنع نقل الحصر: رقم البند أو الوحدة مختلف أو مفقود");
   if (allRows.filter(r => text(r[7]) === text(row[7])).length !== 1) throw new Error("رقم البند مكرر؛ حدد بندًا غير ملتبس");
   if (!text(current["period_start"]) || text(current["period_start"]) !== text(v["period_start"]) || !text(current["period_end"]) || text(current["period_end"]) !== text(v["period_end"])) throw new Error("فترة الحصر لا تطابق فترة المستخلص أو مفقودة");
@@ -204,3 +206,4 @@ export function prepareSurveyTransfer(current: Values, source: LocalReference, r
   itemReferences.push(replacement);
   return { rows: next, itemReferences, differences };
 }
+
