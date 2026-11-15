@@ -232,7 +232,7 @@ def main() -> None:
                 """, timeout=10000)
                 assert first_table.locator('input[data-table-row="1"][data-table-col="6"]').input_value() == "6"
                 # Append a new row with reordered headings; do not overwrite existing rows.
-                mobile.get_by_role("button", name="لصق بنود من Excel").click()
+                primary_table.get_by_role("button", name="لصق بنود من Excel").click()
                 header = "الوحدة\tالبند / وصف العمل\tسعر الوحدة (ر.س)\tالكمية التراكمية الموثقة\tالكمية السابقة الموثقة\tكمية العقد"
                 new_line = "م³\tنقل جديد\t5\t10\t0\t100"
                 mobile.get_by_role("textbox", name="بيانات البنود المنسوخة من Excel").fill("حفر إضافي\tم³\t100\t0\t25\t-5")
