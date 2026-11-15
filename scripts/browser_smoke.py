@@ -70,6 +70,14 @@ def main() -> None:
         mobile.on("pageerror", lambda err: errors.append(str(err)))
         mobile.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
         mobile.on("response", lambda response: bad_responses.append((response.status, response.url)) if response.status >= 400 else None)
+        # Brand/workspace navigation and responsive landing-page rendering.
+        mobile.goto(BASE, wait_until="domcontentloaded", timeout=45000)
+        mobile.locator(".catalog-overview").wait_for(timeout=20000)
+        assert mobile.get_by_role("heading", name="كل النماذج. مسار عمل أوضح.").is_visible()
+        assert mobile.get_by_role("link", name="ابحث عن نموذج").is_visible()
+        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
+        mobile.screenshot(path=str(OUT / "mobile_professional_catalog.png"), full_page=True)
+        print("PASS mobile professional workspace overview", flush=True)
         paths = [
             "subcontractor-certificate",
             "project-cost-variance",
@@ -207,6 +215,11 @@ def main() -> None:
                     return event.defaultPrevented;
                 }""", direct_paste)
                 assert accepted, "Clipboard multi-row paste was not recognized"
+                mobile.get_by_label("معاينة بنود Excel قبل الإضافة").wait_for(state="visible", timeout=10000)
+                # Before confirmation nothing from clipboard may overwrite the table.
+                assert first_table.locator('input[data-table-row="0"][data-table-col="6"]').input_value() == "2000"
+                assert mobile.get_by_text("125", exact=True).count() >= 1
+                mobile.get_by_role("button", name="تأكيد تحديث الخلايا").click()
                 mobile.wait_for_function("""() =>
                     document.querySelector('.smart-editor .form-table input[data-table-row="0"][data-table-col="6"]')?.value === '125'
                 """, timeout=10000)
@@ -215,8 +228,13 @@ def main() -> None:
                 mobile.get_by_role("button", name="لصق بنود من Excel").click()
                 header = "الوحدة\tالبند / وصف العمل\tسعر الوحدة (ر.س)\tالكمية التراكمية الموثقة\tالكمية السابقة الموثقة\tكمية العقد"
                 new_line = "م³\tنقل جديد\t5\t10\t0\t100"
+                mobile.get_by_role("textbox", name="بيانات البنود المنسوخة من Excel").fill("حفر إضافي\tم³\t100\t0\t25\t-5")
+                mobile.get_by_text("توجد قيمة سالبة", exact=False).wait_for(timeout=10000)
+                assert first_table.locator("tbody tr").count() == 2, "Preview must not commit rows"
                 mobile.get_by_role("textbox", name="بيانات البنود المنسوخة من Excel").fill(header + "\n" + new_line)
-                mobile.get_by_role("button", name="إضافة البنود المنسوخة").click()
+                assert mobile.get_by_text("تم التعرف على عناوين أعمدة Excel", exact=False).count() >= 1
+                assert first_table.locator("tbody tr").count() == 2
+                mobile.get_by_role("button", name="تأكيد إضافة البنود").click()
                 mobile.wait_for_function("""() =>
                     document.querySelector('.smart-editor .form-table input[data-table-row="2"][data-table-col="6"]')?.value === '50'
                 """, timeout=10000)
@@ -230,6 +248,10 @@ def main() -> None:
             print("PASS mobile", form_id, flush=True)
         desktop = browser.new_page(viewport={"width": 1440, "height": 900}, accept_downloads=True)
         desktop.on("pageerror", lambda err: errors.append(str(err)))
+        desktop.goto(BASE, wait_until="domcontentloaded", timeout=45000)
+        desktop.locator(".catalog-overview").wait_for(timeout=15000)
+        desktop.screenshot(path=str(OUT / "desktop_professional_catalog.png"), full_page=True)
+        assert desktop.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
         desktop.goto(BASE + "/forms/project-cost-variance", wait_until="domcontentloaded", timeout=45000)
         desktop.locator(".smart-editor").wait_for(timeout=30000)
         desktop.screenshot(path=str(OUT / "desktop_cost_variance.png"), full_page=True)
