@@ -308,18 +308,18 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
     required("boq_measurement_ref", "مرجع قياس الكميات");
     const detail = rows("items");
     if (!detail.length) add("subcontract-lines", "أدخل بند أعمال واحدًا على الأقل", "items");
-    // Without a BOQ item identifier column a repeated description may be
-    // legitimate; warn about accidental duplicates rather than rejecting them.
+    // A repeated BOQ item is a stronger signal; description-only matches remain advisory.
     const repeatedSubcontract = new Set<string>();
     detail.forEach((line, index) => {
-      const description = String(line[7] ?? "").trim();
+      const boqItem = String(line[7] ?? "").trim();
+      const description = String(line[0] ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("ar");
       const unit = String(line[1] ?? "").trim();
-      const signature = description + "|" + unit;
-      if (description && repeatedSubcontract.has(signature)) {
-        add("subcontract-duplicate:" + index, "رقم BOQ ووحدة البند في السطر " + (index + 1) +
-          " مكرران؛ احتمال تكرار أعمال العقد يحتاج مراجعة المستندات", "items", "warning");
+      const signature = (boqItem ? "boq:" + boqItem : "description:" + description) + "|" + unit;
+      if ((boqItem || description) && repeatedSubcontract.has(signature)) {
+        add("subcontract-duplicate:" + index, (boqItem ? "رقم BOQ" : "وصف البند") + " ووحدته في السطر " + (index + 1) +
+          " مكرران؛ راجع احتمال تكرار أعمال العقد", "items", "warning");
       }
-      if (description) repeatedSubcontract.add(signature);
+      if (boqItem || description) repeatedSubcontract.add(signature);
       if (!String(line[0] ?? "").trim()) add("subcontract-item:" + index, "اسم بند الأعمال مطلوب في السطر " + (index + 1), "items");
       if (!String(line[1] ?? "").trim()) add("subcontract-unit:" + index, "وحدة القياس مطلوبة في السطر " + (index + 1), "items");
       const contract = parse(String(line[2] ?? ""));
@@ -455,3 +455,4 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
 
   return issues;
 }
+
