@@ -128,8 +128,22 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
     if (Array.isArray(rows)) {
       const nonempty = rows.filter((row): row is string[] =>
         Array.isArray(row) && row.some((cell) => String(cell ?? "").trim() !== ""));
-      if (nonempty.length && nonempty.every((row) => String(row[0] ?? "").trim() && (n(row[3]) ?? -1) >= 0)) {
-        result["note_net"] = roundMoney(nonempty.reduce((sum, row) => sum + (n(row[3]) ?? 0), 0));
+      // Value-only adjustments are allowed (for example an agreed price
+      // correction). When quantity AND unit price exist, the amount must be
+      // recalculated from them, never trusted from a stale pasted total.
+      const amounts = nonempty.map((row) => {
+        const hasQty = String(row[1] ?? "").trim() !== "";
+        const hasPrice = String(row[2] ?? "").trim() !== "";
+        if (!hasQty && !hasPrice) return n(row[3]);
+        if (!hasQty || !hasPrice) return undefined;
+        const qty = n(row[1]);
+        const price = n(row[2]);
+        return qty !== undefined && qty > 0 && price !== undefined && price >= 0
+          ? Number(roundMoney(qty * price)) : undefined;
+      });
+      if (nonempty.length && nonempty.every((row) => String(row[0] ?? "").trim()) &&
+        amounts.every((amount) => amount !== undefined && amount >= 0)) {
+        result["note_net"] = roundMoney(amounts.reduce((sum, amount) => sum + (amount ?? 0), 0));
       }
     }
     // No VAT or final note amount is derived from a stale manual note_net
