@@ -64,7 +64,7 @@ function PayrollWorkspace() {
         setMonths(saved.months);
         setData(saved.months[saved.lastMonth]!);
       }
-    } catch { setNotice("تعذر قراءة السجل المحفوظ؛ استورد نسخة JSON سليمة قبل حفظ بيانات جديدة."); }
+    } catch { setNotice("تعذر قراءة السجل المحفوظ؛ استورد نسخة JSON سليمة قبل حفظ بيانات جديدة."); return; }
     setLoaded(true);
   }, []);
   useEffect(() => {
@@ -105,6 +105,7 @@ function PayrollWorkspace() {
     try {
       if (file.name.toLowerCase().endsWith(".xlsx")) {
         const employees = await importPayrollXlsx(file);
+        setLoaded(true);
         if (!roster.length) setRoster(mergeRoster([], employees));
         setData(previous => ({ ...previous, employees, allocations: [], residencyExpenses: [] }));
         setNotice(`استوردت ${employees.length} موظفًا. راجع المبالغ ومراكز التكلفة، ثم أضف مصروفات الإقامة الموثقة. لم تُستورد الهوية أو الآيبان أو رسوم الإقامة الشهرية المحسوبة في الملف.`);
@@ -114,7 +115,7 @@ function PayrollWorkspace() {
         const saved: unknown = JSON.parse(text);
         if (saved && typeof saved === "object" && "version" in saved && saved.version === 2) {
           const register = parseRegister(text);
-          setRoster(register.roster); setMonths(register.months); setData(register.months[register.lastMonth]!);
+          setRoster(register.roster); setMonths(register.months); setData(register.months[register.lastMonth]!); setLoaded(true);
           setNotice("استعيد سجل الموظفين والمسيرات الشهرية."); return;
         }
         if (!saved || typeof saved !== "object" || !("version" in saved) || saved.version !== 1 || !("data" in saved) ||
@@ -131,7 +132,7 @@ function PayrollWorkspace() {
           !imported.residencyExpenses.every(value => hasStringFields(value, Object.keys(blankExpense()))) ||
           !imported.allocations.every(value => hasStringFields(value, Object.keys(blankAllocation()))))
           throw new Error("حقول نسخة الاحتياط غير صالحة");
-        setData(imported);
+        setData(imported); setLoaded(true);
         if (!roster.length) setRoster(mergeRoster([], imported.employees));
         setNotice("تم استيراد نسخة العمل. راجع التنبيهات قبل تصدير التقارير.");
       } else throw new Error("اختر ملف FIN-PY-01.xlsx أو نسخة JSON من هذا القسم");
