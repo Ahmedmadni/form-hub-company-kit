@@ -337,7 +337,7 @@ def main() -> None:
         desktop = browser.new_page(viewport={"width": 1440, "height": 900}, accept_downloads=True)
         desktop.on("pageerror", lambda err: errors.append(str(err)))
         desktop.goto(BASE, wait_until="domcontentloaded", timeout=45000)
-        desktop.locator(".catalog-overview").wait_for(timeout=15000)
+        desktop.locator(".catalog-overview").first.wait_for(timeout=15000)
         desktop.screenshot(path=str(OUT / "desktop_professional_catalog.png"), full_page=True)
         assert desktop.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
         desktop.goto(BASE + "/forms/project-cost-variance", wait_until="domcontentloaded", timeout=45000)
