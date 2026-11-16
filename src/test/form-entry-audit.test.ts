@@ -4,10 +4,10 @@ import { entryFields } from "@/lib/form-entry";
 import { isAutoNumberedForm, numberingConfig } from "@/lib/document-numbering";
 
 /** Audit the entire installed catalogue, not only the forms with monetary calculations. */
-describe("75-template entry clarity and consistency audit", () => {
+describe("79-template entry clarity and consistency audit", () => {
   it("identifies every template with a title, department and local number configuration", () => {
     const ids = new Set(forms.map((form) => form.id));
-    expect(ids.size).toBe(75);
+    expect(ids.size).toBe(79);
     for (const form of forms) {
       expect(form.title.trim().length, form.id).toBeGreaterThanOrEqual(4);
       expect(form.description.trim().length, form.id).toBeGreaterThanOrEqual(8);

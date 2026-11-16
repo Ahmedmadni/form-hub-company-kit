@@ -11,7 +11,7 @@ describe("Company library taxonomy and search", () => {
     const categoryIds = new Set(categories.map((category) => category.id));
     const taggedIds = catalogTopics.flatMap((topic) => [...topic.formIds]);
     expect(categories).toHaveLength(12);
-    expect(forms).toHaveLength(75);
+    expect(forms).toHaveLength(79);
     expect(new Set(taggedIds).size).toBe(forms.length);
     expect(taggedIds.length).toBe(forms.length);
     expect(catalogTopics.map((topic) => topic.id).length).toBe(new Set(catalogTopics.map((topic) => topic.id)).size);
@@ -56,7 +56,7 @@ describe("Company library taxonomy and search", () => {
 
   it("combines category/topic/query filters without losing result order or mutating forms", () => {
     const all = filterCatalog({});
-    expect(all).toHaveLength(75);
+    expect(all).toHaveLength(79);
     const disciplinary = filterCatalog({ category: "hr", topic: "hr-disciplinary" });
     expect(disciplinary.map((form) => form.id).sort()).toEqual(
       ["written-warning", "disciplinary-hearing", "dismissal-review"].sort(),
@@ -65,7 +65,7 @@ describe("Company library taxonomy and search", () => {
     expect(filterCatalog({ category: "hr", topic: "hr-exit", query: "termination" }).length).toBeGreaterThan(0);
     expect(topicCount("hr-exit")).toBe(7);
     expect(bilingualHRCount()).toBe(23);
-    expect(filterCatalog({ sort: "name" })).toHaveLength(75);
+    expect(filterCatalog({ sort: "name" })).toHaveLength(79);
     const byCode = filterCatalog({ sort: "code" });
     expect(byCode.every((form, index) => index === 0 || byCode[index - 1]!.code.localeCompare(form.code, "en") <= 0)).toBe(true);
     expect(forms.map((form) => form.id)).toEqual(all.map((form) => form.id));

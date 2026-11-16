@@ -6,6 +6,8 @@ import { AppHeader, Wordmark } from "@/components/Brand";
 import { AdministrativeDecision } from "@/components/AdministrativeDecision";
 import { ProjectReferenceReview } from "@/components/ProjectReferenceReview";
 import { referenceFormIds } from "@/lib/project-reference-review";
+import { ControlReferenceReview } from "@/components/ControlReferenceReview";
+import { controlReferenceFormIds } from "@/lib/control-reference-review";
 import tyre from "@/assets/letterhead-tyre.png.asset.json";
 import tyreLight from "@/assets/letterhead-tyre-light.png.asset.json";
 import { Button } from "@/components/ui/button";
