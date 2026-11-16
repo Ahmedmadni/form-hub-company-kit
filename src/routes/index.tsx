@@ -139,6 +139,18 @@ function Index() {
         </div>
       </section>
 
+      <section className="catalog-overview" aria-labelledby="payroll-link-title" style={{ marginBottom: "1.5rem" }}>
+        <div className="catalog-overview-copy">
+          <span className="catalog-overview-kicker"><UsersRound size={15} aria-hidden="true" /> قسم المالية والموارد البشرية</span>
+          <h2 id="payroll-link-title">مسير الرواتب <span>ومراكز التكلفة</span></h2>
+          <p>إعداد مسير شهري، ملخص للإدارات والمشاريع، وتوزيع رسوم الإقامة والمخصصات على فتراتها.</p>
+          <Link to="/payroll" className="catalog-overview-action">افتح قسم الرواتب <ChevronLeft size={17} aria-hidden="true" /></Link>
+        </div>
+        <div className="catalog-overview-steps"><div><span>01</span><div><strong>الاستحقاقات والاستقطاعات</strong><small>صافي مستقل عن تكلفة الشركة</small></div></div>
+          <div><span>02</span><div><strong>الإقامة ومراكز التكلفة</strong><small>توزيع موثق حسب الفترة والنسب</small></div></div>
+          <div><span>03</span><div><strong>الملخص والتصدير</strong><small>إدارات، مشاريع، ومسير CSV</small></div></div></div>
+      </section>
+
       <section className="catalog-search-panel" role="search" aria-label="البحث في مكتبة النماذج">
         <div className="catalog-search-box">
           <Search size={21} aria-hidden="true" />
