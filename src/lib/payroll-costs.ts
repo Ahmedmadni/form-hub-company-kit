@@ -151,7 +151,7 @@ export function calculatePayroll(input: { month: string; daysInPeriod: string; e
     if (percentages.some(value => value === undefined) || Math.abs(percentages.reduce((sum, value) => sum + (value ?? 0), 0) - 100) > 0.000001 ||
       splits.some(split => !split.department.trim() && !split.project.trim())) {
       issues.push({ code: `allocation:${id}`, message: "وزع 100% على إدارات أو مشاريع محددة قبل اعتماد الملخص", employeeId: id });
-      continue;
+      return;
     }
     const allocationsByKey = Object.fromEntries(summaryKeys.map(key => [key, distribute(row[key], percentages as number[])])) as Record<typeof summaryKeys[number], number[]>;
     splits.forEach((split, splitIndex) => {
