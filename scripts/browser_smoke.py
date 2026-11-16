@@ -87,8 +87,14 @@ def main() -> None:
         response = mobile.goto(BASE + "/payroll", wait_until="domcontentloaded", timeout=45000)
         assert response is not None and response.status < 400
         mobile.get_by_role("heading", name="مسير الرواتب ومراكز التكلفة").wait_for(timeout=20000)
+        mobile.wait_for_function("""() => {
+            const input = document.querySelector('input[aria-label="استيراد مسير أو نسخة احتياط"]');
+            return Boolean(input) && Object.keys(input).some(key => key.startsWith('__reactFiber'));
+        }""", timeout=30000)
         mobile.locator('input[aria-label="استيراد مسير أو نسخة احتياط"]').set_input_files(
             {"name": "FIN-PY-01.xlsx", "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "buffer": workbook_bytes.getvalue()})
+        mobile.wait_for_timeout(1000)
+        print("PAYROLL import notice:", mobile.locator(".payroll-notice").all_text_contents(), flush=True)
         mobile.get_by_text("استوردت 1 موظفًا", exact=False).wait_for(timeout=15000)
         mobile.get_by_role("button", name="الملخصات").click()
         mobile.locator(".payroll-metrics strong").first.wait_for(timeout=10000)
