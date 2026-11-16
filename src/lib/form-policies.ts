@@ -1,6 +1,7 @@
 import { additionalPolicies } from "@/lib/additional-forms";
 import { constructionPolicies } from "@/lib/construction-forms";
 import { projectFinancePolicies } from "@/lib/project-finance-forms";
+import { operationalControlPolicies } from "@/lib/operational-control-forms";
 import { additionalHRPolicies } from "@/lib/hr-extras";
 /**
  * Individual routes for every company form.

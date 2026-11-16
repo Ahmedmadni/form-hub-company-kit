@@ -1,4 +1,5 @@
 import type { FormField } from "@/lib/forms";
+import { completeOperationalControlRow, deriveOperationalControlValues, operationalControlCalculatedColumns, operationalControlDerivedFields } from "@/lib/operational-control-calculations";
 
 /** Saudi Riyal Sign (Unicode U+20C1) — never the old U+FDFC Iranian Rial ligature. */
 export const SAR_SYMBOL = "\u20C1";

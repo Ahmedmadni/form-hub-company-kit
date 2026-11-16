@@ -29,7 +29,7 @@ export const catalogTopics: readonly CatalogTopic[] = [
   { id: "finance-project-costs", category: "finance", label: "مراقبة موازنة المشاريع والانحرافات", keywords: "cost variance forecast budget actual commitments estimate completion EAC مراقبة تكاليف مشروع موازنة انحراف", formIds: ["project-cost-variance"] },
   { id: "purchase-demand", category: "procurement", label: "طلبات وأوامر الشراء", keywords: "purchase request order طلب أمر", formIds: ["purchase-request","purchase-order"] },
   { id: "purchase-tenders", category: "procurement", label: "العروض والمنافسات", keywords: "quotation tender bid rfq comparison عروض موردين ترسية", formIds: ["price-quotation","rfq","bid-comparison"] },
-  { id: "purchase-receipt", category: "procurement", label: "الاستلام من الموردين", keywords: "goods receipt استلام مشتريات", formIds: ["goods-receipt","supplier-evaluation"] },
+  { id: "purchase-receipt", category: "procurement", label: "الاستلام ومطابقة فواتير الموردين", keywords: "goods receipt supplier invoice three way match PO GRN استلام مشتريات فاتورة مورد مطابقة ثلاثية", formIds: ["goods-receipt","supplier-evaluation","supplier-three-way-match"] },
 
   { id: "assets-check", category: "assets", label: "فحص وجرد الأصول", keywords: "asset inspection inventory technical جرد فحص", formIds: ["asset-inventory","asset-technical-report","asset-maintenance","asset-damage-loss"] },
   { id: "assets-sale", category: "assets", label: "الاستبعاد والبيع", keywords: "asset sale disposal approval buyer بيع استبعاد", formIds: ["asset-disposal","asset-disposal-recommendation","asset-financial-assessment","asset-sale","asset-sale-record","asset-sale-close"] },
