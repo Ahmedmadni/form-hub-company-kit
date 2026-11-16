@@ -10,7 +10,7 @@ describe("private company employee setup", () => {
       const employee = Object.fromEntries(["id","name","jobTitle","department","project","basic","housing","transport",
         "otherAllowance","overtime","employeeInsurance","absenceDays","advances","penalties","otherDeduction",
         "eosAccrual","leaveAccrual","medical","employerInsurance","airfare"].map(key => [key, "0"]));
-      employee.id = "TEST-01"; employee.name = "موظف تجريبي";
+      employee["id"] = "TEST-01"; employee["name"] = "موظف تجريبي";
       const month = { month: "2026-08", daysInPeriod: "30", employees: [employee], residencyExpenses: [], allocations: [] };
       const register = { version: 2, roster: [{ active: true, employee }], months: { "2026-08": month }, lastMonth: "2026-08" };
       const salt = cryptoApi.getRandomValues(new Uint8Array(16)), iv = cryptoApi.getRandomValues(new Uint8Array(12));
