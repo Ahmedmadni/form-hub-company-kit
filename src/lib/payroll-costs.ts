@@ -16,10 +16,10 @@ export type PayrollResult = {
   gross: number; employeeInsurance: number; absenceDeduction: number; advances: number;
   penalties: number; otherDeduction: number; deductions: number; net: number;
   residency: number; eosAccrual: number; leaveAccrual: number; medical: number;
-  employerInsurance: number; airfare: number; employerExtras: number; companyCost: number;
+  employerInsurance: number; airfare: number; employerExtras: number; nominalCompanyCost: number; companyCost: number;
 };
 export type CostSummary = {
-  department: string; project: string; employees: number; gross: number; deductions: number;
+  department: string; project: string; employees: number; gross: number; deductions: number; absenceDeduction: number;
   net: number; residency: number; eosAccrual: number; leaveAccrual: number;
   medical: number; employerInsurance: number; airfare: number; employerExtras: number; companyCost: number;
 };
@@ -74,7 +74,7 @@ export function residencyForMonth(expense: ResidencyExpense, month: string): num
 
 const numericKeys = ["basic", "housing", "transport", "otherAllowance", "overtime", "employeeInsurance",
   "absenceDays", "advances", "penalties", "otherDeduction", "eosAccrual", "leaveAccrual",
-  "medical", "employerInsurance", "airfare"] as const;
+  "medical", "employerInsurance", "airfare", "absenceDeduction"] as const;
 type NumericKey = typeof numericKeys[number];
 const summaryKeys = ["gross", "deductions", "residency", "eosAccrual", "leaveAccrual", "medical",
   "employerInsurance", "airfare"] as const;
@@ -135,7 +135,8 @@ export function calculatePayroll(input: { month: string; daysInPeriod: string; e
       input.residencyExpenses.findIndex(other => other.employeeId.trim() === id && other.reference.trim() === expense.reference.trim()) === expenseIndex)
       .reduce((sum, expense) => sum + (residencyForMonth(expense, input.month) ?? 0), 0));
     const employerExtras = money(residency + values.eosAccrual + values.leaveAccrual + values.medical + values.employerInsurance + values.airfare);
-    const companyCost = money(gross + employerExtras);
+    const nominalCompanyCost = money(gross + employerExtras);
+    const companyCost = money(nominalCompanyCost - absenceDeduction);
     const row: PayrollResult = { id, name: employee.name.trim(), jobTitle: employee.jobTitle.trim(),
       department: employee.department.trim(), project: employee.project.trim(),
       basic: values.basic, housing: values.housing, transport: values.transport, otherAllowance: values.otherAllowance,
@@ -143,7 +144,7 @@ export function calculatePayroll(input: { month: string; daysInPeriod: string; e
       advances: values.advances, penalties: values.penalties, otherDeduction: values.otherDeduction,
       deductions, net, residency, eosAccrual: values.eosAccrual, leaveAccrual: values.leaveAccrual,
       medical: values.medical, employerInsurance: values.employerInsurance, airfare: values.airfare,
-      employerExtras, companyCost };
+      employerExtras, nominalCompanyCost, companyCost };
     rows.push(row);
     const shares = input.allocations.filter(item => item.employeeId.trim() === id);
     const splits = shares.length ? shares : [{ employeeId: id, department: row.department, project: row.project, percent: "100" }];
@@ -157,9 +158,9 @@ export function calculatePayroll(input: { month: string; daysInPeriod: string; e
     splits.forEach((split, splitIndex) => {
       const department = split.department.trim(), project = split.project.trim();
       const key = department + "\u0000" + project;
-      const summary = summaries.get(key) ?? { department, project, employees: 0, gross: 0, deductions: 0, net: 0,
+      const summary = summaries.get(key) ?? { department, project, employees: 0, gross: 0, deductions: 0, absenceDeduction: 0, net: 0,
         residency: 0, eosAccrual: 0, leaveAccrual: 0, medical: 0, employerInsurance: 0, airfare: 0,
-        employerExtras: 0, companyCost: 0 };
+        employerExtras: 0, nominalCompanyCost: 0, companyCost: 0 };
       summary.employees += (percentages[splitIndex] ?? 0) / 100;
       for (const column of summaryKeys) summary[column] = money(summary[column] + (allocationsByKey[column][splitIndex] ?? 0));
       summaries.set(key, summary);
@@ -172,7 +173,8 @@ export function calculatePayroll(input: { month: string; daysInPeriod: string; e
     summary.net = money(summary.gross - summary.deductions);
     summary.employerExtras = money(summary.residency + summary.eosAccrual + summary.leaveAccrual +
       summary.medical + summary.employerInsurance + summary.airfare);
-    summary.companyCost = money(summary.gross + summary.employerExtras);
+    summary.nominalCompanyCost = money(summary.gross + summary.employerExtras);
+    summary.companyCost = money(summary.nominalCompanyCost - summary.absenceDeduction);
   }
   return { rows, summaries: [...summaries.values()].sort((a, b) => (a.department + a.project).localeCompare(b.department + b.project, "ar")), issues };
 }
