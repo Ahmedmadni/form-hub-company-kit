@@ -92,7 +92,7 @@ function PayrollWorkspace() {
       ? [["الرقم الوظيفي", "الاسم", "المسمى", "الإدارة", "المشروع", "الاستحقاقات", "الخصومات", "صافي الراتب", "خصم الغياب", "مصروف الإقامة للفترة", "مخصص نهاية الخدمة", "مخصص الإجازة", "التأمين الطبي", "تأمينات الشركة", "التذاكر", "التكلفة الاسمية", "التكلفة بعد الغياب"],
         ...result.rows.map(row => [row.id, row.name, row.jobTitle, row.department, row.project, row.gross, row.deductions, row.net,
           row.absenceDeduction, row.residency, row.eosAccrual, row.leaveAccrual, row.medical, row.employerInsurance, row.airfare, row.nominalCompanyCost, row.companyCost])]
-      : [["الإدارة", "المشروع", "العمالة المكافئة", "الاستحقاقات", "الخصومات", "صافي الرواتب", "خصم الغياب", "الإقامة", "نهاية الخدمة", "الإجازات", "التأمين الطبي", "تأمينات الشركة", "التذاكر", "تكلفة الشركة"],
+      : [["الإدارة", "المشروع", "العمالة المكافئة", "الاستحقاقات", "الخصومات", "صافي الرواتب", "خصم الغياب", "الإقامة", "نهاية الخدمة", "الإجازات", "التأمين الطبي", "تأمينات الشركة", "التذاكر", "التكلفة الاسمية", "التكلفة بعد الغياب"],
         ...summary.map(row => [row.department, row.project, row.employees, row.gross, row.deductions, row.net, row.absenceDeduction, row.residency,
           row.eosAccrual, row.leaveAccrual, row.medical, row.employerInsurance, row.airfare, row.nominalCompanyCost, row.companyCost])];
     download(`FIN-PY-01-${scope}-${data.month}.csv`, "text/csv;charset=utf-8", csv(rows));
