@@ -16,7 +16,7 @@ describe("four independent control documents", () => {
     });
     expect(completeItemRow(clientColumns, input.items[0]!)[7]).toBe("1.68");
     expect(calculatedTableColumns(clientColumns)).toEqual([7, 8]);
-    expect(deriveFormValues("client-interim-certificate", { items: input.items }).net_period_claim).toBeUndefined();
+    expect(deriveFormValues("client-interim-certificate", { items: input.items })["net_period_claim"]).toBeUndefined();
   });
 
   it("keeps proposed and approved change values apart, including negative duration", () => {
@@ -29,7 +29,7 @@ describe("four independent control documents", () => {
       proposed_duration_impact_days: "5", approved_duration_impact_days: "-2" });
     expect(deriveFormValues("change-order-evaluation", {
       proposed_items: [["B1", "وصف", "م³", "10", "100", "12", "110", ""]],
-    }).approved_value_impact).toBeUndefined();
+    })["approved_value_impact"]).toBeUndefined();
   });
 
   it("holds invoice amount above the available order and received quantities", () => {
