@@ -116,6 +116,10 @@ def main() -> None:
         assert mobile.get_by_label("التأمين الطبي لهذا الشهر", exact=True).input_value() == "95"
         assert mobile.get_by_label("تذاكر الطيران لهذا الشهر", exact=True).input_value() == "150"
         mobile.get_by_label("التأمين الطبي لهذا الشهر", exact=True).fill("80")
+        mobile.wait_for_function("""() => {
+            const saved = JSON.parse(localStorage.getItem('form-hub-payroll-register-v2'));
+            return saved?.lastMonth === '2027-01' && saved.months['2027-01'].employees[0]?.medical === '80';
+        }""")
         mobile.reload(wait_until="domcontentloaded")
         mobile.get_by_role("heading", name="مسير الرواتب ومراكز التكلفة").wait_for()
         mobile.wait_for_function("() => document.querySelector('input[aria-label=\"شهر المسير\"]')?.value === '2027-01'")
