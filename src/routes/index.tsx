@@ -148,7 +148,7 @@ function Index() {
         </div>
         <div className="catalog-overview-steps"><div><span>01</span><div><strong>الاستحقاقات والاستقطاعات</strong><small>صافي مستقل عن تكلفة الشركة</small></div></div>
           <div><span>02</span><div><strong>الإقامة ومراكز التكلفة</strong><small>توزيع موثق حسب الفترة والنسب</small></div></div>
-          <div><span>03</span><div><strong>الملخص والتصدير</strong><small>إدارات، مشاريع، ومسير CSV</small></div></div>
+          <div><span>03</span><div><strong>الملخص والتصدير</strong><small>إدارات، مشاريع، ومسير CSV</small></div></div></div>
       </section>
 
       <section className="catalog-search-panel" role="search" aria-label="البحث في مكتبة النماذج">
