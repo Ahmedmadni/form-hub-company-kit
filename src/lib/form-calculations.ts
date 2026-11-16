@@ -425,6 +425,8 @@ export function calculatedTableColumns(columns: readonly string[]): number[] {
 }
 
 export function completeItemRow(columns: readonly string[], row: readonly string[]): string[] {
+  const operational = completeOperationalControlRow(columns, row);
+  if (operational) return operational;
   const qtyIndex = columns.findIndex((c) => /الكمية|quantity|qty/i.test(c));
   const unitIndex = columns.findIndex((c) => /سعر الوحدة|السعر التقديري|unit price|estimated price/i.test(c));
   const totalIndex = calculatedTableColumn(columns);
