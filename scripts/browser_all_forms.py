@@ -86,7 +86,7 @@ def main() -> None:
             const mod = await import('/src/lib/forms.ts');
             return mod.forms.map(form => form.id);
         }""")
-        assert len(ids) == 75 and len(set(ids)) == 75, f"Expected 75 unique forms, got {len(ids)}"
+        assert len(ids) == 79 and len(set(ids)) == 79, f"Expected 79 unique forms, got {len(ids)}"
         print("AUDIT starting", len(ids), "forms", flush=True)
         for index, form_id in enumerate(ids):
             response = page.goto(BASE + "/forms/" + form_id, wait_until="domcontentloaded", timeout=45000)
@@ -118,19 +118,19 @@ def main() -> None:
                 print("AUDIT", index + 1, "/", len(ids), form_id, "pages", dims["pages"], flush=True)
 
         # Preserve the full-catalog results before the more expensive stress tests.
-        (ARTIFACTS / "all_75_a4_audit.json").write_text(
+        (ARTIFACTS / "all_79_a4_audit.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
         )
         initial_issues = [(form["id"], item) for form in report["forms"]
             for item in form["measurements"]
             if item["blockOverflow"] or item["oversizedBlocks"] or item["horizontalOverflowTables"]]
-        print("AUDIT all 75 baseline complete; layout problems:", len(initial_issues),
+        print("AUDIT all 79 baseline complete; layout problems:", len(initial_issues),
               "examples:", repr(initial_issues[:8]), flush=True)
 
         # Stress test reusing real editor controls, not injecting React state.
         # 30 table rows is the documented editor limit; pagination must retain
         # every row on paper without clipping the A4 body or table columns.
-        for form_id in ["subcontractor-certificate", "project-cost-variance", "boq-quantity-survey", "purchase-order"]:
+        for form_id in ["subcontractor-certificate", "project-cost-variance", "boq-quantity-survey", "purchase-order", "client-interim-certificate", "supplier-three-way-match", "stock-count-adjustment"]:
             page.goto(BASE + "/forms/" + form_id, wait_until="domcontentloaded", timeout=45000)
             page.locator(".smart-editor").wait_for(timeout=30000)
             page.locator(".smart-editor details").evaluate_all("(nodes) => nodes.forEach(n => n.open = true)")
@@ -159,6 +159,9 @@ def main() -> None:
             primary_column = {
                 "subcontractor-certificate": "البند / وصف العمل",
                 "project-cost-variance": "بند التكلفة",
+                "client-interim-certificate": "رقم بند BOQ",
+                "supplier-three-way-match": "كود الصنف",
+                "stock-count-adjustment": "رمز الصنف",
             }.get(form_id)
             if primary_column:
                 paper_rows = page.locator(
@@ -182,7 +185,7 @@ def main() -> None:
         report["errors"] = errors
         browser.close()
 
-    (ARTIFACTS / "all_75_a4_audit.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    (ARTIFACTS / "all_79_a4_audit.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     problems = []
     for form in report["forms"]:
         for m in form["measurements"]:
@@ -196,7 +199,7 @@ def main() -> None:
                 problems.append((stress["id"], m))
     assert not errors, "Browser runtime errors: " + str(errors[:10])
     assert not problems, "A4 page overflow/row-loss: " + repr(problems[:35])
-    print("PASS all 75 forms and 4 long-table stresses", flush=True)
+    print("PASS all 79 forms and 7 long-table stresses", flush=True)
 
 
 if __name__ == "__main__":
