@@ -21,7 +21,7 @@ export type PayrollResult = {
 export type CostSummary = {
   department: string; project: string; employees: number; gross: number; deductions: number; absenceDeduction: number;
   net: number; residency: number; eosAccrual: number; leaveAccrual: number;
-  medical: number; employerInsurance: number; airfare: number; employerExtras: number; companyCost: number;
+  medical: number; employerInsurance: number; airfare: number; employerExtras: number; nominalCompanyCost: number; companyCost: number;
 };
 
 const amount = (value: string): number | undefined => {
