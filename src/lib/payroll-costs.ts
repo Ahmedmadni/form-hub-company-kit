@@ -148,7 +148,7 @@ export function calculatePayroll(input: { month: string; daysInPeriod: string; e
     const shares = input.allocations.filter(item => item.employeeId.trim() === id);
     const splits = shares.length ? shares : [{ employeeId: id, department: row.department, project: row.project, percent: "100" }];
     const percentages = splits.map(split => amount(split.percent));
-    if (percentages.some(value => value === undefined) || Math.abs(percentages.reduce((sum, value) => sum + (value ?? 0), 0) - 100) > 0.000001 ||
+    if (percentages.some(value => value === undefined) || Math.abs(percentages.reduce<number>((sum, value) => sum + (value ?? 0), 0) - 100) > 0.000001 ||
       splits.some(split => !split.department.trim() && !split.project.trim())) {
       issues.push({ code: `allocation:${id}`, message: "وزع 100% على إدارات أو مشاريع محددة قبل اعتماد الملخص", employeeId: id });
       return;
