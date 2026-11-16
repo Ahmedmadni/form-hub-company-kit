@@ -74,7 +74,7 @@ function PayrollWorkspace() {
     } catch { setNotice("تعذر الحفظ على الجهاز. حمّل نسخة JSON حتى لا تفقد التعديلات."); }
   }, [data, roster, months, loaded]);
   const switchMonth = (month: string) => {
-    if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month)) return;
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return;
     const archived = { ...months, [data.month]: data };
     setMonths(archived);
     setData(archived[month] ?? prepareMonth(month, roster, data));
