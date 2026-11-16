@@ -346,6 +346,7 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
 }
 
 export function isDerivedField(formId: string, name: string): boolean {
+  if (operationalControlDerivedFields(formId).includes(name)) return true;
   const map: Record<string, string[]> = {
     "business-trip": ["total"],
     "cash-advance": ["installment_amount"],
