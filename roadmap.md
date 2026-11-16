@@ -57,3 +57,9 @@
 - [x] Verify completed PDF and print stay on one A4 page with editable unfinished signoffs.
 - [x] Keep and run a regression test for shared bilingual PDF fields and unfinished signoffs.
 
+# Four independent reconciliation and control forms
+- [ ] Add client certificate, change-order evaluation, three-way supplier match and stock-count adjustment definitions without changing existing form logic.
+- [ ] Add isolated calculations, documentary statuses, validation and optional local reference comparisons for the new forms only.
+- [ ] Add targeted unit tests and verify registration, Excel/PDF, 30-row tables and A4 in Chromium.
+- [ ] Run typecheck, tests, lint and production build; keep the public site unpublished.
+
