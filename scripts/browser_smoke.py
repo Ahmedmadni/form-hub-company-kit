@@ -73,6 +73,12 @@ def main() -> None:
         # Brand/workspace navigation and responsive landing-page rendering.
         mobile.goto(BASE, wait_until="domcontentloaded", timeout=45000)
         mobile.locator(".catalog-overview").first.wait_for(timeout=20000)
+        mobile.evaluate("document.fonts.ready")
+        assert mobile.evaluate("""() => {
+            const loaded = [...document.fonts].filter(font => font.family.includes('IBM Plex Sans Arabic') && font.status === 'loaded');
+            return loaded.length > 0 && getComputedStyle(document.body).fontFamily.includes('IBM Plex Sans Arabic');
+        }"""), "Embedded IBM Arabic font was not loaded"
+        assert mobile.locator('link[href*="fonts.googleapis.com"]').count() == 0
         assert mobile.get_by_role("heading", name="كل النماذج. مسار عمل أوضح.").is_visible()
         assert mobile.get_by_role("link", name="ابحث عن نموذج").is_visible()
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
