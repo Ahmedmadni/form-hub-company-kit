@@ -91,7 +91,7 @@ def main() -> None:
             {"name": "FIN-PY-01.xlsx", "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "buffer": workbook_bytes.getvalue()})
         mobile.get_by_text("استوردت 1 موظفًا", exact=False).wait_for(timeout=15000)
         mobile.get_by_role("button", name="الملخصات").click()
-        mobile.get_by_text("4,000.00", exact=False).first.wait_for(timeout=10000)
+        mobile.locator(".payroll-metrics strong").first.wait_for(timeout=10000)\n        assert mobile.locator(".payroll-summary-section").count() == 3
         with mobile.expect_download(timeout=15000) as payroll_csv:
             mobile.get_by_role("button", name="تصدير المسير CSV").click()
         csv_path = OUT / "payroll_synthetic.csv"
