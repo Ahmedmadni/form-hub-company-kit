@@ -21,6 +21,13 @@ describe("payroll and project costs", () => {
     expect(result.rows[0]!.residency).toBe(amounts[0]);
     expect(result.rows[0]!.companyCost).toBe(5150 + amounts[0]!);
   });
+  it("never creates a negative final residency month for a very small fee", () => {
+    const expense = { employeeId: "E1", reference: "R2", amount: "0.06", coverageStart: "2026-01-01", coverageEnd: "2026-12-31" };
+    const periods = Array.from({ length: 12 }, (_, index) => `2026-${String(index + 1).padStart(2, "0")}`);
+    const allocations = periods.map(month => residencyForMonth(expense, month) ?? -1);
+    expect(allocations.every(value => value >= 0)).toBe(true);
+    expect(allocations.reduce((sum, value) => sum + value, 0)).toBeCloseTo(0.06, 2);
+  });
   it("splits center amounts to cents without losing total", () => {
     const allocations = [
       { employeeId: "E1", department: "التشغيل", project: "أ", percent: "33.33" },
