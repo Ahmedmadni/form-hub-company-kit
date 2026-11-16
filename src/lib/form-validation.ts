@@ -454,6 +454,6 @@ export function reviewStandaloneForm(formId: string, values: FormInputValues): R
     }
   }
 
-  return issues;
+  return [...issues, ...reviewOperationalControlForm(formId, values)];
 }
 
