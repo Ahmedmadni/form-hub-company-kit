@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AppHeader } from "@/components/Brand";
 import { calculatePayroll, type PayrollInput, type ResidencyExpense, type CostAllocation, type CostSummary } from "@/lib/payroll-costs";
 import { importPayrollXlsx } from "@/lib/payroll-import";
+import { unlockCompanyEmployees } from "@/lib/company-employees";
 import { registerKey, prepareMonth, mergeRoster, parseRegister, type RegisteredEmployee, type PayrollRegister } from "@/lib/payroll-register";
 
 export const Route = createFileRoute("/payroll")({
@@ -52,6 +53,24 @@ function PayrollWorkspace() {
   const [data, setData] = useState<State>(initial);
   const [tab, setTab] = useState<Tab>("payroll");
   const [notice, setNotice] = useState("");
+  const [setupCode, setSetupCode] = useState("");
+  const [settingUp, setSettingUp] = useState(false);
+  const initializeCompany = async () => {
+    if (settingUp) return;
+    setSettingUp(true);
+    try {
+      const response = await fetch("/data/company-employees.encrypted.json", { cache: "no-store" });
+      if (!response.ok) throw new Error("تعذر تحميل بيانات الشركة. أعد المحاولة بعد تحديث الصفحة.");
+      const register = await unlockCompanyEmployees(await response.json(), setupCode);
+      const existing = new Set(roster.map(item => item.employee.id.trim()));
+      const merged = [...roster, ...register.roster.filter(item => !existing.has(item.employee.id.trim()))];
+      setRoster(merged);
+      if (data.employees.length === 0) setData(prepareMonth(data.month, merged, data));
+      setLoaded(true); setSetupCode(""); setTab("payroll");
+      setNotice("حُمّلت قائمة النشطين من قاعدة 31 أغسطس 2026: 57 موظفًا. راجع تغيرات التوظيف والرواتب منذ تاريخ المصدر. الإقامات تحتاج مستندات سداد وفترة تغطية قبل إدراجها.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "تعذر تحميل بيانات الشركة"); }
+    finally { setSettingUp(false); }
+  };
   const [roster, setRoster] = useState<RegisteredEmployee[]>([]);
   const [months, setMonths] = useState<Record<string, State>>({});
   const [loaded, setLoaded] = useState(false);
@@ -172,6 +191,17 @@ function PayrollWorkspace() {
           JSON.stringify(backup(), null, 2))}>حفظ نسخة السجل والمسيرات JSON</button>
       </div>
       <p className="payroll-info no-print">تُحفظ قائمة الموظفين والمسيرات تلقائيًا في هذا المتصفح على هذا الجهاز. الأشهر الجديدة تبدأ بالموظفين النشطين وقيمهم الافتراضية، مع تصفير الغياب والسلف والجزاءات والإضافي والخصومات المتغيرة. حمّل نسخة JSON للنسخ الاحتياطي أو الانتقال لجهاز آخر؛ مسح بيانات المتصفح يحذف الحفظ المحلي.</p>
+      {roster.length === 0 && <section className="payroll-panel no-print" aria-label="تهيئة بيانات موظفي الشركة">
+        <div className="payroll-section-heading"><div><h2>تحميل الموظفين النشطين من بيانات الشركة</h2>
+          <p>قائمة مجهزة تضم 57 موظفًا بحالة نشط في قاعدة التكاليف بتاريخ 31 أغسطس 2026. أدخل رمز التهيئة المرسل لك لتحميلها مرة واحدة على هذا الجهاز.</p></div></div>
+        <div className="payroll-toolbar">
+          <label>رمز تهيئة بيانات الشركة<input aria-label="رمز تهيئة بيانات الشركة" type="password" autoComplete="off"
+            value={setupCode} onChange={event => setSetupCode(event.target.value)} /></label>
+          <button type="button" disabled={settingUp || !setupCode.trim()} onClick={() => void initializeCompany()}>
+            {settingUp ? "جارٍ تحميل بيانات الموظفين…" : "تحميل الموظفين النشطين"}</button>
+        </div>
+        <p className="payroll-info">راجع حالة النشاط وقيم الرواتب والطبي والتذاكر قبل اعتماد المسير؛ هذه نسخة من بيانات أغسطس وليست تحديثًا تلقائيًا لحالة الموظفين اليوم.</p>
+      </section>}
       {notice && <p className="payroll-notice no-print" role="status">{notice}</p>}
       <nav className="payroll-tabs no-print" aria-label="أقسام مسير الرواتب">
         {([['employees', 'سجل الموظفين'], ['payroll', 'المسير'], ['residency', 'الإقامات'], ['allocation', 'التوزيع'], ['summary', 'الملخصات']] as const).map(([id, label]) =>
