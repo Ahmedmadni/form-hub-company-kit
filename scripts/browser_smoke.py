@@ -78,6 +78,28 @@ def main() -> None:
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
         mobile.screenshot(path=str(OUT / "mobile_professional_catalog.png"), full_page=True)
         print("PASS mobile professional workspace overview", flush=True)
+        # Payroll workspace: import a synthetic FIN-PY-01 XLSX entirely in the browser.
+        workbook_bytes = io.BytesIO()
+        with zipfile.ZipFile(workbook_bytes, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("xl/workbook.xml", '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="مسير الرواتب" sheetId="1" r:id="rId1"/></sheets></workbook>')
+            archive.writestr("xl/_rels/workbook.xml.rels", '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>')
+            archive.writestr("xl/worksheets/sheet1.xml", '<worksheet><sheetData><row r="10"><c r="B10" t="inlineStr"><is><t>الرقم الوظيفي</t></is></c></row><row r="11"><c r="B11" t="inlineStr"><is><t>TEST-01</t></is></c><c r="C11" t="inlineStr"><is><t>موظف تجريبي</t></is></c><c r="E11" t="inlineStr"><is><t>التشغيل</t></is></c><c r="I11"><v>3000</v></c><c r="J11"><v>1000</v></c></row></sheetData></worksheet>')
+        response = mobile.goto(BASE + "/payroll", wait_until="domcontentloaded", timeout=45000)
+        assert response is not None and response.status < 400
+        mobile.get_by_role("heading", name="مسير الرواتب ومراكز التكلفة").wait_for(timeout=20000)
+        mobile.locator('input[aria-label="استيراد مسير أو نسخة احتياط"]').set_input_files(
+            {"name": "FIN-PY-01.xlsx", "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "buffer": workbook_bytes.getvalue()})
+        mobile.get_by_text("استوردت 1 موظفًا", exact=False).wait_for(timeout=15000)
+        mobile.get_by_role("button", name="الملخصات").click()
+        mobile.get_by_text("4,000.00", exact=False).first.wait_for(timeout=10000)
+        with mobile.expect_download(timeout=15000) as payroll_csv:
+            mobile.get_by_role("button", name="تصدير المسير CSV").click()
+        csv_path = OUT / "payroll_synthetic.csv"
+        payroll_csv.value.save_as(csv_path)
+        assert "TEST-01" in csv_path.read_text(encoding="utf-8-sig")
+        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
+        mobile.screenshot(path=str(OUT / "mobile_payroll_summary.png"), full_page=True)
+        print("PASS payroll XLSX import, cost summary and CSV", flush=True)
         response = mobile.goto(BASE + "/workflows", wait_until="domcontentloaded", timeout=45000)
         assert response is not None and response.status < 400
         mobile.get_by_role("heading", name="ابدأ من النموذج المناسب").wait_for(timeout=20000)
