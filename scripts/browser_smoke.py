@@ -107,6 +107,30 @@ def main() -> None:
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
         mobile.screenshot(path=str(OUT / "mobile_payroll_summary.png"), full_page=True)
         print("PASS payroll XLSX import, cost summary and CSV", flush=True)
+        # Monthly defaults survive reload, with editable employee-specific costs.
+        mobile.get_by_role("button", name="المسير", exact=True).click()
+        mobile.get_by_label("التأمين الطبي لهذا الشهر", exact=True).fill("95")
+        mobile.get_by_label("تذاكر الطيران لهذا الشهر", exact=True).fill("150")
+        mobile.get_by_role("button", name="حفظ موظفي المسير كقيم افتراضية").click()
+        mobile.get_by_label("شهر المسير", exact=True).fill("2027-01")
+        assert mobile.get_by_label("التأمين الطبي لهذا الشهر", exact=True).input_value() == "95"
+        assert mobile.get_by_label("تذاكر الطيران لهذا الشهر", exact=True).input_value() == "150"
+        mobile.get_by_label("التأمين الطبي لهذا الشهر", exact=True).fill("80")
+        mobile.wait_for_function("""() => {
+            const saved = JSON.parse(localStorage.getItem('form-hub-payroll-register-v2'));
+            return saved?.lastMonth === '2027-01' && saved.months['2027-01'].employees[0]?.medical === '80';
+        }""")
+        mobile.reload(wait_until="domcontentloaded")
+        mobile.get_by_role("heading", name="مسير الرواتب ومراكز التكلفة").wait_for()
+        mobile.wait_for_function("() => document.querySelector('input[aria-label=\"شهر المسير\"]')?.value === '2027-01'")
+        assert mobile.get_by_label("التأمين الطبي لهذا الشهر", exact=True).input_value() == "80"
+        mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
+        mobile.get_by_label("حالة TEST-01", exact=True).select_option("inactive")
+        mobile.get_by_label("شهر المسير", exact=True).fill("2027-02")
+        mobile.get_by_role("button", name="المسير", exact=True).click()
+        assert mobile.locator(".payroll-person").count() == 0
+        print("PASS active defaults, employee costs, month history and reload", flush=True)
+
         response = mobile.goto(BASE + "/workflows", wait_until="domcontentloaded", timeout=45000)
         assert response is not None and response.status < 400
         mobile.get_by_role("heading", name="ابدأ من النموذج المناسب").wait_for(timeout=20000)

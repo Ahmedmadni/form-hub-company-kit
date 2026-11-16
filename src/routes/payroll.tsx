@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AppHeader } from "@/components/Brand";
 import { calculatePayroll, type PayrollInput, type ResidencyExpense, type CostAllocation, type CostSummary } from "@/lib/payroll-costs";
 import { importPayrollXlsx } from "@/lib/payroll-import";
+import { registerKey, prepareMonth, mergeRoster, parseRegister, type RegisteredEmployee, type PayrollRegister } from "@/lib/payroll-register";
 
 export const Route = createFileRoute("/payroll")({
   head: () => ({ meta: [{ title: "مسير الرواتب وتوزيع التكاليف | الأسطول الآلي" }] }),
@@ -16,7 +17,7 @@ const blankEmployee = (): PayrollInput => ({ id: "", name: "", jobTitle: "", dep
 const blankExpense = (): ResidencyExpense => ({ employeeId: "", reference: "", amount: "0", coverageStart: "", coverageEnd: "" });
 const blankAllocation = (): CostAllocation => ({ employeeId: "", department: "", project: "", percent: "100" });
 type State = { month: string; daysInPeriod: string; employees: PayrollInput[]; residencyExpenses: ResidencyExpense[]; allocations: CostAllocation[] };
-type Tab = "payroll" | "residency" | "allocation" | "summary";
+type Tab = "employees" | "payroll" | "residency" | "allocation" | "summary";
 const initial = (): State => ({ month: new Date().toISOString().slice(0, 7), daysInPeriod: "30", employees: [], residencyExpenses: [], allocations: [] });
 const display = (value: number) => value.toLocaleString("ar-SA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const download = (filename: string, mime: string, content: string) => {
@@ -29,8 +30,8 @@ const fields = [
   ["basic", "الأساسي"], ["housing", "بدل السكن"], ["transport", "بدل النقل"], ["otherAllowance", "بدلات أخرى"],
   ["overtime", "إضافي وحوافز"], ["absenceDays", "أيام الغياب"], ["employeeInsurance", "تأمينات الموظف"],
   ["advances", "قسط السلفة"], ["penalties", "جزاءات"], ["otherDeduction", "خصومات أخرى"],
-  ["eosAccrual", "مخصص نهاية الخدمة"], ["leaveAccrual", "مخصص الإجازة"], ["medical", "التأمين الطبي"],
-  ["employerInsurance", "تأمينات الشركة"], ["airfare", "تذاكر الطيران"],
+  ["eosAccrual", "مخصص نهاية الخدمة"], ["leaveAccrual", "مخصص الإجازة"], ["medical", "التأمين الطبي لهذا الشهر"],
+  ["employerInsurance", "تأمينات الشركة"], ["airfare", "تذاكر الطيران لهذا الشهر"],
 ] as const satisfies readonly (readonly [keyof PayrollInput, string])[];
 const sum = (values: number[]) => Math.round(values.reduce((total, value) => total + value, 0) * 100) / 100;
 const grouped = (items: CostSummary[], key: "department" | "project"): CostSummary[] => {
@@ -51,6 +52,40 @@ function PayrollWorkspace() {
   const [data, setData] = useState<State>(initial);
   const [tab, setTab] = useState<Tab>("payroll");
   const [notice, setNotice] = useState("");
+  const [roster, setRoster] = useState<RegisteredEmployee[]>([]);
+  const [months, setMonths] = useState<Record<string, State>>({});
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(registerKey);
+      if (raw) {
+        const saved = parseRegister(raw);
+        setRoster(saved.roster);
+        setMonths(saved.months);
+        setData(saved.months[saved.lastMonth]!);
+      }
+    } catch { setNotice("تعذر قراءة السجل المحفوظ؛ استورد نسخة JSON سليمة قبل حفظ بيانات جديدة."); return; }
+    setLoaded(true);
+  }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem(registerKey, JSON.stringify({ version: 2, roster, months: { ...months, [data.month]: data }, lastMonth: data.month }));
+    } catch { setNotice("تعذر الحفظ على الجهاز. حمّل نسخة JSON حتى لا تفقد التعديلات."); }
+  }, [data, roster, months, loaded]);
+  const switchMonth = (month: string) => {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return;
+    const archived = { ...months, [data.month]: data };
+    setMonths(archived);
+    setData(archived[month] ?? prepareMonth(month, roster, data));
+  };
+  const saveDefaults = () => {
+    try {
+      setRoster(mergeRoster(roster, data.employees));
+      setNotice("حُفظت قائمة الموظفين وقيمهم الافتراضية للأشهر الجديدة. حذف موظف من مسير شهر لا يوقفه في السجل.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "تعذر حفظ الموظفين"); }
+  };
+  const backup = (): PayrollRegister => ({ version: 2, roster, months: { ...months, [data.month]: data }, lastMonth: data.month });
   const uploadRef = useRef<HTMLInputElement>(null);
   const result = useMemo(() => calculatePayroll(data), [data]);
   const valid = data.employees.length > 0 && result.issues.length === 0;
@@ -58,17 +93,31 @@ function PayrollWorkspace() {
     setData(previous => ({ ...previous, [key]: previous[key].map((item, at) => at === index ? { ...item, ...patch } : item) }));
   };
   const remove = (key: "employees" | "residencyExpenses" | "allocations", index: number) =>
-    setData(previous => ({ ...previous, [key]: previous[key].filter((_, at) => at !== index) }));
+    setData(previous => {
+      if (key !== "employees") return { ...previous, [key]: previous[key].filter((_, at) => at !== index) };
+      const id = previous.employees[index]?.id.trim();
+      return { ...previous, employees: previous.employees.filter((_, at) => at !== index),
+        allocations: previous.allocations.filter(row => row.employeeId.trim() !== id),
+        residencyExpenses: previous.residencyExpenses.filter(row => row.employeeId.trim() !== id) };
+    });
   const importFile = async (file?: File) => {
     if (!file) return;
     try {
       if (file.name.toLowerCase().endsWith(".xlsx")) {
         const employees = await importPayrollXlsx(file);
+        setLoaded(true);
+        if (!roster.length) setRoster(mergeRoster([], employees));
         setData(previous => ({ ...previous, employees, allocations: [], residencyExpenses: [] }));
         setNotice(`استوردت ${employees.length} موظفًا. راجع المبالغ ومراكز التكلفة، ثم أضف مصروفات الإقامة الموثقة. لم تُستورد الهوية أو الآيبان أو رسوم الإقامة الشهرية المحسوبة في الملف.`);
       } else if (file.name.toLowerCase().endsWith(".json")) {
         if (file.size > 15_000_000) throw new Error("الملف كبير جدًا");
-        const saved: unknown = JSON.parse(await file.text());
+        const text = await file.text();
+        const saved: unknown = JSON.parse(text);
+        if (saved && typeof saved === "object" && "version" in saved && saved.version === 2) {
+          const register = parseRegister(text);
+          setRoster(register.roster); setMonths(register.months); setData(register.months[register.lastMonth]!); setLoaded(true);
+          setNotice("استعيد سجل الموظفين والمسيرات الشهرية."); return;
+        }
         if (!saved || typeof saved !== "object" || !("version" in saved) || saved.version !== 1 || !("data" in saved) ||
           !saved.data || typeof saved.data !== "object" || !("employees" in saved.data) || !Array.isArray(saved.data.employees) ||
           !("residencyExpenses" in saved.data) || !Array.isArray(saved.data.residencyExpenses) ||
@@ -83,7 +132,8 @@ function PayrollWorkspace() {
           !imported.residencyExpenses.every(value => hasStringFields(value, Object.keys(blankExpense()))) ||
           !imported.allocations.every(value => hasStringFields(value, Object.keys(blankAllocation()))))
           throw new Error("حقول نسخة الاحتياط غير صالحة");
-        setData(imported);
+        setData(imported); setLoaded(true);
+        if (!roster.length) setRoster(mergeRoster([], imported.employees));
         setNotice("تم استيراد نسخة العمل. راجع التنبيهات قبل تصدير التقارير.");
       } else throw new Error("اختر ملف FIN-PY-01.xlsx أو نسخة JSON من هذا القسم");
     } catch (error) { setNotice(error instanceof Error ? error.message : "تعذر استيراد الملف"); }
@@ -113,26 +163,45 @@ function PayrollWorkspace() {
         <span className="payroll-code">FIN-PY-01</span>
       </div>
       <div className="payroll-toolbar no-print">
-        <label>شهر المسير<input aria-label="شهر المسير" type="month" value={data.month} onChange={event => setData(previous => ({ ...previous, month: event.target.value }))} /></label>
+        <label>شهر المسير<input aria-label="شهر المسير" type="month" value={data.month} onChange={event => switchMonth(event.target.value)} /></label>
         <label>أيام احتساب الغياب<input aria-label="أيام احتساب الغياب" type="number" min="1" max="31" value={data.daysInPeriod}
           onChange={event => setData(previous => ({ ...previous, daysInPeriod: event.target.value }))} /></label>
         <input ref={uploadRef} className="sr-only" type="file" accept=".xlsx,.json" aria-label="استيراد مسير أو نسخة احتياط" onChange={event => void importFile(event.target.files?.[0])} />
         <button type="button" onClick={() => uploadRef.current?.click()}>استيراد Excel / JSON</button>
         <button type="button" onClick={() => download(`FIN-PY-01-backup-${data.month}.json`, "application/json;charset=utf-8",
-          JSON.stringify({ version: 1, data }, null, 2))}>حفظ نسخة عمل JSON</button>
+          JSON.stringify(backup(), null, 2))}>حفظ نسخة السجل والمسيرات JSON</button>
       </div>
-      <p className="payroll-info no-print">يعمل القسم على الجهاز الحالي أثناء فتح الصفحة. حمّل نسخة JSON قبل إغلاقها لاستكمال العمل لاحقًا، واحفظها في مكان آمن لاحتوائها على أسماء ورواتب. لا تُرسل بيانات المسير إلى خادم التطبيق.</p>
+      <p className="payroll-info no-print">تُحفظ قائمة الموظفين والمسيرات تلقائيًا في هذا المتصفح على هذا الجهاز. الأشهر الجديدة تبدأ بالموظفين النشطين وقيمهم الافتراضية، مع تصفير الغياب والسلف والجزاءات والإضافي والخصومات المتغيرة. حمّل نسخة JSON للنسخ الاحتياطي أو الانتقال لجهاز آخر؛ مسح بيانات المتصفح يحذف الحفظ المحلي.</p>
       {notice && <p className="payroll-notice no-print" role="status">{notice}</p>}
       <nav className="payroll-tabs no-print" aria-label="أقسام مسير الرواتب">
-        {([['payroll', 'المسير'], ['residency', 'الإقامات'], ['allocation', 'التوزيع'], ['summary', 'الملخصات']] as const).map(([id, label]) =>
+        {([['employees', 'سجل الموظفين'], ['payroll', 'المسير'], ['residency', 'الإقامات'], ['allocation', 'التوزيع'], ['summary', 'الملخصات']] as const).map(([id, label]) =>
           <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>{label}</button>)}
       </nav>
+      {tab === "employees" && <section className="payroll-panel no-print">
+        <div className="payroll-section-heading"><div><h2>سجل الموظفين النشطين</h2>
+          <p>استورد المسير مرة واحدة أو أضف الموظفين في مسير الشهر ثم احفظهم في السجل. راجع حالة النشاط؛ ملف المسير لا يثبت أن جميع الموظفين ما زالوا نشطين.</p></div>
+          <button type="button" onClick={saveDefaults}>حفظ موظفي المسير كقيم افتراضية</button></div>
+        <p className="payroll-info">تعديلات السجل تُستخدم عند إنشاء شهر جديد. المسيرات المحفوظة تحتفظ ببياناتها السابقة. إلغاء النشاط يستبعد الموظف من الأشهر الجديدة.</p>
+        {!roster.length && <p className="payroll-empty">لم تُحفظ قائمة الموظفين بعد. استورد ملفك أو أضف الموظفين ثم احفظ القائمة.</p>}
+        {roster.map((item, index) => <div className="payroll-item" key={item.employee.id}>
+          <strong>{item.employee.id} — {item.employee.name}</strong>
+          <div className="payroll-fields">
+            <label>حالة الموظف<select aria-label={`حالة ${item.employee.id}`} value={item.active ? "active" : "inactive"}
+              onChange={event => setRoster(previous => previous.map((row, at) => at === index ? { ...row, active: event.target.value === "active" } : row))}>
+              <option value="active">نشط</option><option value="inactive">غير نشط</option></select></label>
+            {([["medical", "التأمين الطبي الافتراضي شهريًا"], ["airfare", "تذاكر الطيران الافتراضية شهريًا"]] as const).map(([key, label]) =>
+              <label key={key}>{label}<input aria-label={`${label} ${item.employee.id}`} inputMode="decimal" value={item.employee[key]}
+                onChange={event => setRoster(previous => previous.map((row, at) => at === index ? { ...row, employee: { ...row.employee, [key]: event.target.value } } : row))} /></label>)}
+          </div>
+        </div>)}
+      </section>}
       {result.issues.length > 0 && <section className="payroll-issues no-print" aria-label="تنبيهات مراجعة المسير"><strong>{result.issues.length} تنبيه للمراجعة</strong>
         <ul>{result.issues.slice(0, 20).map(issue => <li key={issue.code}>{issue.employeeId && `${issue.employeeId}: `}{issue.message}</li>)}</ul>
         {result.issues.length > 20 && <p>هناك تنبيهات إضافية. راجع البيانات والمراكز قبل التصدير.</p>}
       </section>}
       {tab === "payroll" && <section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>بيانات مسير الرواتب</h2><p>يمكن الاستيراد من ملف FIN-PY-01 أو إضافة الموظفين يدويًا. السلف والتأمينات المخصومة من الموظف لا تخفض مصروف راتبه؛ أثر الغياب غير المدفوع يظهر مستقلاً في تكلفة الشركة.</p></div>
-        <button type="button" onClick={() => setData(previous => ({ ...previous, employees: [...previous.employees, blankEmployee()] }))}>+ إضافة موظف</button></div>
+        <div><button type="button" onClick={saveDefaults}>حفظ موظفي المسير كقيم افتراضية</button>{" "}
+        <button type="button" onClick={() => setData(previous => ({ ...previous, employees: [...previous.employees, blankEmployee()] }))}>+ إضافة موظف</button></div></div>
         {data.employees.length === 0 && <p className="payroll-empty">ابدأ بإضافة موظف أو استيراد ملف مسير الرواتب.</p>}
         {data.employees.map((employee, index) => <details className="payroll-person" key={index} open={data.employees.length < 4}>
           <summary>{employee.name || `موظف جديد ${index + 1}`} <span>{employee.id} · {employee.department || employee.project}</span></summary>
@@ -142,7 +211,7 @@ function PayrollWorkspace() {
             {fields.map(([key, label]) => <label key={key}>{label}<input inputMode="decimal" value={employee[key]} onChange={event => updateList("employees", index, { [key]: event.target.value })} /></label>)}
           </div>
           {result.rows.find(row => row.id === employee.id && employee.id) && <p className="payroll-person-total">صافي الراتب: {display(result.rows.find(row => row.id === employee.id)!.net)} ر.س · تكلفة الشركة: {display(result.rows.find(row => row.id === employee.id)!.companyCost)} ر.س</p>}
-          <button type="button" className="payroll-remove" onClick={() => remove("employees", index)}>حذف الموظف</button>
+          <button type="button" className="payroll-remove" onClick={() => remove("employees", index)}>استبعاد من هذا الشهر</button>
         </details>)}
       </section>}
       {tab === "residency" && <section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>توزيع مصاريف الإقامات</h2>
