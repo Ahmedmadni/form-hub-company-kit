@@ -416,6 +416,8 @@ export function calculatedTableColumn(columns: readonly string[]): number {
 
 /** Extra derived cells are read-only in the editor, not just in the PDF. */
 export function calculatedTableColumns(columns: readonly string[]): number[] {
+  const operational = operationalControlCalculatedColumns(columns);
+  if (operational.length) return operational;
   const primary = calculatedTableColumn(columns);
   if (primary < 0) return [];
   const variance = columns.findIndex((column) => /انحراف الموازنة|budget variance/i.test(column));
