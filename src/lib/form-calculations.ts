@@ -1,4 +1,5 @@
 import type { FormField } from "@/lib/forms";
+import { completeOperationalControlRow, deriveOperationalControlValues, operationalControlCalculatedColumns, operationalControlDerivedFields } from "@/lib/operational-control-calculations";
 
 /** Saudi Riyal Sign (Unicode U+20C1) — never the old U+FDFC Iranian Rial ligature. */
 export const SAR_SYMBOL = "\u20C1";
@@ -49,7 +50,7 @@ export type FormInputValues = Readonly<Record<string, unknown>>;
 
 /** Arithmetic only: never determine legal entitlement, VAT tax treatment or final payment authorization. */
 export function deriveFormValues(formId: string, input: FormInputValues): Record<string, string> {
-  const result: Record<string, string> = {};
+  const result: Record<string, string> = deriveOperationalControlValues(formId, input);
   const get = (key: string) => n(result[key] ?? input[key]);
   const calculate = (key: string, dependencies: string[], op: (...values: number[]) => number) => {
     const values = dependencies.map(get);
@@ -345,6 +346,7 @@ export function deriveFormValues(formId: string, input: FormInputValues): Record
 }
 
 export function isDerivedField(formId: string, name: string): boolean {
+  if (operationalControlDerivedFields(formId).includes(name)) return true;
   const map: Record<string, string[]> = {
     "business-trip": ["total"],
     "cash-advance": ["installment_amount"],
@@ -414,6 +416,8 @@ export function calculatedTableColumn(columns: readonly string[]): number {
 
 /** Extra derived cells are read-only in the editor, not just in the PDF. */
 export function calculatedTableColumns(columns: readonly string[]): number[] {
+  const operational = operationalControlCalculatedColumns(columns);
+  if (operational.length) return operational;
   const primary = calculatedTableColumn(columns);
   if (primary < 0) return [];
   const variance = columns.findIndex((column) => /انحراف الموازنة|budget variance/i.test(column));
@@ -421,6 +425,8 @@ export function calculatedTableColumns(columns: readonly string[]): number[] {
 }
 
 export function completeItemRow(columns: readonly string[], row: readonly string[]): string[] {
+  const operational = completeOperationalControlRow(columns, row);
+  if (operational) return operational;
   const qtyIndex = columns.findIndex((c) => /الكمية|quantity|qty/i.test(c));
   const unitIndex = columns.findIndex((c) => /سعر الوحدة|السعر التقديري|unit price|estimated price/i.test(c));
   const totalIndex = calculatedTableColumn(columns);

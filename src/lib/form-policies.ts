@@ -1,6 +1,7 @@
 import { additionalPolicies } from "@/lib/additional-forms";
 import { constructionPolicies } from "@/lib/construction-forms";
 import { projectFinancePolicies } from "@/lib/project-finance-forms";
+import { operationalControlPolicies } from "@/lib/operational-control-forms";
 import { additionalHRPolicies } from "@/lib/hr-extras";
 /**
  * Individual routes for every company form.
@@ -1373,7 +1374,7 @@ export const formPolicies: Readonly<Record<string, FormPolicy>> = Object.fromEnt
       "management"
     ]
   }
-] as FormPolicy[]).concat(additionalHRPolicies, additionalPolicies, constructionPolicies, projectFinancePolicies).map((policy) => [policy.id, policy]),
+] as FormPolicy[]).concat(additionalHRPolicies, additionalPolicies, constructionPolicies, projectFinancePolicies, operationalControlPolicies).map((policy) => [policy.id, policy]),
 );
 export function policyForForm(id: string): FormPolicy | undefined { return formPolicies[id]; }
 

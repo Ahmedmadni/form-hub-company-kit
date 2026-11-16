@@ -12,7 +12,7 @@ describe("domain-specific form definitions", () => {
     const catalogIds = new Set(catalogTopics.flatMap((topic) => topic.formIds));
     // Six HR forms carry their detailed definition in the base catalog with curated localization instead of a domain spec.
     const baseDefined = ["leave-request", "business-trip", "employee-onboarding", "overtime-request", "clearance", "salary-certificate", ...additionalFormIds, ...constructionForms.map((form) => form.id), ...projectFinanceForms.map((form) => form.id)];
-    expect(forms).toHaveLength(75);
+    expect(forms).toHaveLength(79);
     expect(domainSpecIds).toHaveLength(55);
     expect(new Set(domainSpecIds).size).toBe(55);
     expect(new Set([...domainSpecIds, ...baseDefined])).toEqual(catalogIds);

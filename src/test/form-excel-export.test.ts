@@ -130,7 +130,7 @@ describe("offline real Excel workbook export", () => {
   });
 
   it("only shows Excel export for tabular forms, and covers the construction and purchasing sheets", () => {
-    expect(forms.length).toBe(75);
+    expect(forms.length).toBe(79);
     for (const id of [
       "subcontractor-certificate", "boq-quantity-survey", "project-cost-variance",
       "excavation-daily-measurement", "hauling-daily-log", "purchase-order", "budget-request",

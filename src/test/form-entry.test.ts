@@ -6,8 +6,8 @@ import {
 import { deriveFormValues } from "@/lib/form-calculations";
 
 describe("unified mobile forms and safe local draft hydration", () => {
-  it("has editable body fields on all 75 templates without routing to a reviewer", () => {
-    expect(forms).toHaveLength(75);
+  it("has editable body fields on all 79 templates without routing to a reviewer", () => {
+    expect(forms).toHaveLength(79);
     for (const form of forms) {
       const data = form.sections.filter((section) => !section.approval);
       expect(data.length, form.id).toBeGreaterThan(0);
