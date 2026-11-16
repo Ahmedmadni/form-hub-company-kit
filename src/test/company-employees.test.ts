@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { webcrypto } from "node:crypto";
 import { unlockCompanyEmployees } from "@/lib/company-employees";
