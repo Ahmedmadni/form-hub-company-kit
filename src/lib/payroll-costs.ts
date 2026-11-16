@@ -74,10 +74,10 @@ export function residencyForMonth(expense: ResidencyExpense, month: string): num
 
 const numericKeys = ["basic", "housing", "transport", "otherAllowance", "overtime", "employeeInsurance",
   "absenceDays", "advances", "penalties", "otherDeduction", "eosAccrual", "leaveAccrual",
-  "medical", "employerInsurance", "airfare", "absenceDeduction"] as const;
+  "medical", "employerInsurance", "airfare"] as const;
 type NumericKey = typeof numericKeys[number];
 const summaryKeys = ["gross", "deductions", "residency", "eosAccrual", "leaveAccrual", "medical",
-  "employerInsurance", "airfare"] as const;
+  "employerInsurance", "airfare", "absenceDeduction"] as const;
 
 function distribute(value: number, percentages: number[]): number[] {
   const total = cents(Math.abs(value)) * Math.sign(value);
