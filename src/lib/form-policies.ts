@@ -1374,7 +1374,7 @@ export const formPolicies: Readonly<Record<string, FormPolicy>> = Object.fromEnt
       "management"
     ]
   }
-] as FormPolicy[]).concat(additionalHRPolicies, additionalPolicies, constructionPolicies, projectFinancePolicies).map((policy) => [policy.id, policy]),
+] as FormPolicy[]).concat(additionalHRPolicies, additionalPolicies, constructionPolicies, projectFinancePolicies, operationalControlPolicies).map((policy) => [policy.id, policy]),
 );
 export function policyForForm(id: string): FormPolicy | undefined { return formPolicies[id]; }
 

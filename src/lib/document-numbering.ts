@@ -79,6 +79,7 @@ const configs: Record<string, NumberingConfig> = {
   ...additionalNumbering,
   ...constructionNumbering,
   ...projectFinanceNumbering,
+  ...operationalControlNumbering,
   "service-request": { prefix: "ADM-SR", label: "رقم طلب الخدمة", labelEn: "Service Request No." },
 };
 

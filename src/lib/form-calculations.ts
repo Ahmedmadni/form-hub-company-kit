@@ -50,7 +50,7 @@ export type FormInputValues = Readonly<Record<string, unknown>>;
 
 /** Arithmetic only: never determine legal entitlement, VAT tax treatment or final payment authorization. */
 export function deriveFormValues(formId: string, input: FormInputValues): Record<string, string> {
-  const result: Record<string, string> = {};
+  const result: Record<string, string> = deriveOperationalControlValues(formId, input);
   const get = (key: string) => n(result[key] ?? input[key]);
   const calculate = (key: string, dependencies: string[], op: (...values: number[]) => number) => {
     const values = dependencies.map(get);

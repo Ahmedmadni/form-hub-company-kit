@@ -36,6 +36,7 @@ export const catalogTopics: readonly CatalogTopic[] = [
   { id: "assets-movement", category: "assets", label: "الرسملة ونقل العهد", keywords: "capitalization transfer acquisition رسملة نقل", formIds: ["asset-transfer","asset-acquisition"] },
 
   { id: "warehouse-flow", category: "warehouse", label: "حركة المواد والمخزون", keywords: "stock warehouse material issue receipt transfer مخزن صرف", formIds: ["material-issue","material-receipt","stock-transfer"] },
+  { id: "warehouse-count", category: "warehouse", label: "جرد المخزون وفروقات العد", keywords: "stock count inventory surplus shortage adjustment جرد مخزون فائض عجز تسوية فروقات", formIds: ["stock-count-adjustment"] },
   { id: "fleet-readiness", category: "fleet", label: "جاهزية المركبات والعهد", keywords: "vehicle inspection handover fuel شاحنة وقود", formIds: ["vehicle-handover","vehicle-inspection","fuel-request"] },
   { id: "fleet-equipment", category: "fleet", label: "تشغيل المعدات والحفارات اليومي", keywords: "excavator equipment daily log engine hours fuel حفار معدات عداد ساعات خمول تشغيل وقود", formIds: ["equipment-daily-log"] },
   { id: "operations-trips", category: "operations", label: "الرحلات والتسليم", keywords: "trip cargo dispatch delivery journey نقل شحنات", formIds: ["trip-order","cargo-delivery","trip-report"] },
