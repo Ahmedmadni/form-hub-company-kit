@@ -78,6 +78,13 @@ def main() -> None:
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
         mobile.screenshot(path=str(OUT / "mobile_professional_catalog.png"), full_page=True)
         print("PASS mobile professional workspace overview", flush=True)
+        response = mobile.goto(BASE + "/workflows", wait_until="domcontentloaded", timeout=45000)
+        assert response is not None and response.status < 400
+        mobile.get_by_role("heading", name="ابدأ من النموذج المناسب").wait_for(timeout=20000)
+        assert mobile.get_by_role("link", name="فتح مكتبة النماذج").is_visible()
+        assert mobile.get_by_role("button", name="بدء المرحلة في المحاكاة").count() == 0
+        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
+        print("PASS retired workflow URL points to standalone forms", flush=True)
         paths = [
             "subcontractor-certificate",
             "project-cost-variance",
