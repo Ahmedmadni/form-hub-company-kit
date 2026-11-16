@@ -1,0 +1,58 @@
+import type { PayrollInput, ResidencyExpense, CostAllocation } from "./payroll-costs";
+export type PayrollMonth = { month: string; daysInPeriod: string; employees: PayrollInput[]; residencyExpenses: ResidencyExpense[]; allocations: CostAllocation[] };
+export type RegisteredEmployee = { employee: PayrollInput; active: boolean };
+export type PayrollRegister = { version: 2; roster: RegisteredEmployee[]; months: Record<string, PayrollMonth>; lastMonth: string };
+export const registerKey = "form-hub-payroll-register-v2";
+const transient = ["absenceDays", "advances", "penalties", "otherDeduction", "overtime"] as const;
+export function prepareMonth(month: string, roster: RegisteredEmployee[], previous: PayrollMonth): PayrollMonth {
+  const employees = roster.filter(item => item.active).map(({ employee }) => {
+    const row = { ...employee };
+    for (const key of transient) row[key] = "0";
+    return row;
+  });
+  const ids = new Set(employees.map(row => row.id.trim()));
+  return { month, daysInPeriod: previous.daysInPeriod, employees,
+    residencyExpenses: previous.residencyExpenses.filter(row => ids.has(row.employeeId.trim())).map(row => ({ ...row })),
+    allocations: previous.allocations.filter(row => ids.has(row.employeeId.trim())).map(row => ({ ...row })) };
+}
+export function mergeRoster(roster: RegisteredEmployee[], employees: PayrollInput[]): RegisteredEmployee[] {
+  const ids = employees.map(row => row.id.trim());
+  if (ids.some(id => !id) || new Set(ids).size !== ids.length || employees.some(row => !row.name.trim()))
+    throw new Error("الرقم الوظيفي والاسم مطلوبان دون تكرار قبل حفظ قائمة الموظفين");
+  const map = new Map(roster.map(item => [item.employee.id.trim(), item]));
+  for (const employee of employees) {
+    const id = employee.id.trim();
+    map.set(id, { active: map.get(id)?.active ?? true, employee: { ...employee, id } });
+  }
+  return [...map.values()];
+}
+const employeeKeys = ["id", "name", "jobTitle", "department", "project", "basic", "housing", "transport",
+  "otherAllowance", "overtime", "employeeInsurance", "absenceDays", "advances", "penalties", "otherDeduction",
+  "eosAccrual", "leaveAccrual", "medical", "employerInsurance", "airfare"];
+function fields(value: unknown, keys: string[]): boolean {
+  return !!value && typeof value === "object" && !Array.isArray(value) &&
+    keys.every(key => typeof (value as Record<string, unknown>)[key] === "string" && String((value as Record<string, unknown>)[key]).length < 500);
+}
+export function isPayrollMonth(value: unknown): value is PayrollMonth {
+  if (!value || typeof value !== "object") return false;
+  const row = value as PayrollMonth;
+  return typeof row.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(row.month) &&
+    typeof row.daysInPeriod === "string" && Array.isArray(row.employees) && row.employees.length <= 3000 &&
+    row.employees.every(item => fields(item, employeeKeys)) && Array.isArray(row.residencyExpenses) && row.residencyExpenses.length <= 10000 &&
+    row.residencyExpenses.every(item => fields(item, ["employeeId", "reference", "amount", "coverageStart", "coverageEnd"])) &&
+    Array.isArray(row.allocations) && row.allocations.length <= 10000 &&
+    row.allocations.every(item => fields(item, ["employeeId", "department", "project", "percent"]));
+}
+export function parseRegister(text: string): PayrollRegister {
+  if (text.length > 30_000_000) throw new Error("نسخة السجل كبيرة جدًا");
+  const value = JSON.parse(text) as PayrollRegister;
+  if (!value || value.version !== 2 || !Array.isArray(value.roster) || value.roster.length > 3000 ||
+    !value.roster.every(item => item && typeof item.active === "boolean" && fields(item.employee, employeeKeys)) ||
+    !value.months || typeof value.months !== "object" || Array.isArray(value.months) ||
+    Object.keys(value.months).length > 240 || !Object.entries(value.months).every(([key, month]) => isPayrollMonth(month) && key === month.month) ||
+    typeof value.lastMonth !== "string" || !isPayrollMonth(value.months[value.lastMonth]))
+    throw new Error("نسخة سجل الموظفين والمسيرات غير صالحة");
+  const ids = value.roster.map(item => item.employee.id.trim());
+  if (ids.some(id => !id) || new Set(ids).size !== ids.length) throw new Error("قائمة الموظفين تحتوي أرقامًا مكررة أو فارغة");
+  return value;
+}
