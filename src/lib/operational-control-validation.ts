@@ -110,7 +110,15 @@ export function reviewOperationalControlForm(formId: string, values: FormInputVa
     if (text(values, "invoice_vat_amount") && !nonnegative(values["invoice_vat_amount"])) add("match-vat", "ضريبة الفاتورة يجب أن تكون رقمًا غير سالب", "invoice_vat_amount");
     if (text(values, "receipt_coverage") === "استلام مجمع من عدة محاضر" && !text(values, "additional_grn_refs")) add("match-grns", "أدخل مراجع محاضر الاستلام المجمعة", "additional_grn_refs");
     if (numeric(values["invoice_vat_amount"]) && !text(values, "tax_invoice_evidence")) add("match-tax-ref", "أدخل مرجع الفاتورة الضريبية المثبتة للمبلغ", "tax_invoice_evidence", "warning");
-    if (text(values, "match_status") === "مطابقة حسابية مكتملة" && (\n      (numeric(deriveOperationalControlValues(formId, values)["held_subtotal"]) ?? 0) > 0 ||\n      items.some((row) => {\n        const received = numeric(row[4]), invoiced = numeric(row[5]);\n        const orderPrice = numeric(row[3]), invoicePrice = numeric(row[6]);\n        return received !== undefined && invoiced !== undefined && received !== invoiced ||\n          orderPrice !== undefined && invoicePrice !== undefined && orderPrice !== invoicePrice;\n      })\n    )) add("match-status-conflict", "الحالة «مطابقة مكتملة» مع وجود فروق أو مبالغ معلقة؛ راجع الحالة", "match_status", "warning");
+    if (text(values, "match_status") === "مطابقة حسابية مكتملة" && (
+      (numeric(deriveOperationalControlValues(formId, values)["held_subtotal"]) ?? 0) > 0 ||
+      items.some((row) => {
+        const received = numeric(row[4]), invoiced = numeric(row[5]);
+        const orderPrice = numeric(row[3]), invoicePrice = numeric(row[6]);
+        return received !== undefined && invoiced !== undefined && received !== invoiced ||
+          orderPrice !== undefined && invoicePrice !== undefined && orderPrice !== invoicePrice;
+      })
+    )) add("match-status-conflict", "الحالة «مطابقة مكتملة» مع وجود فروق أو مبالغ معلقة؛ راجع الحالة", "match_status", "warning");
   }
 
   if (formId === "stock-count-adjustment") {
