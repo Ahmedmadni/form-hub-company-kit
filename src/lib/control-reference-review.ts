@@ -84,7 +84,7 @@ export function reviewControlReferences(formId: ControlReferenceFormId, current:
       if (number && number === previousNumber) add("client-number-reused:" + sourceIndex, "رقم المستخلص «" + number + "» مكرر في مرجع لنفس المشروع والعقد؛ راجع الأصل");
       const start = text(current["period_start"]), end = text(current["period_end"]), sourceStart = text(source.values["period_start"]), sourceEnd = text(source.values["period_end"]);
       if (!start || !end || !sourceStart || !sourceEnd) add("client-period-unknown:" + sourceIndex, "تعذر التحقق من تعارض الفترة — تاريخ مرجعي مفقود", "unknown");
-      else if (start <= sourceEnd && sourceStart <= end && number !== previousNumber) add("client-period-overlap:" + sourceIndex, "فترة المطالبة تتداخل مع المستخلص «" + (previousNumber || "المستورد") + "» من " + Math.max(start, sourceStart) + " إلى " + Math.min(end, sourceEnd) + "؛ راجع نطاق الأعمال");
+      else if (start <= sourceEnd && sourceStart <= end && number !== previousNumber) add("client-period-overlap:" + sourceIndex, "فترة المطالبة تتداخل مع المستخلص «" + (previousNumber || "المستورد") + "» من " + (start > sourceStart ? start : sourceStart) + " إلى " + (end < sourceEnd ? end : sourceEnd) + "؛ راجع نطاق الأعمال");
       const linkedPrevious = text(current["prior_certificate_ref"]) && text(current["prior_certificate_ref"]) === previousNumber;
       rows(current["items"]).forEach((row, itemIndex) => {
         const item = text(row[0]);

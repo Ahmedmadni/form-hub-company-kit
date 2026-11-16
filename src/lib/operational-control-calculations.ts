@@ -12,7 +12,7 @@ const number = (value: unknown): number | undefined => {
   const parsed = Number(text);
   return Number.isFinite(parsed) ? parsed : undefined;
 };
-const money = (value: number) => String(Math.round((value + Number.EPSILON) * 100) / 100);
+const money = (value: number) => String(Math.sign(value) * Math.round((Math.abs(value) + Number.EPSILON) * 100) / 100);
 const quantity = (value: number) => String(Math.round((value + Number.EPSILON) * 1000) / 1000);
 const validNonnegative = (values: unknown[]): values is string[] => values.every((value) => (number(value) ?? -1) >= 0);
 const sumMoney = (values: number[]) => money(values.reduce((sum, value) => sum + Number(money(value)), 0));
@@ -95,7 +95,7 @@ export function deriveOperationalControlValues(formId: string, input: FormInputV
   if (formId === "stock-count-adjustment") {
     const items = rows(input["items"]);
     if (items.length && items.every((row) => String(row[0] ?? "").trim() && String(row[1] ?? "").trim() &&
-      String(row[2] ?? "").trim() && number(row[3]) !== undefined && (number(row[4]) ?? -1) >= 0 && (number(row[6]) ?? -1) >= 0)) {
+      String(row[2] ?? "").trim() && (number(row[3]) ?? -1) >= 0 && (number(row[4]) ?? -1) >= 0 && (number(row[6]) ?? -1) >= 0)) {
       const surplusValues: number[] = [], shortageValues: number[] = [];
       for (const row of items) {
         const variance = (number(row[4]) ?? 0) - (number(row[3]) ?? 0), cost = number(row[6]) ?? 0;
@@ -157,7 +157,7 @@ export function completeOperationalControlRow(columns: readonly string[], row: r
     }
   } else if (columns.includes("قيمة الفائض (ر.س)")) {
     if (String(row[0] ?? "").trim() && String(row[1] ?? "").trim() && String(row[2] ?? "").trim() &&
-      number(row[3]) !== undefined && (number(row[4]) ?? -1) >= 0 && (number(row[6]) ?? -1) >= 0) {
+      (number(row[3]) ?? -1) >= 0 && (number(row[4]) ?? -1) >= 0 && (number(row[6]) ?? -1) >= 0) {
       const variance = (number(row[4]) ?? 0) - (number(row[3]) ?? 0), cost = number(row[6]) ?? 0;
       next[5] = quantity(variance);
       next[7] = money(Math.max(variance, 0) * cost);
