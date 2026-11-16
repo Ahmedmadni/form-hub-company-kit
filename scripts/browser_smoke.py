@@ -115,13 +115,17 @@ def main() -> None:
         print("PASS payroll XLSX import, cost summary and CSV", flush=True)
         # Monthly defaults survive reload, with editable employee-specific costs.
         mobile.get_by_role("button", name="المسير", exact=True).click()
+        mobile.get_by_role("button", name="تعديل الموظف TEST-01", exact=True).click()
         mobile.get_by_label("التأمين الطبي لهذا الشهر", exact=True).fill("95")
         mobile.get_by_label("تذاكر الطيران لهذا الشهر", exact=True).fill("150")
+        mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
         mobile.get_by_role("button", name="حفظ موظفي المسير كقيم افتراضية").click()
         mobile.get_by_label("شهر المسير", exact=True).fill("2027-01")
+        mobile.get_by_role("button", name="تعديل الموظف TEST-01", exact=True).click()
         assert mobile.get_by_label("التأمين الطبي لهذا الشهر", exact=True).input_value() == "95"
         assert mobile.get_by_label("تذاكر الطيران لهذا الشهر", exact=True).input_value() == "150"
         mobile.get_by_label("التأمين الطبي لهذا الشهر", exact=True).fill("80")
+        mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
         mobile.wait_for_function("""() => {
             const saved = JSON.parse(localStorage.getItem('form-hub-payroll-register-v2'));
             return saved?.lastMonth === '2027-01' && saved.months['2027-01'].employees[0]?.medical === '80';
@@ -129,7 +133,33 @@ def main() -> None:
         mobile.reload(wait_until="domcontentloaded")
         mobile.get_by_role("heading", name="مسير الرواتب ومراكز التكلفة").wait_for()
         mobile.wait_for_function("() => document.querySelector('input[aria-label=\"شهر المسير\"]')?.value === '2027-01'")
+        mobile.get_by_role("button", name="تعديل الموظف TEST-01", exact=True).click()
         assert mobile.get_by_label("التأمين الطبي لهذا الشهر", exact=True).input_value() == "80"
+        mobile.get_by_label("التأمين الطبي لهذا الشهر", exact=True).fill("999")
+        mobile.get_by_role("button", name="إلغاء التعديل", exact=True).click()
+        mobile.get_by_role("button", name="تعديل الموظف TEST-01", exact=True).click()
+        assert mobile.get_by_label("التأمين الطبي لهذا الشهر", exact=True).input_value() == "80"
+        mobile.get_by_role("button", name="إلغاء التعديل", exact=True).click()
+        mobile.get_by_role("button", name="+ إضافة موظف للمسير", exact=True).click()
+        mobile.get_by_label("الرقم الوظيفي", exact=True).fill("TEST-02")
+        mobile.get_by_label("اسم الموظف", exact=True).fill("موظف إضافي تجريبي")
+        mobile.get_by_label("الإدارة", exact=True).fill("المالية")
+        mobile.get_by_label("الأساسي", exact=True).fill("2000")
+        mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
+        assert mobile.locator(".payroll-person").count() == 2
+        mobile.get_by_label("البحث في موظفي المسير", exact=True).fill("TEST-02")
+        assert mobile.locator(".payroll-person").count() == 1
+        mobile.get_by_role("button", name="حذف الموظف TEST-02 من المسير", exact=True).click()
+        mobile.get_by_label("البحث في موظفي المسير", exact=True).fill("")
+        assert mobile.locator(".payroll-person").count() == 1
+        mobile.get_by_role("button", name="تراجع عن آخر حذف", exact=True).click()
+        assert mobile.locator(".payroll-person").count() == 2
+        mobile.get_by_role("button", name="تعديل الموظف TEST-02", exact=True).click()
+        mobile.get_by_label("الرقم الوظيفي", exact=True).fill("TEST-01")
+        mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
+        mobile.get_by_text("الرقم الوظيفي موجود بالفعل في مسير هذا الشهر.", exact=True).wait_for()
+        mobile.get_by_role("button", name="إلغاء التعديل", exact=True).click()
+        print("PASS payroll add, edit, cancel, search, delete, undo and duplicate protection", flush=True)
         mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
         mobile.get_by_label("حالة TEST-01", exact=True).select_option("inactive")
         mobile.get_by_label("شهر المسير", exact=True).fill("2027-02")
