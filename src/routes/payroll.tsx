@@ -75,9 +75,13 @@ function PayrollWorkspace() {
           !("allocations" in saved.data) || !Array.isArray(saved.data.allocations) || saved.data.employees.length > 3000)
           throw new Error("نسخة الاحتياط لا تطابق تنسيق المسير");
         const imported = saved.data as State;
-        const isRecord = (value: unknown) => value && typeof value === "object" && !Array.isArray(value);
+        const hasStringFields = (value: unknown, keys: string[]) => Boolean(value && typeof value === "object" && !Array.isArray(value) &&
+          keys.every(key => typeof (value as Record<string, unknown>)[key] === "string" && String((value as Record<string, unknown>)[key]).length < 500));
         if (typeof imported.month !== "string" || typeof imported.daysInPeriod !== "string" ||
-          !imported.employees.every(isRecord) || !imported.residencyExpenses.every(isRecord) || !imported.allocations.every(isRecord))
+          imported.residencyExpenses.length > 10000 || imported.allocations.length > 10000 ||
+          !imported.employees.every(value => hasStringFields(value, Object.keys(blankEmployee()))) ||
+          !imported.residencyExpenses.every(value => hasStringFields(value, Object.keys(blankExpense()))) ||
+          !imported.allocations.every(value => hasStringFields(value, Object.keys(blankAllocation()))))
           throw new Error("حقول نسخة الاحتياط غير صالحة");
         setData(imported);
         setNotice("تم استيراد نسخة العمل. راجع التنبيهات قبل تصدير التقارير.");
