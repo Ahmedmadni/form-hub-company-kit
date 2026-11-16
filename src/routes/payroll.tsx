@@ -38,10 +38,10 @@ const grouped = (items: CostSummary[], key: "department" | "project"): CostSumma
   for (const row of items) {
     const label = row[key] || "غير محدد";
     const current = map.get(label) ?? { ...row, department: key === "department" ? label : "", project: key === "project" ? label : "",
-      employees: 0, gross: 0, deductions: 0, net: 0, residency: 0, eosAccrual: 0, leaveAccrual: 0,
-      medical: 0, employerInsurance: 0, airfare: 0, employerExtras: 0, companyCost: 0 };
-    for (const column of ["employees", "gross", "deductions", "net", "residency", "eosAccrual", "leaveAccrual",
-      "medical", "employerInsurance", "airfare", "employerExtras", "companyCost"] as const) current[column] += row[column];
+      employees: 0, gross: 0, deductions: 0, absenceDeduction: 0, net: 0, residency: 0, eosAccrual: 0, leaveAccrual: 0,
+      medical: 0, employerInsurance: 0, airfare: 0, employerExtras: 0, nominalCompanyCost: 0, companyCost: 0 };
+    for (const column of ["employees", "gross", "deductions", "absenceDeduction", "net", "residency", "eosAccrual", "leaveAccrual",
+      "medical", "employerInsurance", "airfare", "employerExtras", "nominalCompanyCost", "companyCost"] as const) current[column] += row[column];
     map.set(label, current);
   }
   return [...map.values()];
@@ -89,16 +89,16 @@ function PayrollWorkspace() {
     if (!valid) { setNotice("أكمل البيانات وعالج التنبيهات قبل تصدير المسير والملخص."); return; }
     const summary = scope === "centers" ? result.summaries : grouped(result.summaries, scope === "projects" ? "project" : "department");
     const rows: (string | number)[][] = scope === "payroll"
-      ? [["الرقم الوظيفي", "الاسم", "المسمى", "الإدارة", "المشروع", "الاستحقاقات", "الخصومات", "صافي الراتب", "مصروف الإقامة للفترة", "مخصص نهاية الخدمة", "مخصص الإجازة", "التأمين الطبي", "تأمينات الشركة", "التذاكر", "تكلفة الشركة"],
+      ? [["الرقم الوظيفي", "الاسم", "المسمى", "الإدارة", "المشروع", "الاستحقاقات", "الخصومات", "صافي الراتب", "خصم الغياب", "مصروف الإقامة للفترة", "مخصص نهاية الخدمة", "مخصص الإجازة", "التأمين الطبي", "تأمينات الشركة", "التذاكر", "التكلفة الاسمية", "التكلفة بعد الغياب"],
         ...result.rows.map(row => [row.id, row.name, row.jobTitle, row.department, row.project, row.gross, row.deductions, row.net,
-          row.residency, row.eosAccrual, row.leaveAccrual, row.medical, row.employerInsurance, row.airfare, row.companyCost])]
-      : [["الإدارة", "المشروع", "العمالة المكافئة", "الاستحقاقات", "الخصومات", "صافي الرواتب", "الإقامة", "نهاية الخدمة", "الإجازات", "التأمين الطبي", "تأمينات الشركة", "التذاكر", "تكلفة الشركة"],
-        ...summary.map(row => [row.department, row.project, row.employees, row.gross, row.deductions, row.net, row.residency,
-          row.eosAccrual, row.leaveAccrual, row.medical, row.employerInsurance, row.airfare, row.companyCost])];
+          row.absenceDeduction, row.residency, row.eosAccrual, row.leaveAccrual, row.medical, row.employerInsurance, row.airfare, row.nominalCompanyCost, row.companyCost])]
+      : [["الإدارة", "المشروع", "العمالة المكافئة", "الاستحقاقات", "الخصومات", "صافي الرواتب", "خصم الغياب", "الإقامة", "نهاية الخدمة", "الإجازات", "التأمين الطبي", "تأمينات الشركة", "التذاكر", "تكلفة الشركة"],
+        ...summary.map(row => [row.department, row.project, row.employees, row.gross, row.deductions, row.net, row.absenceDeduction, row.residency,
+          row.eosAccrual, row.leaveAccrual, row.medical, row.employerInsurance, row.airfare, row.nominalCompanyCost, row.companyCost])];
     download(`FIN-PY-01-${scope}-${data.month}.csv`, "text/csv;charset=utf-8", csv(rows));
   };
   const total = { gross: sum(result.rows.map(row => row.gross)), net: sum(result.rows.map(row => row.net)),
-    extras: sum(result.rows.map(row => row.employerExtras)), cost: sum(result.rows.map(row => row.companyCost)) };
+    extras: sum(result.rows.map(row => row.employerExtras)), nominal: sum(result.rows.map(row => row.nominalCompanyCost)), cost: sum(result.rows.map(row => row.companyCost)) };
 
   return <div className="min-h-screen bg-background" dir="rtl">
     <AppHeader />
@@ -127,7 +127,7 @@ function PayrollWorkspace() {
         <ul>{result.issues.slice(0, 20).map(issue => <li key={issue.code}>{issue.employeeId && `${issue.employeeId}: `}{issue.message}</li>)}</ul>
         {result.issues.length > 20 && <p>هناك تنبيهات إضافية. راجع البيانات والمراكز قبل التصدير.</p>}
       </section>}
-      {tab === "payroll" && <section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>بيانات مسير الرواتب</h2><p>يمكن الاستيراد من ملف FIN-PY-01 أو إضافة الموظفين يدويًا. الخصومات لا تخفض تكلفة الشركة الإجمالية تلقائيًا.</p></div>
+      {tab === "payroll" && <section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>بيانات مسير الرواتب</h2><p>يمكن الاستيراد من ملف FIN-PY-01 أو إضافة الموظفين يدويًا. السلف والتأمينات المخصومة من الموظف لا تخفض مصروف راتبه؛ أثر الغياب غير المدفوع يظهر مستقلاً في تكلفة الشركة.</p></div>
         <button type="button" onClick={() => setData(previous => ({ ...previous, employees: [...previous.employees, blankEmployee()] }))}>+ إضافة موظف</button></div>
         {data.employees.length === 0 && <p className="payroll-empty">ابدأ بإضافة موظف أو استيراد ملف مسير الرواتب.</p>}
         {data.employees.map((employee, index) => <details className="payroll-person" key={index} open={data.employees.length < 4}>
@@ -168,15 +168,15 @@ function PayrollWorkspace() {
         <h2 className="payroll-print-title">مسير الرواتب وملخص مراكز التكلفة — {data.month}</h2>
         <div className="payroll-metrics"><div>الموظفون<strong>{result.rows.length}</strong></div><div>إجمالي الاستحقاقات<strong>{display(total.gross)}</strong></div>
           <div>صافي الرواتب<strong>{display(total.net)}</strong></div><div>مصاريف ومخصصات الشركة<strong>{display(total.extras)}</strong></div>
-          <div>تكلفة الشركة<strong>{display(total.cost)}</strong></div></div>
+          <div>التكلفة الاسمية<strong>{display(total.nominal)}</strong></div><div>التكلفة بعد الغياب<strong>{display(total.cost)}</strong></div></div>
         {!valid && <p className="payroll-info">الملخص مسودة حتى اكتمال جميع البيانات ومعالجة التنبيهات. التصدير والطباعة غير متاحين قبل المراجعة.</p>}
         {([['centers', 'الإدارات والمشاريع', result.summaries], ['departments', 'الإدارات', grouped(result.summaries, 'department')],
           ['projects', 'المشاريع', grouped(result.summaries, 'project')]] as const).map(([scope, title, rows]) => <section key={scope} className="payroll-summary-section">
           <div className="payroll-summary-heading"><h3>{title}</h3><button className="no-print" type="button" disabled={!valid} onClick={() => exportCsv(scope)}>تصدير CSV</button></div>
           <div className="payroll-table-wrap"><table><thead><tr><th>الإدارة</th><th>المشروع</th><th>عمالة مكافئة</th><th>الاستحقاقات</th><th>الخصومات</th><th>الصافي</th>
-            <th>الإقامة</th><th>نهاية الخدمة</th><th>الإجازات</th><th>الطبي</th><th>تأمينات الشركة</th><th>التذاكر</th><th>تكلفة الشركة</th></tr></thead><tbody>
+            <th>خصم الغياب</th><th>الإقامة</th><th>نهاية الخدمة</th><th>الإجازات</th><th>الطبي</th><th>تأمينات الشركة</th><th>التذاكر</th><th>التكلفة الاسمية</th><th>بعد الغياب</th></tr></thead><tbody>
             {rows.map((row, index) => <tr key={index}><td>{row.department || '—'}</td><td>{row.project || '—'}</td><td>{row.employees.toLocaleString('ar-SA', { maximumFractionDigits: 3 })}</td>
-              {(['gross', 'deductions', 'net', 'residency', 'eosAccrual', 'leaveAccrual', 'medical', 'employerInsurance', 'airfare', 'companyCost'] as const)
+              {(['gross', 'deductions', 'net', 'absenceDeduction', 'residency', 'eosAccrual', 'leaveAccrual', 'medical', 'employerInsurance', 'airfare', 'nominalCompanyCost', 'companyCost'] as const)
                 .map(key => <td key={key}>{display(row[key])}</td>)}</tr>)}
           </tbody></table></div></section>)}
         <button className="no-print" type="button" disabled={!valid} onClick={() => exportCsv('payroll')}>تصدير المسير CSV</button>
