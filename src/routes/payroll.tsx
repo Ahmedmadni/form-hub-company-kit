@@ -146,6 +146,7 @@ function PayrollWorkspace() {
     setData(archived[month] ?? prepareMonth(month, roster, data));
   };
   const saveDefaults = () => {
+    if (draftEmployee) { setNotice("احفظ بند الموظف أو ألغِ التعديل أولًا، ثم احفظ القيم الافتراضية."); return; }
     try {
       setRoster(mergeRoster(roster, data.employees));
       setNotice("حُفظت قائمة الموظفين وقيمهم الافتراضية للأشهر الجديدة. حذف موظف من مسير شهر لا يوقفه في السجل.");
