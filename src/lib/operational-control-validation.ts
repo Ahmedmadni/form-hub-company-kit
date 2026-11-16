@@ -1,5 +1,6 @@
 import type { FormInputValues } from "@/lib/form-calculations";
 import type { ReviewIssue } from "@/lib/form-validation";
+import { deriveOperationalControlValues } from "@/lib/operational-control-calculations";
 
 const text = (values: FormInputValues, key: string) => String(values[key] ?? "").trim();
 const numeric = (value: unknown): number | undefined => {
@@ -109,7 +110,7 @@ export function reviewOperationalControlForm(formId: string, values: FormInputVa
     if (text(values, "invoice_vat_amount") && !nonnegative(values["invoice_vat_amount"])) add("match-vat", "ضريبة الفاتورة يجب أن تكون رقمًا غير سالب", "invoice_vat_amount");
     if (text(values, "receipt_coverage") === "استلام مجمع من عدة محاضر" && !text(values, "additional_grn_refs")) add("match-grns", "أدخل مراجع محاضر الاستلام المجمعة", "additional_grn_refs");
     if (numeric(values["invoice_vat_amount"]) && !text(values, "tax_invoice_evidence")) add("match-tax-ref", "أدخل مرجع الفاتورة الضريبية المثبتة للمبلغ", "tax_invoice_evidence", "warning");
-    if (text(values, "match_status") === "مطابقة حسابية مكتملة" && items.some((row) => Math.abs(numeric(row[7]) ?? 0) > 0.000001 || Math.abs(numeric(row[8]) ?? 0) > 0.000001 || (numeric(row[11]) ?? 0) > 0)) add("match-status-conflict", "الحالة «مطابقة مكتملة» مع وجود فروق أو مبالغ معلقة؛ راجع الحالة", "match_status", "warning");
+    if (text(values, "match_status") === "مطابقة حسابية مكتملة" && (\n      (numeric(deriveOperationalControlValues(formId, values)["held_subtotal"]) ?? 0) > 0 ||\n      items.some((row) => {\n        const received = numeric(row[4]), invoiced = numeric(row[5]);\n        const orderPrice = numeric(row[3]), invoicePrice = numeric(row[6]);\n        return received !== undefined && invoiced !== undefined && received !== invoiced ||\n          orderPrice !== undefined && invoicePrice !== undefined && orderPrice !== invoicePrice;\n      })\n    )) add("match-status-conflict", "الحالة «مطابقة مكتملة» مع وجود فروق أو مبالغ معلقة؛ راجع الحالة", "match_status", "warning");
   }
 
   if (formId === "stock-count-adjustment") {
@@ -118,11 +119,11 @@ export function reviewOperationalControlForm(formId: string, values: FormInputVa
     if (!items.length) add("stock-items", "أدخل صنف جرد واحدًا على الأقل", "items");
     duplicates(items, 0, 2, "items", "stock-duplicate");
     items.forEach((row, index) => {
-      if (![0, 1, 2].every((column) => String(row[column] ?? "").trim()) || numeric(row[3]) === undefined || !nonnegative(row[4]) || !nonnegative(row[6])) {
-        add("stock-values:" + index, "أكمل الرمز والوصف والوحدة والكميتين والتكلفة في السطر " + (index + 1) + "؛ الفعلي والتكلفة غير سالبين", "items");
+      if (![0, 1, 2].every((column) => String(row[column] ?? "").trim()) || !nonnegative(row[3]) || !nonnegative(row[4]) || !nonnegative(row[6])) {
+        add("stock-values:" + index, "أكمل الرمز والوصف والوحدة والكميتين والتكلفة في السطر " + (index + 1) + "؛ الكميات والتكلفة غير سالبة", "items");
         return;
       }
-      if ((numeric(row[3]) ?? 0) < 0) add("stock-negative-book:" + index, "الرصيد الدفتري سالب في السطر " + (index + 1) + "؛ راجع الحركات قبل تفسير الفرق", "items", "warning");
+      
       const variance = (numeric(row[4]) ?? 0) - (numeric(row[3]) ?? 0);
       if (Math.abs(variance) > 0.000001 && !String(row[9] ?? "").trim()) add("stock-reason:" + index, "سبب الفرق مطلوب للسطر " + (index + 1) + "؛ فرق الكمية " + variance, "items", "warning");
       if (Math.abs(variance) > 0.000001 && !String(row[10] ?? "").trim()) add("stock-recount:" + index, "لا يوجد مرجع إعادة عد للفرق في السطر " + (index + 1), "items", "warning");
