@@ -18,6 +18,7 @@ const blankEmployee = (): PayrollInput => ({ id: "", name: "", jobTitle: "", dep
 const blankExpense = (): ResidencyExpense => ({ employeeId: "", reference: "", amount: "0", coverageStart: "", coverageEnd: "" });
 const blankAllocation = (): CostAllocation => ({ employeeId: "", department: "", project: "", percent: "100" });
 type State = { month: string; daysInPeriod: string; employees: PayrollInput[]; residencyExpenses: ResidencyExpense[]; allocations: CostAllocation[] };
+type RemovedEmployee = { month: string; index: number; employee: PayrollInput; allocations: CostAllocation[]; expenses: ResidencyExpense[] };
 type Tab = "employees" | "payroll" | "residency" | "allocation" | "summary";
 const initial = (): State => ({ month: new Date().toISOString().slice(0, 7), daysInPeriod: "30", employees: [], residencyExpenses: [], allocations: [] });
 const display = (value: number) => value.toLocaleString("ar-SA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -53,6 +54,51 @@ function PayrollWorkspace() {
   const [data, setData] = useState<State>(initial);
   const [tab, setTab] = useState<Tab>("payroll");
   const [notice, setNotice] = useState("");
+  const [searchEmployee, setSearchEmployee] = useState("");
+  const [draftEmployee, setDraftEmployee] = useState<{ month: string; index: number; employee: PayrollInput } | null>(null);
+  const [removedEmployee, setRemovedEmployee] = useState<RemovedEmployee | null>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const editEmployee = (index: number) => {
+    setDraftEmployee({ month: data.month, index, employee: index < 0 ? blankEmployee() : { ...data.employees[index]! } });
+    setTimeout(() => editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+  };
+  const saveEmployee = () => {
+    if (!draftEmployee || draftEmployee.month !== data.month) return;
+    const employee = { ...draftEmployee.employee, id: draftEmployee.employee.id.trim(), name: draftEmployee.employee.name.trim() };
+    if (!employee.id || !employee.name) { setNotice("أدخل الرقم الوظيفي واسم الموظف قبل الحفظ."); return; }
+    if (data.employees.some((row, index) => index !== draftEmployee.index && row.id.trim() === employee.id)) {
+      setNotice("الرقم الوظيفي موجود بالفعل في مسير هذا الشهر."); return;
+    }
+    const oldId = data.employees[draftEmployee.index]?.id.trim();
+    setData(previous => ({ ...previous,
+      employees: draftEmployee.index < 0 ? [...previous.employees, employee] : previous.employees.map((row, index) => index === draftEmployee.index ? employee : row),
+      allocations: previous.allocations.map(row => oldId && row.employeeId.trim() === oldId ? { ...row, employeeId: employee.id } : row),
+      residencyExpenses: previous.residencyExpenses.map(row => oldId && row.employeeId.trim() === oldId ? { ...row, employeeId: employee.id } : row) }));
+    setDraftEmployee(null); setSearchEmployee("");
+    setNotice("حُفظ بند الموظف في مسير " + data.month + ". يمكنك حفظه كقيمة افتراضية للأشهر القادمة من الزر المخصص.");
+  };
+  const deleteEmployee = (index: number) => {
+    const employee = data.employees[index]; if (!employee) return;
+    const id = employee.id.trim();
+    setRemovedEmployee({ month: data.month, index, employee,
+      allocations: data.allocations.filter(row => row.employeeId.trim() === id),
+      expenses: data.residencyExpenses.filter(row => row.employeeId.trim() === id) });
+    setData(previous => ({ ...previous, employees: previous.employees.filter((_, at) => at !== index),
+      allocations: previous.allocations.filter(row => row.employeeId.trim() !== id),
+      residencyExpenses: previous.residencyExpenses.filter(row => row.employeeId.trim() !== id) }));
+    setDraftEmployee(null); setNotice("حُذف الموظف من مسير هذا الشهر. سجله الافتراضي محفوظ، ويمكنك التراجع عن آخر حذف.");
+  };
+  const undoDelete = () => {
+    if (!removedEmployee || removedEmployee.month !== data.month) return;
+    if (data.employees.some(row => row.id.trim() === removedEmployee.employee.id.trim())) {
+      setNotice("تعذر التراجع لأن الرقم الوظيفي أضيف بالفعل إلى المسير."); return;
+    }
+    setData(previous => { const employees = [...previous.employees];
+      employees.splice(Math.min(removedEmployee.index, employees.length), 0, removedEmployee.employee);
+      return { ...previous, employees, allocations: [...previous.allocations, ...removedEmployee.allocations],
+        residencyExpenses: [...previous.residencyExpenses, ...removedEmployee.expenses] }; });
+    setRemovedEmployee(null); setNotice("استعيد الموظف وتوزيعاته ومصاريف إقامته في مسير الشهر.");
+  };
   const [setupCode, setSetupCode] = useState("");
   const [settingUp, setSettingUp] = useState(false);
   const initializeCompany = async () => {
@@ -94,6 +140,7 @@ function PayrollWorkspace() {
   }, [data, roster, months, loaded]);
   const switchMonth = (month: string) => {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return;
+    setDraftEmployee(null); setRemovedEmployee(null); setSearchEmployee("");
     const archived = { ...months, [data.month]: data };
     setMonths(archived);
     setData(archived[month] ?? prepareMonth(month, roster, data));
@@ -121,6 +168,7 @@ function PayrollWorkspace() {
     });
   const importFile = async (file?: File) => {
     if (!file) return;
+    setDraftEmployee(null); setRemovedEmployee(null); setSearchEmployee("");
     try {
       if (file.name.toLowerCase().endsWith(".xlsx")) {
         const employees = await importPayrollXlsx(file);
@@ -229,20 +277,40 @@ function PayrollWorkspace() {
         <ul>{result.issues.slice(0, 20).map(issue => <li key={issue.code}>{issue.employeeId && `${issue.employeeId}: `}{issue.message}</li>)}</ul>
         {result.issues.length > 20 && <p>هناك تنبيهات إضافية. راجع البيانات والمراكز قبل التصدير.</p>}
       </section>}
-      {tab === "payroll" && <section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>بيانات مسير الرواتب</h2><p>يمكن الاستيراد من ملف FIN-PY-01 أو إضافة الموظفين يدويًا. السلف والتأمينات المخصومة من الموظف لا تخفض مصروف راتبه؛ أثر الغياب غير المدفوع يظهر مستقلاً في تكلفة الشركة.</p></div>
-        <div><button type="button" onClick={saveDefaults}>حفظ موظفي المسير كقيم افتراضية</button>{" "}
-        <button type="button" onClick={() => setData(previous => ({ ...previous, employees: [...previous.employees, blankEmployee()] }))}>+ إضافة موظف</button></div></div>
-        {data.employees.length === 0 && <p className="payroll-empty">ابدأ بإضافة موظف أو استيراد ملف مسير الرواتب.</p>}
-        {data.employees.map((employee, index) => <details className="payroll-person" key={index} open={data.employees.length < 4}>
-          <summary>{employee.name || `موظف جديد ${index + 1}`} <span>{employee.id} · {employee.department || employee.project}</span></summary>
+      {tab === "payroll" && <section className="payroll-panel no-print">
+        <div className="payroll-section-heading"><div><h2>إدارة مسير الرواتب</h2>
+          <p>أضف موظفًا أو عدّل بنوده أو احذفه من مسير الشهر. الحذف والتعديل هنا يخصان الشهر المعروض؛ سجل الموظفين الافتراضي والأشهر السابقة محفوظة.</p></div>
+          <div className="payroll-row-actions"><button type="button" onClick={() => editEmployee(-1)}>+ إضافة موظف للمسير</button>
+            <button type="button" onClick={saveDefaults}>حفظ موظفي المسير كقيم افتراضية</button></div></div>
+        <div className="payroll-list-tools"><label>البحث في موظفي المسير<input type="search" aria-label="البحث في موظفي المسير" value={searchEmployee}
+          placeholder="اسم الموظف أو الرقم الوظيفي أو الإدارة" onChange={event => setSearchEmployee(event.target.value)} /></label>
+          <strong>{data.employees.length} موظفًا في مسير {data.month}</strong>
+          {removedEmployee?.month === data.month && <button type="button" onClick={undoDelete}>تراجع عن آخر حذف</button>}</div>
+        {draftEmployee?.month === data.month && <div className="payroll-employee-editor" ref={editorRef} role="region" aria-label="تحرير بند الموظف">
+          <h3>{draftEmployee.index < 0 ? "إضافة موظف إلى المسير" : "تعديل بيانات الموظف وبنود راتبه"}</h3>
           <div className="payroll-fields">
             {([['id', 'الرقم الوظيفي'], ['name', 'اسم الموظف'], ['jobTitle', 'المسمى الوظيفي'], ['department', 'الإدارة'], ['project', 'المشروع']] as const)
-              .map(([key, label]) => <label key={key}>{label}<input value={employee[key]} onChange={event => updateList("employees", index, { [key]: event.target.value })} /></label>)}
-            {fields.map(([key, label]) => <label key={key}>{label}<input inputMode="decimal" value={employee[key]} onChange={event => updateList("employees", index, { [key]: event.target.value })} /></label>)}
+              .map(([key, label]) => <label key={key}>{label}<input value={draftEmployee.employee[key]}
+                onChange={event => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, [key]: event.target.value } }))} /></label>)}
+            {fields.map(([key, label]) => <label key={key}>{label}<input inputMode="decimal" value={draftEmployee.employee[key]}
+              onChange={event => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, [key]: event.target.value } }))} /></label>)}
           </div>
-          {result.rows.find(row => row.id === employee.id && employee.id) && <p className="payroll-person-total">صافي الراتب: {display(result.rows.find(row => row.id === employee.id)!.net)} ر.س · تكلفة الشركة: {display(result.rows.find(row => row.id === employee.id)!.companyCost)} ر.س</p>}
-          <button type="button" className="payroll-remove" onClick={() => remove("employees", index)}>استبعاد من هذا الشهر</button>
-        </details>)}
+          <div className="payroll-row-actions"><button type="button" onClick={saveEmployee}>حفظ بند الموظف</button>
+            <button type="button" onClick={() => setDraftEmployee(null)}>إلغاء التعديل</button></div>
+        </div>}
+        {data.employees.length === 0 && <p className="payroll-empty">ابدأ بإضافة موظف أو تحميل بيانات الشركة أو استيراد ملف المسير.</p>}
+        {data.employees.length > 0 && !data.employees.some(employee => [employee.id, employee.name, employee.department, employee.project].join(" ").toLocaleLowerCase().includes(searchEmployee.trim().toLocaleLowerCase())) &&
+          <p className="payroll-empty">لا يوجد موظف يطابق البحث.</p>}
+        {data.employees.map((employee, index) => {
+          if (![employee.id, employee.name, employee.department, employee.project].join(" ").toLocaleLowerCase().includes(searchEmployee.trim().toLocaleLowerCase())) return null;
+          const calculated = result.rows.find(row => row.id === employee.id && employee.id);
+          return <article className="payroll-person payroll-person-row" key={index}>
+            <div><h3>{employee.name || `موظف ${index + 1}`}</h3><p>{employee.id} · {employee.department || "إدارة غير محددة"} · {employee.project || "مشروع غير محدد"}</p>
+              {calculated && <p className="payroll-person-total">صافي الراتب: {display(calculated.net)} ر.س · تكلفة الشركة: {display(calculated.companyCost)} ر.س</p>}</div>
+            <div className="payroll-row-actions"><button type="button" aria-label={`تعديل الموظف ${employee.id || index + 1}`} onClick={() => editEmployee(index)}>تعديل</button>
+              <button type="button" className="payroll-remove" aria-label={`حذف الموظف ${employee.id || index + 1} من المسير`} onClick={() => deleteEmployee(index)}>حذف من المسير</button></div>
+          </article>;
+        })}
       </section>}
       {tab === "residency" && <section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>توزيع مصاريف الإقامات</h2>
         <p>أدخل الرسم الفعلي المدفوع ومرجعه وتاريخ بدء وانتهاء تغطيته. يوزع على أيام التغطية؛ يظهر نصيب شهر المسير في تكلفة الموظف.</p></div>
