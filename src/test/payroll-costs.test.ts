@@ -11,7 +11,7 @@ describe("payroll and project costs", () => {
     const result = calculatePayroll(input());
     expect(result.issues).toEqual([]);
     expect(result.rows[0]).toMatchObject({ gross: 4600, absenceDeduction: 150, deductions: 450, net: 4150,
-      employerExtras: 700, companyCost: 5300 });
+      employerExtras: 700, nominalCompanyCost: 5300, companyCost: 5150 });
   });
   it("amortizes a paid residency fee across covered days and balances rounding", () => {
     const expense = { employeeId: "E1", reference: "R1", amount: "100", coverageStart: "2026-11-16", coverageEnd: "2027-01-15" };
@@ -19,7 +19,7 @@ describe("payroll and project costs", () => {
     expect(amounts.reduce<number>((total, value) => total + (value ?? 0), 0)).toBe(100);
     const result = calculatePayroll(input({ residencyExpenses: [expense] }));
     expect(result.rows[0]!.residency).toBe(amounts[0]);
-    expect(result.rows[0]!.companyCost).toBe(5300 + amounts[0]!);
+    expect(result.rows[0]!.companyCost).toBe(5150 + amounts[0]!);
   });
   it("splits center amounts to cents without losing total", () => {
     const allocations = [
@@ -32,7 +32,7 @@ describe("payroll and project costs", () => {
     expect(result.summaries.reduce((total, row) => total + row.companyCost, 0)).toBe(result.rows[0]!.companyCost);
     for (const row of result.summaries) {
       expect(row.net).toBeCloseTo(row.gross - row.deductions, 2);
-      expect(row.companyCost).toBeCloseTo(row.gross + row.employerExtras, 2);
+      expect(row.companyCost).toBeCloseTo(row.gross + row.employerExtras - row.absenceDeduction, 2);
     }
   });
   it("flags incomplete allocation, duplicate fee and negative net", () => {
