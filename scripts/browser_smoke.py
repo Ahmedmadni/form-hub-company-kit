@@ -72,7 +72,7 @@ def main() -> None:
         mobile.on("response", lambda response: bad_responses.append((response.status, response.url)) if response.status >= 400 else None)
         # Brand/workspace navigation and responsive landing-page rendering.
         mobile.goto(BASE, wait_until="domcontentloaded", timeout=45000)
-        mobile.locator(".catalog-overview").wait_for(timeout=20000)
+        mobile.locator(".catalog-overview").first.wait_for(timeout=20000)
         assert mobile.get_by_role("heading", name="كل النماذج. مسار عمل أوضح.").is_visible()
         assert mobile.get_by_role("link", name="ابحث عن نموذج").is_visible()
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
