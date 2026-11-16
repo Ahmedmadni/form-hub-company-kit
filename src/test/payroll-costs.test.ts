@@ -16,10 +16,10 @@ describe("payroll and project costs", () => {
   it("amortizes a paid residency fee across covered days and balances rounding", () => {
     const expense = { employeeId: "E1", reference: "R1", amount: "100", coverageStart: "2026-11-16", coverageEnd: "2027-01-15" };
     const amounts = ["2026-11", "2026-12", "2027-01"].map(month => residencyForMonth(expense, month));
-    expect(amounts.reduce((total, value) => total + (value ?? 0), 0)).toBe(100);
+    expect(amounts.reduce<number>((total, value) => total + (value ?? 0), 0)).toBe(100);
     const result = calculatePayroll(input({ residencyExpenses: [expense] }));
-    expect(result.rows[0].residency).toBe(amounts[0]);
-    expect(result.rows[0].companyCost).toBe(5300 + amounts[0]!);
+    expect(result.rows[0]!.residency).toBe(amounts[0]);
+    expect(result.rows[0]!.companyCost).toBe(5300 + amounts[0]!);
   });
   it("splits center amounts to cents without losing total", () => {
     const allocations = [
@@ -29,7 +29,7 @@ describe("payroll and project costs", () => {
     const result = calculatePayroll(input({ allocations }));
     expect(result.issues).toEqual([]);
     expect(result.summaries).toHaveLength(2);
-    expect(result.summaries.reduce((total, row) => total + row.companyCost, 0)).toBe(result.rows[0].companyCost);
+    expect(result.summaries.reduce((total, row) => total + row.companyCost, 0)).toBe(result.rows[0]!.companyCost);
     for (const row of result.summaries) {
       expect(row.net).toBeCloseTo(row.gross - row.deductions, 2);
       expect(row.companyCost).toBeCloseTo(row.gross + row.employerExtras, 2);
