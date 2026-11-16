@@ -89,6 +89,10 @@ def main() -> None:
             "subcontractor-certificate",
             "project-cost-variance",
             "boq-quantity-survey",
+            "client-interim-certificate",
+            "change-order-evaluation",
+            "supplier-three-way-match",
+            "stock-count-adjustment",
             "equipment-daily-log",
             "leave-request",
             "administrative-decision",
@@ -284,6 +288,22 @@ def main() -> None:
                     document.querySelector('.smart-editor .form-table tbody tr input[data-table-col="3"]')?.value === '200'
                 """, timeout=10000)
                 mobile.screenshot(path=str(OUT / "mobile_credit_note_integrity.png"), full_page=True)
+            if form_id in {"client-interim-certificate", "change-order-evaluation", "supplier-three-way-match", "stock-count-adjustment"}:
+                mobile.locator(".smart-editor details").evaluate_all("(nodes) => nodes.forEach(n => n.open = true)")
+                assert mobile.locator(".smart-editor .form-table").count() >= 1
+                if form_id in {"client-interim-certificate", "supplier-three-way-match"}:
+                    assert mobile.get_by_role("button", name="استيراد مرجع للمقارنة").is_visible()
+                with mobile.expect_download(timeout=60000) as control_pdf:
+                    mobile.get_by_role("button", name="تنزيل PDF لاستكماله إلكترونيًا").click()
+                target = OUT / (form_id + "_draft.pdf")
+                control_pdf.value.save_as(target)
+                assert_a4_pdf(target)
+                with mobile.expect_download(timeout=20000) as control_xlsx:
+                    mobile.get_by_role("button", name="تنزيل Excel للبنود").click()
+                xlsx_target = OUT / (form_id + "_items.xlsx")
+                control_xlsx.value.save_as(xlsx_target)
+                with zipfile.ZipFile(xlsx_target) as workbook:
+                    assert workbook.testzip() is None
             print("PASS mobile", form_id, flush=True)
         desktop = browser.new_page(viewport={"width": 1440, "height": 900}, accept_downloads=True)
         desktop.on("pageerror", lambda err: errors.append(str(err)))
