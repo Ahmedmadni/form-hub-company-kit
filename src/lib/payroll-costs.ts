@@ -64,12 +64,15 @@ export function residencyForMonth(expense: ResidencyExpense, month: string): num
   const months = monthsFrom(start, end);
   if (!months.includes(month)) return 0;
   const totalDays = (end - start) / 86400000 + 1;
-  const allocated = months.map((period) => {
+  let coveredDays = 0, priorCents = 0;
+  for (const period of months) {
     const [first, last] = monthBounds(period)!;
-    return money(fee * ((Math.min(last, end) - Math.max(first, start)) / 86400000 + 1) / totalDays);
-  });
-  const index = months.indexOf(month);
-  return index === months.length - 1 ? money(fee - allocated.slice(0, -1).reduce((sum, value) => sum + value, 0)) : allocated[index];
+    coveredDays += (Math.min(last, end) - Math.max(first, start)) / 86400000 + 1;
+    const cumulativeCents = Math.round(cents(fee) * coveredDays / totalDays);
+    if (period === month) return (cumulativeCents - priorCents) / 100;
+    priorCents = cumulativeCents;
+  }
+  return 0;
 }
 
 const numericKeys = ["basic", "housing", "transport", "otherAllowance", "overtime", "employeeInsurance",
