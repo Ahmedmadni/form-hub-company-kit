@@ -774,6 +774,7 @@ function FormEditor() {
     {referenceFormIds.map(id => id === form.id ? <ProjectReferenceReview key={id} formId={id} values={normalizedValues} onTransfer={(items, references) => {
       setValues(current => ({ ...current, items, item_references: references })); setReviewRequested(false);
     }} /> : null)}
+    {controlReferenceFormIds.map(id => id === form.id ? <ControlReferenceReview key={id} formId={id} values={normalizedValues} /> : null)}
     <nav className="no-print form-section-navigation" aria-label="أقسام النموذج">
       <label htmlFor="form-section-jump">أقسام النموذج</label>
       <select id="form-section-jump" value="" onChange={(event) => {
