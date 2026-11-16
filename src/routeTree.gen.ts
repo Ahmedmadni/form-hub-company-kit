@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as WorkflowsRouteImport } from './routes/workflows'
+import { Route as PayrollRouteImport } from './routes/payroll'
 import { Route as FormsFormIdRouteImport } from './routes/forms.$formId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,6 +24,11 @@ const WorkflowsRoute = WorkflowsRouteImport.update({
   path: '/workflows',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PayrollRoute = PayrollRouteImport.update({
+  id: '/payroll',
+  path: '/payroll',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FormsFormIdRoute = FormsFormIdRouteImport.update({
   id: '/forms/$formId',
   path: '/forms/$formId',
@@ -31,30 +37,34 @@ const FormsFormIdRoute = FormsFormIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/payroll': typeof PayrollRoute
   '/workflows': typeof WorkflowsRoute
   '/forms/$formId': typeof FormsFormIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/payroll': typeof PayrollRoute
   '/workflows': typeof WorkflowsRoute
   '/forms/$formId': typeof FormsFormIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/payroll': typeof PayrollRoute
   '/workflows': typeof WorkflowsRoute
   '/forms/$formId': typeof FormsFormIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/workflows' | '/forms/$formId'
+  fullPaths: '/' | '/payroll' | '/workflows' | '/forms/$formId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/workflows' | '/forms/$formId'
-  id: '__root__' | '/' | '/workflows' | '/forms/$formId'
+  to: '/' | '/payroll' | '/workflows' | '/forms/$formId'
+  id: '__root__' | '/' | '/payroll' | '/workflows' | '/forms/$formId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  PayrollRoute: typeof PayrollRoute
   WorkflowsRoute: typeof WorkflowsRoute
   FormsFormIdRoute: typeof FormsFormIdRoute
 }
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/payroll': {
+      id: '/payroll'
+      path: '/payroll'
+      fullPath: '/payroll'
+      preLoaderRoute: typeof PayrollRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/workflows': {
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  PayrollRoute: PayrollRoute,
   WorkflowsRoute: WorkflowsRoute,
   FormsFormIdRoute: FormsFormIdRoute,
 }
