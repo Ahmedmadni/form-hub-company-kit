@@ -1,0 +1,168 @@
+import type { FormInputValues } from "@/lib/form-calculations";
+
+const rows = (value: unknown): string[][] => Array.isArray(value)
+  ? value.filter((row): row is string[] => Array.isArray(row) && row.some((cell) => String(cell ?? "").trim() !== ""))
+  : [];
+const number = (value: unknown): number | undefined => {
+  const text = String(value ?? "").trim()
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x660))
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x6f0))
+    .replace(/٫/g, ".").replace(/[٬,]/g, "");
+  if (!/^-?\d+(\.\d+)?$/.test(text)) return undefined;
+  const parsed = Number(text);
+  return Number.isFinite(parsed) ? parsed : undefined;
+};
+const money = (value: number) => String(Math.round((value + Number.EPSILON) * 100) / 100);
+const quantity = (value: number) => String(Math.round((value + Number.EPSILON) * 1000) / 1000);
+const validNonnegative = (values: unknown[]): values is string[] => values.every((value) => (number(value) ?? -1) >= 0);
+const sumMoney = (values: number[]) => money(values.reduce((sum, value) => sum + Number(money(value)), 0));
+
+const derivedFields: Record<string, string[]> = {
+  "client-interim-certificate": ["period_gross", "cumulative_gross", "net_period_claim"],
+  "change-order-evaluation": ["proposed_value_impact", "approved_value_impact", "proposed_duration_impact_days", "approved_duration_impact_days"],
+  "supplier-three-way-match": ["invoice_subtotal", "matched_subtotal", "held_subtotal", "invoice_total_with_vat"],
+  "stock-count-adjustment": ["surplus_value_total", "shortage_value_total", "net_count_value_difference"],
+};
+
+const dayNumber = (value: unknown): number | undefined => {
+  const text = String(value ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return undefined;
+  const date = new Date(text + "T00:00:00.000Z");
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== text) return undefined;
+  return date.getTime() / 86_400_000;
+};
+const dateImpact = (result: Record<string, string>, input: FormInputValues, output: string, target: string) => {
+  const before = dayNumber(input["current_completion_date"]);
+  const after = dayNumber(input[target]);
+  if (before !== undefined && after !== undefined) result[output] = String(after - before);
+};
+
+/** Isolated arithmetic for the four newer documents; existing form rules never enter this module. */
+export function deriveOperationalControlValues(formId: string, input: FormInputValues): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (formId === "client-interim-certificate") {
+    const items = rows(input["items"]);
+    if (items.length && items.every((row) => String(row[0] ?? "").trim() && String(row[1] ?? "").trim() &&
+      String(row[2] ?? "").trim() && validNonnegative([row[3], row[4], row[5], row[6]]) &&
+      (number(row[5]) ?? -1) >= (number(row[4]) ?? 0))) {
+      const periodValues = items.map((row) => Number(money(((number(row[5]) ?? 0) - (number(row[4]) ?? 0)) * (number(row[6]) ?? 0))));
+      const cumulativeValues = items.map((row) => Number(money((number(row[5]) ?? 0) * (number(row[6]) ?? 0))));
+      result["period_gross"] = sumMoney(periodValues);
+      result["cumulative_gross"] = sumMoney(cumulativeValues);
+      const deductions = [input["current_deductions"], input["advance_recovery"], input["retention_amount"], input["invoice_vat_amount"]].map(number);
+      if (deductions.every((value) => value !== undefined && value >= 0)) {
+        const [current = 0, advance = 0, retention = 0, vat = 0] = deductions;
+        result["net_period_claim"] = money(Number(result["period_gross"]) - current! - advance! - retention! + vat!);
+      }
+    }
+  }
+  if (formId === "change-order-evaluation") {
+    const proposed = rows(input["proposed_items"]);
+    if (proposed.length && proposed.every((row) => String(row[0] ?? "").trim() && String(row[2] ?? "").trim() &&
+      validNonnegative([row[3], row[4], row[5], row[6]]))) {
+      result["proposed_value_impact"] = sumMoney(proposed.map((row) =>
+        (number(row[5]) ?? 0) * (number(row[6]) ?? 0) - (number(row[3]) ?? 0) * (number(row[4]) ?? 0)));
+    }
+    const approved = rows(input["approved_items"]);
+    if (approved.length && approved.every((row) => String(row[0] ?? "").trim() && String(row[1] ?? "").trim() &&
+      validNonnegative([row[2], row[3], row[4], row[5]]))) {
+      result["approved_value_impact"] = sumMoney(approved.map((row) =>
+        (number(row[4]) ?? 0) * (number(row[5]) ?? 0) - (number(row[2]) ?? 0) * (number(row[3]) ?? 0)));
+    }
+    dateImpact(result, input, "proposed_duration_impact_days", "proposed_completion_date");
+    dateImpact(result, input, "approved_duration_impact_days", "approved_completion_date");
+  }
+  if (formId === "supplier-three-way-match") {
+    const items = rows(input["items"]);
+    if (items.length && items.every((row) => String(row[0] ?? "").trim() && String(row[1] ?? "").trim() &&
+      validNonnegative([row[2], row[3], row[4], row[5], row[6]]))) {
+      const invoiceValues: number[] = [], matchedValues: number[] = [], heldValues: number[] = [];
+      for (const row of items) {
+        const ordered = number(row[2]) ?? 0, orderPrice = number(row[3]) ?? 0;
+        const received = number(row[4]) ?? 0, invoiced = number(row[5]) ?? 0, invoicePrice = number(row[6]) ?? 0;
+        const invoiceValue = Number(money(invoiced * invoicePrice));
+        const matchedValue = Number(money(Math.min(ordered, received, invoiced) * Math.min(orderPrice, invoicePrice)));
+        const heldValue = Number(money(invoiceValue - matchedValue));
+        invoiceValues.push(invoiceValue); matchedValues.push(matchedValue); heldValues.push(heldValue);
+      }
+      result["invoice_subtotal"] = sumMoney(invoiceValues);
+      result["matched_subtotal"] = sumMoney(matchedValues);
+      result["held_subtotal"] = sumMoney(heldValues);
+      const vat = number(input["invoice_vat_amount"]);
+      if (vat !== undefined && vat >= 0) result["invoice_total_with_vat"] = money(Number(result["invoice_subtotal"]) + vat);
+    }
+  }
+  if (formId === "stock-count-adjustment") {
+    const items = rows(input["items"]);
+    if (items.length && items.every((row) => String(row[0] ?? "").trim() && String(row[1] ?? "").trim() &&
+      String(row[2] ?? "").trim() && number(row[3]) !== undefined && (number(row[4]) ?? -1) >= 0 && (number(row[6]) ?? -1) >= 0)) {
+      const surplusValues: number[] = [], shortageValues: number[] = [];
+      for (const row of items) {
+        const variance = (number(row[4]) ?? 0) - (number(row[3]) ?? 0), cost = number(row[6]) ?? 0;
+        surplusValues.push(Number(money(Math.max(variance, 0) * cost)));
+        shortageValues.push(Number(money(Math.max(-variance, 0) * cost)));
+      }
+      result["surplus_value_total"] = sumMoney(surplusValues);
+      result["shortage_value_total"] = sumMoney(shortageValues);
+      result["net_count_value_difference"] = money(Number(result["surplus_value_total"]) - Number(result["shortage_value_total"]));
+    }
+  }
+  return result;
+}
+
+export function operationalControlDerivedFields(formId: string): string[] {
+  return derivedFields[formId] ?? [];
+}
+
+export function operationalControlCalculatedColumns(columns: readonly string[]): number[] {
+  if (columns[0] === "رقم بند BOQ" && columns.includes("قيمة الفترة (ر.س)")) return [7, 8];
+  if (columns.includes("أثر القيمة المقترح (ر.س)")) return [7];
+  if (columns.includes("أثر القيمة المعتمد (ر.س)")) return [6];
+  if (columns.includes("قيمة الفروق المعلقة قبل الضريبة (ر.س)")) return [7, 8, 9, 10, 11];
+  if (columns.includes("قيمة الفائض (ر.س)") && columns.includes("قيمة العجز (ر.س)")) return [5, 7, 8];
+  return [];
+}
+
+/** Return undefined for all legacy tables so their established formulas remain untouched. */
+export function completeOperationalControlRow(columns: readonly string[], row: readonly string[]): string[] | undefined {
+  const derived = operationalControlCalculatedColumns(columns);
+  if (!derived.length) return undefined;
+  const next = [...row];
+  for (const index of derived) next[index] = "";
+  if (columns.includes("قيمة الفترة (ر.س)")) {
+    if (String(row[0] ?? "").trim() && String(row[1] ?? "").trim() && String(row[2] ?? "").trim() &&
+      validNonnegative([row[3], row[4], row[5], row[6]]) && (number(row[5]) ?? -1) >= (number(row[4]) ?? 0)) {
+      next[7] = money(((number(row[5]) ?? 0) - (number(row[4]) ?? 0)) * (number(row[6]) ?? 0));
+      next[8] = money((number(row[5]) ?? 0) * (number(row[6]) ?? 0));
+    }
+  } else if (columns.includes("أثر القيمة المقترح (ر.س)")) {
+    if (String(row[0] ?? "").trim() && String(row[2] ?? "").trim() && validNonnegative([row[3], row[4], row[5], row[6]])) {
+      next[7] = money((number(row[5]) ?? 0) * (number(row[6]) ?? 0) - (number(row[3]) ?? 0) * (number(row[4]) ?? 0));
+    }
+  } else if (columns.includes("أثر القيمة المعتمد (ر.س)")) {
+    if (String(row[0] ?? "").trim() && String(row[1] ?? "").trim() && validNonnegative([row[2], row[3], row[4], row[5]])) {
+      next[6] = money((number(row[4]) ?? 0) * (number(row[5]) ?? 0) - (number(row[2]) ?? 0) * (number(row[3]) ?? 0));
+    }
+  } else if (columns.includes("قيمة الفروق المعلقة قبل الضريبة (ر.س)")) {
+    if (String(row[0] ?? "").trim() && String(row[1] ?? "").trim() && validNonnegative([row[2], row[3], row[4], row[5], row[6]])) {
+      const ordered = number(row[2]) ?? 0, orderPrice = number(row[3]) ?? 0;
+      const received = number(row[4]) ?? 0, invoiced = number(row[5]) ?? 0, invoicePrice = number(row[6]) ?? 0;
+      const invoiceValue = Number(money(invoiced * invoicePrice));
+      const matchedValue = Number(money(Math.min(ordered, received, invoiced) * Math.min(orderPrice, invoicePrice)));
+      next[7] = quantity(invoiced - received);
+      next[8] = money(invoicePrice - orderPrice);
+      next[9] = money(invoiceValue);
+      next[10] = money(matchedValue);
+      next[11] = money(invoiceValue - matchedValue);
+    }
+  } else if (columns.includes("قيمة الفائض (ر.س)")) {
+    if (String(row[0] ?? "").trim() && String(row[1] ?? "").trim() && String(row[2] ?? "").trim() &&
+      number(row[3]) !== undefined && (number(row[4]) ?? -1) >= 0 && (number(row[6]) ?? -1) >= 0) {
+      const variance = (number(row[4]) ?? 0) - (number(row[3]) ?? 0), cost = number(row[6]) ?? 0;
+      next[5] = quantity(variance);
+      next[7] = money(Math.max(variance, 0) * cost);
+      next[8] = money(Math.max(-variance, 0) * cost);
+    }
+  }
+  return next;
+}
