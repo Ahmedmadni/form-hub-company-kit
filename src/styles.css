@@ -1121,3 +1121,15 @@
 .payroll-print-title{display:none}
 @media(max-width:650px){.payroll-head{align-items:start}.payroll-code{font-size:.75rem}.payroll-panel{padding:1rem}.payroll-toolbar>*{flex:1 1 44%}}
 @media print{@page{size:A4 landscape;margin:10mm}.payroll-workspace{max-width:none;padding:0}.payroll-panel{box-shadow:none;border:0;padding:0}.payroll-print-title{display:block;font-size:18px;font-weight:800}.payroll-metrics{grid-template-columns:repeat(5,1fr)}.payroll-summary-section{break-inside:avoid;margin:14px 0}.payroll-table-wrap{overflow:visible}.payroll-table-wrap table{min-width:0;font-size:8px;width:100%}.payroll-table-wrap th,.payroll-table-wrap td{padding:3px;white-space:normal}.payroll-info{font-size:9px}.payroll-workspace button{display:none}}
+
+/* Payroll row management */
+.payroll-row-actions{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
+.payroll-list-tools{display:flex;align-items:end;gap:1rem;flex-wrap:wrap;margin:1rem 0}
+.payroll-list-tools label{display:flex;flex-direction:column;gap:.4rem;flex:1;min-width:180px;font-size:.9rem}
+.payroll-list-tools strong{font-size:.9rem;padding:.65rem 0}
+.payroll-person-row{display:flex;justify-content:space-between;align-items:center;gap:1rem}
+.payroll-person-row h3{font-size:1.05rem;font-weight:700}.payroll-person-row p{font-size:.88rem;line-height:1.8;color:#62605b}
+.payroll-person-row .payroll-person-total{color:#286240}
+.payroll-employee-editor{border:2px solid #c59c42;background:#fffcf4;padding:1.2rem;margin:1rem 0;scroll-margin-top:20px}
+.payroll-employee-editor h3{font-weight:700;font-size:1.15rem}
+@media(max-width:650px){.payroll-person-row{align-items:start;flex-direction:column}.payroll-person-row .payroll-row-actions{width:100%}.payroll-person-row button{flex:1}}
