@@ -41,7 +41,9 @@ export function PayrollCloudGate({ children }: { children: (cloud: PayrollCloud)
   const authenticate = async (signup: boolean) => {
     setBusy(true); setMessage("");
     try {
-      if (signup) { await signUpPayroll(email.trim(), password); setPassword(""); setMessage("أُنشئ طلب الحساب. أكّد بريدك ثم سجل الدخول. الوصول للرواتب يحتاج صلاحية من مسؤول النظام."); }
+      if (signup) { const result = await signUpPayroll(email.trim(), password); setPassword("");
+        if (result === "signed_in") await load();
+        else setMessage("راجع بريدك لإكمال تأكيد الحساب، ثم سجل الدخول. إن لم تصلك رسالة، راجع مسؤول المشروع. الوصول للرواتب يحتاج صلاحية مستقلة."); }
       else { await signInPayroll(email.trim(), password); setPassword(""); await load(); }
     } catch (error) { setMessage(error instanceof Error ? error.message : "تعذر الدخول"); }
     finally { setBusy(false); }
