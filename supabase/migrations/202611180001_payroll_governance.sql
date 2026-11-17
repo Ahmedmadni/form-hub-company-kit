@@ -299,9 +299,19 @@ BEGIN
  RETURN value;
 END; $$;
 
+CREATE OR REPLACE FUNCTION public.get_payroll_audit_change(p_event_id bigint) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE value jsonb;
+BEGIN
+ IF NOT public.has_payroll_access() THEN RAISE EXCEPTION 'payroll_access_denied' USING ERRCODE='42501'; END IF;
+ SELECT changes INTO value FROM public.payroll_audit_events WHERE id=p_event_id;
+ IF value IS NULL THEN RAISE EXCEPTION 'payroll_snapshot_missing'; END IF;
+ RETURN value;
+END; $$;
+
 REVOKE ALL ON FUNCTION public.payroll_valid_day(text),public.payroll_number(text,boolean),public.payroll_reference(jsonb),public.validate_payroll_register(jsonb,text),public.payroll_changes(jsonb,jsonb) FROM anon,authenticated,PUBLIC;
-REVOKE ALL ON FUNCTION public.save_payroll_register(jsonb,bigint),public.get_payroll_governance(),public.set_payroll_period_status(text,boolean,text,bigint),public.get_payroll_close_snapshot(bigint) FROM anon,authenticated,PUBLIC;
-GRANT EXECUTE ON FUNCTION public.save_payroll_register(jsonb,bigint),public.get_payroll_governance(),public.set_payroll_period_status(text,boolean,text,bigint),public.get_payroll_close_snapshot(bigint) TO authenticated;
+REVOKE ALL ON FUNCTION public.save_payroll_register(jsonb,bigint),public.get_payroll_governance(),public.set_payroll_period_status(text,boolean,text,bigint),public.get_payroll_close_snapshot(bigint),public.get_payroll_audit_change(bigint) FROM anon,authenticated,PUBLIC;
+GRANT EXECUTE ON FUNCTION public.save_payroll_register(jsonb,bigint),public.get_payroll_governance(),public.set_payroll_period_status(text,boolean,text,bigint),public.get_payroll_close_snapshot(bigint),public.get_payroll_audit_change(bigint) TO authenticated;
 -- Fail atomically rather than installing incompatible validation over an existing register.
 DO $$ BEGIN PERFORM public.validate_payroll_register(state) FROM public.payroll_store; END; $$;
 NOTIFY pgrst,'reload schema';
