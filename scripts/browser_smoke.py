@@ -84,6 +84,33 @@ def main() -> None:
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
         mobile.screenshot(path=str(OUT / "mobile_professional_catalog.png"), full_page=True)
         print("PASS mobile professional workspace overview", flush=True)
+        # Test-only Supabase HTTP fixtures: no production credentials or HR data.
+        import datetime
+        fixture_month = datetime.date.today().strftime("%Y-%m")
+        cloud_register = {"version": 2, "roster": [], "months": {fixture_month: {"month": fixture_month, "daysInPeriod": "30", "employees": [], "residencyExpenses": [], "allocations": []}}, "lastMonth": fixture_month}
+        cloud_record = {"state": cloud_register, "version": 1}
+        def cloud_http(route):
+            import json
+            if route.request.url.endswith("/rpc/save_payroll_register"):
+                incoming = route.request.post_data_json
+                if incoming["p_expected_version"] != cloud_record["version"]:
+                    route.fulfill(status=409, json={"code": "40001"})
+                    return
+                cloud_record["state"] = incoming["p_state"]
+                cloud_record["version"] += 1
+                route.fulfill(status=200, json=cloud_record["version"])
+            elif "/rest/v1/payroll_store" in route.request.url:
+                route.fulfill(status=200, json=[cloud_record])
+            else:
+                route.fulfill(status=200, json={})
+        mobile.route("**/test-supabase/**", cloud_http)
+        mobile.goto(BASE + "/payroll", wait_until="domcontentloaded", timeout=45000)
+        mobile.get_by_role("heading", name="الدخول إلى بيانات الموظفين والرواتب").wait_for(timeout=20000)
+        assert mobile.get_by_label("رمز تهيئة بيانات الشركة", exact=True).count() == 0
+        mobile.evaluate("""() => localStorage.setItem('form-hub-payroll-auth', JSON.stringify({
+            access_token: 'synthetic-test-token', refresh_token: 'synthetic-refresh', expires_at: Date.now() + 3600000
+        }))""")
+
         # Payroll workspace: import a synthetic FIN-PY-01 XLSX entirely in the browser.
         workbook_bytes = io.BytesIO()
         with zipfile.ZipFile(workbook_bytes, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -126,10 +153,14 @@ def main() -> None:
         assert mobile.get_by_label("تذاكر الطيران لهذا الشهر", exact=True).input_value() == "150"
         mobile.get_by_label("التأمين الطبي لهذا الشهر", exact=True).fill("80")
         mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
-        mobile.wait_for_function("""() => {
-            const saved = JSON.parse(localStorage.getItem('form-hub-payroll-register-v2'));
-            return saved?.lastMonth === '2027-01' && saved.months['2027-01'].employees[0]?.medical === '80';
-        }""")
+        for _ in range(100):
+            saved = cloud_record["state"]
+            if saved["lastMonth"] == "2027-01" and saved["months"]["2027-01"]["employees"][0]["medical"] == "80":
+                break
+            mobile.wait_for_timeout(100)
+        else:
+            raise AssertionError("Edited medical cost not persisted to cloud API")
+
         mobile.reload(wait_until="domcontentloaded")
         mobile.get_by_role("heading", name="مسير الرواتب ومراكز التكلفة").wait_for()
         mobile.wait_for_function("() => document.querySelector('input[aria-label=\"شهر المسير\"]')?.value === '2027-01'")

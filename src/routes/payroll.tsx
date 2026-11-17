@@ -3,12 +3,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AppHeader } from "@/components/Brand";
 import { calculatePayroll, type PayrollInput, type ResidencyExpense, type CostAllocation, type CostSummary } from "@/lib/payroll-costs";
 import { importPayrollXlsx } from "@/lib/payroll-import";
-import { unlockCompanyEmployees } from "@/lib/company-employees";
+import { PayrollCloudGate, type PayrollCloud } from "@/components/PayrollCloudGate";
 import { registerKey, prepareMonth, mergeRoster, parseRegister, type RegisteredEmployee, type PayrollRegister } from "@/lib/payroll-register";
 
 export const Route = createFileRoute("/payroll")({
   head: () => ({ meta: [{ title: "مسير الرواتب وتوزيع التكاليف | الأسطول الآلي" }] }),
-  component: PayrollWorkspace,
+  component: PayrollCloudPage,
 });
 
 const blankEmployee = (): PayrollInput => ({ id: "", name: "", jobTitle: "", department: "", project: "",
@@ -50,8 +50,14 @@ const grouped = (items: CostSummary[], key: "department" | "project"): CostSumma
   return [...map.values()];
 };
 
-function PayrollWorkspace() {
-  const [data, setData] = useState<State>(initial);
+function PayrollCloudPage() {
+  return <PayrollCloudGate>{cloud => <PayrollWorkspace cloud={cloud} />}</PayrollCloudGate>;
+}
+function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
+  const [data, setData] = useState<State>(() => {
+    const empty = initial();
+    return cloud.register.months[cloud.register.lastMonth] ?? prepareMonth(empty.month, cloud.register.roster, empty);
+  });
   const [tab, setTab] = useState<Tab>("payroll");
   const [notice, setNotice] = useState("");
   const [searchEmployee, setSearchEmployee] = useState("");
@@ -75,7 +81,7 @@ function PayrollWorkspace() {
       allocations: previous.allocations.map(row => oldId && row.employeeId.trim() === oldId ? { ...row, employeeId: employee.id } : row),
       residencyExpenses: previous.residencyExpenses.map(row => oldId && row.employeeId.trim() === oldId ? { ...row, employeeId: employee.id } : row) }));
     setDraftEmployee(null); setSearchEmployee("");
-    setNotice("حُفظ بند الموظف في مسير " + data.month + ". يمكنك حفظه كقيمة افتراضية للأشهر القادمة من الزر المخصص.");
+    setNotice("طُبق بند الموظف في مسير " + data.month + ". يمكنك حفظه كقيمة افتراضية للأشهر القادمة من الزر المخصص.");
   };
   const deleteEmployee = (index: number) => {
     const employee = data.employees[index]; if (!employee) return;
@@ -99,45 +105,29 @@ function PayrollWorkspace() {
         residencyExpenses: [...previous.residencyExpenses, ...removedEmployee.expenses] }; });
     setRemovedEmployee(null); setNotice("استعيد الموظف وتوزيعاته ومصاريف إقامته في مسير الشهر.");
   };
-  const [setupCode, setSetupCode] = useState("");
-  const [settingUp, setSettingUp] = useState(false);
-  const initializeCompany = async () => {
-    if (settingUp) return;
-    setSettingUp(true);
-    try {
-      const response = await fetch("/data/company-employees.encrypted.json", { cache: "no-store" });
-      if (!response.ok) throw new Error("تعذر تحميل بيانات الشركة. أعد المحاولة بعد تحديث الصفحة.");
-      const register = await unlockCompanyEmployees(await response.json(), setupCode);
-      const existing = new Set(roster.map(item => item.employee.id.trim()));
-      const merged = [...roster, ...register.roster.filter(item => !existing.has(item.employee.id.trim()))];
-      setRoster(merged);
-      if (data.employees.length === 0) setData(prepareMonth(data.month, merged, data));
-      setLoaded(true); setSetupCode(""); setTab("payroll");
-      setNotice("حُمّلت قائمة النشطين من قاعدة 31 أغسطس 2026: 57 موظفًا. راجع تغيرات التوظيف والرواتب منذ تاريخ المصدر. الإقامات تحتاج مستندات سداد وفترة تغطية قبل إدراجها.");
-    } catch (error) { setNotice(error instanceof Error ? error.message : "تعذر تحميل بيانات الشركة"); }
-    finally { setSettingUp(false); }
-  };
-  const [roster, setRoster] = useState<RegisteredEmployee[]>([]);
-  const [months, setMonths] = useState<Record<string, State>>({});
-  const [loaded, setLoaded] = useState(false);
+  const [roster, setRoster] = useState<RegisteredEmployee[]>(cloud.register.roster);
+  const [months, setMonths] = useState<Record<string, State>>(cloud.register.months);
+  const [saveState, setSaveState] = useState("محفوظ في قاعدة البيانات");
+  const [retrySave, setRetrySave] = useState(0);
+  const savedSignature = useRef(JSON.stringify(cloud.register));
+  const saveSequence = useRef(0);
+  const snapshot = useMemo<PayrollRegister>(() => ({ version: 2, roster, months: { ...months, [data.month]: data }, lastMonth: data.month }), [data, roster, months]);
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(registerKey);
-      if (raw) {
-        const saved = parseRegister(raw);
-        setRoster(saved.roster);
-        setMonths(saved.months);
-        setData(saved.months[saved.lastMonth]!);
-      }
-    } catch { setNotice("تعذر قراءة السجل المحفوظ؛ استورد نسخة JSON سليمة قبل حفظ بيانات جديدة."); return; }
-    setLoaded(true);
-  }, []);
-  useEffect(() => {
-    if (!loaded) return;
-    try {
-      localStorage.setItem(registerKey, JSON.stringify({ version: 2, roster, months: { ...months, [data.month]: data }, lastMonth: data.month }));
-    } catch { setNotice("تعذر الحفظ على الجهاز. حمّل نسخة JSON حتى لا تفقد التعديلات."); }
-  }, [data, roster, months, loaded]);
+    const signature = JSON.stringify(snapshot);
+    if (signature === savedSignature.current) return;
+    const sequence = ++saveSequence.current;
+    setSaveState("تعديلات بانتظار الحفظ");
+    const timer = setTimeout(() => {
+      setSaveState("جارٍ الحفظ في قاعدة البيانات…");
+      void cloud.save(snapshot).then(() => {
+        savedSignature.current = signature;
+        if (saveSequence.current === sequence) setSaveState("محفوظ في قاعدة البيانات");
+      }).catch(error => {
+        if (saveSequence.current === sequence) setSaveState(error instanceof Error ? error.message : "تعذر الحفظ السحابي");
+      });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [snapshot, cloud.save, retrySave]);
   const switchMonth = (month: string) => {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return;
     setDraftEmployee(null); setRemovedEmployee(null); setSearchEmployee("");
@@ -173,7 +163,7 @@ function PayrollWorkspace() {
     try {
       if (file.name.toLowerCase().endsWith(".xlsx")) {
         const employees = await importPayrollXlsx(file);
-        setLoaded(true);
+        
         if (!roster.length) setRoster(mergeRoster([], employees));
         setData(previous => ({ ...previous, employees, allocations: [], residencyExpenses: [] }));
         setNotice(`استوردت ${employees.length} موظفًا. راجع المبالغ ومراكز التكلفة، ثم أضف مصروفات الإقامة الموثقة. لم تُستورد الهوية أو الآيبان أو رسوم الإقامة الشهرية المحسوبة في الملف.`);
@@ -183,7 +173,7 @@ function PayrollWorkspace() {
         const saved: unknown = JSON.parse(text);
         if (saved && typeof saved === "object" && "version" in saved && saved.version === 2) {
           const register = parseRegister(text);
-          setRoster(register.roster); setMonths(register.months); setData(register.months[register.lastMonth]!); setLoaded(true);
+          setRoster(register.roster); setMonths(register.months); setData(register.months[register.lastMonth]!); 
           setNotice("استعيد سجل الموظفين والمسيرات الشهرية."); return;
         }
         if (!saved || typeof saved !== "object" || !("version" in saved) || saved.version !== 1 || !("data" in saved) ||
@@ -200,7 +190,7 @@ function PayrollWorkspace() {
           !imported.residencyExpenses.every(value => hasStringFields(value, Object.keys(blankExpense()))) ||
           !imported.allocations.every(value => hasStringFields(value, Object.keys(blankAllocation()))))
           throw new Error("حقول نسخة الاحتياط غير صالحة");
-        setData(imported); setLoaded(true);
+        setData(imported); 
         if (!roster.length) setRoster(mergeRoster([], imported.employees));
         setNotice("تم استيراد نسخة العمل. راجع التنبيهات قبل تصدير التقارير.");
       } else throw new Error("اختر ملف FIN-PY-01.xlsx أو نسخة JSON من هذا القسم");
@@ -239,18 +229,18 @@ function PayrollWorkspace() {
         <button type="button" onClick={() => download(`FIN-PY-01-backup-${data.month}.json`, "application/json;charset=utf-8",
           JSON.stringify(backup(), null, 2))}>حفظ نسخة السجل والمسيرات JSON</button>
       </div>
-      <p className="payroll-info no-print">تُحفظ قائمة الموظفين والمسيرات تلقائيًا في هذا المتصفح على هذا الجهاز. الأشهر الجديدة تبدأ بالموظفين النشطين وقيمهم الافتراضية، مع تصفير الغياب والسلف والجزاءات والإضافي والخصومات المتغيرة. حمّل نسخة JSON للنسخ الاحتياطي أو الانتقال لجهاز آخر؛ مسح بيانات المتصفح يحذف الحفظ المحلي.</p>
-      {roster.length === 0 && <section className="payroll-panel no-print" aria-label="تهيئة بيانات موظفي الشركة">
-        <div className="payroll-section-heading"><div><h2>تحميل الموظفين النشطين من بيانات الشركة</h2>
-          <p>قائمة مجهزة تضم 57 موظفًا بحالة نشط في قاعدة التكاليف بتاريخ 31 أغسطس 2026. أدخل رمز التهيئة المرسل لك لتحميلها مرة واحدة على هذا الجهاز.</p></div></div>
-        <div className="payroll-toolbar">
-          <label>رمز تهيئة بيانات الشركة<input aria-label="رمز تهيئة بيانات الشركة" type="password" autoComplete="off"
-            value={setupCode} onChange={event => setSetupCode(event.target.value)} /></label>
-          <button type="button" disabled={settingUp || !setupCode.trim()} onClick={() => void initializeCompany()}>
-            {settingUp ? "جارٍ تحميل بيانات الموظفين…" : "تحميل الموظفين النشطين"}</button>
-        </div>
-        <p className="payroll-info">راجع حالة النشاط وقيم الرواتب والطبي والتذاكر قبل اعتماد المسير؛ هذه نسخة من بيانات أغسطس وليست تحديثًا تلقائيًا لحالة الموظفين اليوم.</p>
-      </section>}
+      <p className="payroll-info no-print">قائمة الموظفين والمسيرات محفوظة في قاعدة بيانات النظام للحسابات المخوّلة. يبدأ الشهر الجديد بالنشطين وقيمهم الافتراضية مع تصفير البنود المتغيرة. تابع حالة الحفظ أدناه قبل إغلاق الصفحة. بيانات الموظفين الأولية مصدرها 31 أغسطس 2026 وتحتاج مراجعة التغيرات اللاحقة.</p>
+      <div className="payroll-toolbar no-print"><p role="status" className="payroll-info">{saveState}</p>
+        <button type="button" onClick={() => setRetrySave(value => value + 1)}>إعادة محاولة الحفظ</button>
+        <button type="button" onClick={() => window.location.reload()}>إعادة تحميل البيانات السحابية</button>
+        <button type="button" disabled={saveState !== "محفوظ في قاعدة البيانات"} onClick={cloud.logout}>تسجيل الخروج</button>
+        <button type="button" onClick={() => {
+          const raw = localStorage.getItem(registerKey);
+          if (!raw) { setNotice("لا توجد نسخة محلية سابقة في هذا المتصفح."); return; }
+          download("payroll-previous-local.json", "application/json;charset=utf-8", raw);
+          setNotice("نُزلت النسخة المحلية السابقة. استوردها من زر JSON فقط إذا أردت نقل بياناتها إلى القاعدة، بعد مقارنة الأشهر الحالية.");
+        }}>تنزيل النسخة المحلية السابقة</button>
+      </div>
       {notice && <p className="payroll-notice no-print" role="status">{notice}</p>}
       <nav className="payroll-tabs no-print" aria-label="أقسام مسير الرواتب">
         {([['employees', 'سجل الموظفين'], ['payroll', 'المسير'], ['residency', 'الإقامات'], ['allocation', 'التوزيع'], ['summary', 'الملخصات']] as const).map(([id, label]) =>
