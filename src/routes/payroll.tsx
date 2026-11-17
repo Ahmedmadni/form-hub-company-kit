@@ -354,7 +354,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
               onChange={event => setRoster(previous => previous.map((row, at) => at === index ? { ...row, active: event.target.value === "active" } : row))}>
               <option value="active">نشط</option><option value="inactive">غير نشط</option></select></label>
             <label>الجنسية لتكلفة الإقامة<select aria-label={`الجنسية الافتراضية ${item.employee.id}`} value={item.employee.nationality ?? "unknown"}
-              onChange={event => setRoster(previous => previous.map((row, at) => at === index ? { ...row, employee: { ...row.employee, nationality: event.target.value as PayrollInput["nationality"] } } : row))}>
+              onChange={event => setRoster(previous => previous.map((row, at) => at === index ? { ...row, employee: { ...row.employee, nationality: event.target.value as NonNullable<PayrollInput["nationality"]> } } : row))}>
               <option value="unknown">غير محدد — يحتاج مراجعة</option><option value="saudi">سعودي</option><option value="non-saudi">غير سعودي</option>
             </select></label>
             {fields.slice(10).map(([key, fieldLabel]) => {
@@ -400,7 +400,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
                 {gridColumns.map(column => <td key={column.key} data-payroll-key={column.key} className={columnClass(column)}>
                   {column.calculated ? column.key === "residency" && data.residencyPolicy === "nationality-monthly" && !["saudi", "non-saudi"].includes(shown.nationality ?? "") ? "حدد الجنسية" : calculated ? display(calculated[column.key]) : "—" :
                     column.key === "nationality" ? editing ? <select aria-label="الجنسية" value={shown.nationality ?? "unknown"}
-                      onChange={event => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, nationality: event.target.value as PayrollInput["nationality"] } }))}>
+                      onChange={event => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, nationality: event.target.value as NonNullable<PayrollInput["nationality"]> } }))}>
                       <option value="unknown">غير محدد — يحتاج مراجعة</option><option value="saudi">سعودي</option><option value="non-saudi">غير سعودي</option>
                     </select> : nationalityLabel(shown.nationality) :
                     editing ? <input aria-label={column.label} inputMode={fields.some(([field]) => field === column.key) ? "decimal" : "text"} value={shown[column.key]}
