@@ -277,31 +277,42 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
           placeholder="اسم الموظف أو الرقم الوظيفي أو الإدارة" onChange={event => setSearchEmployee(event.target.value)} /></label>
           <strong>{data.employees.length} موظفًا في مسير {data.month}</strong>
           {removedEmployee?.month === data.month && <button type="button" onClick={undoDelete}>تراجع عن آخر حذف</button>}</div>
-        {draftEmployee?.month === data.month && <div className="payroll-employee-editor" ref={editorRef} role="region" aria-label="تحرير بند الموظف">
-          <h3>{draftEmployee.index < 0 ? "إضافة موظف إلى المسير" : "تعديل بيانات الموظف وبنود راتبه"}</h3>
-          <div className="payroll-fields">
+        <p className="payroll-info">كل موظف في صف أفقي واحد. حرّك الشريط أسفل الجدول لعرض جميع البنود؛ الرقم والاسم وأزرار الإجراءات ثابتة أثناء التمرير. الصف المفتوح للتعديل مسودة حتى تضغط «حفظ بند الموظف».</p>
+        {data.employees.length === 0 && draftEmployee?.index !== -1 && <p className="payroll-empty">ابدأ بإضافة موظف أو استيراد ملف المسير.</p>}
+        <div className="payroll-grid-scroll" role="region" aria-label="جدول مسير الرواتب الأفقي" tabIndex={0} ref={editorRef}>
+          <table className="payroll-grid"><thead><tr>
             {([['id', 'الرقم الوظيفي'], ['name', 'اسم الموظف'], ['jobTitle', 'المسمى الوظيفي'], ['department', 'الإدارة'], ['project', 'المشروع']] as const)
-              .map(([key, label]) => <label key={key}>{label}<input value={draftEmployee.employee[key]}
-                onChange={event => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, [key]: event.target.value } }))} /></label>)}
-            {fields.map(([key, label]) => <label key={key}>{label}<input inputMode="decimal" value={draftEmployee.employee[key]}
-              onChange={event => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, [key]: event.target.value } }))} /></label>)}
-          </div>
-          <div className="payroll-row-actions"><button type="button" onClick={saveEmployee}>حفظ بند الموظف</button>
-            <button type="button" onClick={() => setDraftEmployee(null)}>إلغاء التعديل</button></div>
-        </div>}
-        {data.employees.length === 0 && <p className="payroll-empty">ابدأ بإضافة موظف أو تحميل بيانات الشركة أو استيراد ملف المسير.</p>}
-        {data.employees.length > 0 && !data.employees.some(employee => [employee.id, employee.name, employee.department, employee.project].join(" ").toLocaleLowerCase().includes(searchEmployee.trim().toLocaleLowerCase())) &&
-          <p className="payroll-empty">لا يوجد موظف يطابق البحث.</p>}
-        {data.employees.map((employee, index) => {
-          if (![employee.id, employee.name, employee.department, employee.project].join(" ").toLocaleLowerCase().includes(searchEmployee.trim().toLocaleLowerCase())) return null;
-          const calculated = result.rows.find(row => row.id === employee.id && employee.id);
-          return <article className="payroll-person payroll-person-row" key={index}>
-            <div><h3>{employee.name || `موظف ${index + 1}`}</h3><p>{employee.id} · {employee.department || "إدارة غير محددة"} · {employee.project || "مشروع غير محدد"}</p>
-              {calculated && <p className="payroll-person-total">صافي الراتب: {display(calculated.net)} ر.س · تكلفة الشركة: {display(calculated.companyCost)} ر.س</p>}</div>
-            <div className="payroll-row-actions"><button type="button" aria-label={`تعديل الموظف ${employee.id || index + 1}`} onClick={() => editEmployee(index)}>تعديل</button>
-              <button type="button" className="payroll-remove" aria-label={`حذف الموظف ${employee.id || index + 1} من المسير`} onClick={() => deleteEmployee(index)}>حذف من المسير</button></div>
-          </article>;
-        })}
+              .map(([key, label]) => <th key={key} scope="col" className={key === "id" ? "payroll-sticky-id" : key === "name" ? "payroll-sticky-name" : ""}>{label}</th>)}
+            {fields.map(([key, label]) => <th key={key} scope="col">{label}</th>)}
+            {["إجمالي الاستحقاقات", "خصم الغياب", "إجمالي الخصومات", "صافي الراتب", "الإقامة للفترة", "تكاليف ومخصصات إضافية", "التكلفة الاسمية", "التكلفة بعد الغياب"].map(label => <th key={label} scope="col">{label}</th>)}
+            <th scope="col" className="payroll-sticky-actions">الإجراءات</th>
+          </tr></thead><tbody>
+            {[...data.employees.map((employee, index) => ({ employee, index })), ...(draftEmployee?.month === data.month && draftEmployee.index === -1 ? [{ employee: draftEmployee.employee, index: -1 }] : [])].map(({ employee, index }) => {
+              const editing = draftEmployee?.month === data.month && draftEmployee.index === index;
+              if (!editing && ![employee.id, employee.name, employee.department, employee.project].join(" ").toLocaleLowerCase().includes(searchEmployee.trim().toLocaleLowerCase())) return null;
+              const shown = editing ? draftEmployee.employee : employee;
+              const calculated = editing ? calculatePayroll({ ...data, employees: [shown], allocations: [],
+                residencyExpenses: data.residencyExpenses.filter(row => row.employeeId.trim() === employee.id.trim()).map(row => ({ ...row, employeeId: shown.id.trim() })) }).rows[0]
+                : result.rows.find(row => row.id === employee.id && employee.id);
+              return <tr className={`payroll-grid-row ${editing ? "is-editing" : ""}`} key={index}>
+                {([['id', 'الرقم الوظيفي'], ['name', 'اسم الموظف'], ['jobTitle', 'المسمى الوظيفي'], ['department', 'الإدارة'], ['project', 'المشروع'], ...fields] as const).map(([key, label]) =>
+                  <td key={key} className={key === "id" ? "payroll-sticky-id" : key === "name" ? "payroll-sticky-name" : ""}>
+                    {editing ? <input aria-label={label} inputMode={fields.some(([field]) => field === key) ? "decimal" : "text"} value={shown[key]}
+                      onChange={event => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, [key]: event.target.value } }))} />
+                      : <span>{shown[key] || "—"}</span>}
+                  </td>)}
+                {(["gross", "absenceDeduction", "deductions", "net", "residency", "employerExtras", "nominalCompanyCost", "companyCost"] as const).map(key =>
+                  <td className="payroll-calculated-cell" key={key}>{calculated ? display(calculated[key]) : "—"}</td>)}
+                <td className="payroll-sticky-actions"><div className="payroll-row-actions">
+                  {editing ? <><button type="button" onClick={saveEmployee}>حفظ بند الموظف</button>
+                    <button type="button" onClick={() => setDraftEmployee(null)}>إلغاء التعديل</button></> :
+                    <><button type="button" aria-label={`تعديل الموظف ${employee.id || index + 1}`} onClick={() => editEmployee(index)}>تعديل</button>
+                      <button type="button" className="payroll-remove" aria-label={`حذف الموظف ${employee.id || index + 1} من المسير`} onClick={() => deleteEmployee(index)}>حذف</button></>}
+                </div></td>
+              </tr>;
+            })}
+          </tbody></table>
+        </div>
       </section>}
       {tab === "residency" && <section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>توزيع مصاريف الإقامات</h2>
         <p>أدخل الرسم الفعلي المدفوع ومرجعه وتاريخ بدء وانتهاء تغطيته. يوزع على أيام التغطية؛ يظهر نصيب شهر المسير في تكلفة الموظف.</p></div>
