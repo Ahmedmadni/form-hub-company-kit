@@ -1,3 +1,4 @@
+import { parsePayrollGovernance } from "./payroll-governance";
 import { parseRegister, type PayrollRegister } from "./payroll-register";
 const endpoint = (import.meta.env["VITE_SUPABASE_URL"] ?? "").replace(/\/$/, "");
 const publicKey = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ?? import.meta.env["VITE_SUPABASE_ANON_KEY"] ?? "";
@@ -89,6 +90,7 @@ async function ensureSession() {
   }
   return session!;
 }
+export class PayrollRequestError extends Error { constructor(message: string, readonly code: string) { super(message); } }
 export async function payrollRequest(path: string, body?: unknown): Promise<unknown> {
   const current = await ensureSession();
   const response = await fetch(endpoint + path, { method: body === undefined ? "GET" : "POST",
@@ -99,7 +101,23 @@ export async function payrollRequest(path: string, body?: unknown): Promise<unkn
     const code = value && typeof value === "object" && "code" in value ? String(value.code) : "";
     if (code === "40001") throw new Error("تعارض حفظ: توجد نسخة أحدث على جهاز آخر. نزّل نسخة JSON لتعديلاتك ثم أعد تحميل البيانات السحابية.");
     if (response.status === 401) { clearPayrollSession(); throw new Error("انتهت جلسة الدخول؛ سجل الدخول مجددًا"); }
-    throw new Error(response.status === 403 ? "الحساب غير مخوّل لإدارة الرواتب" : "تعذر الحفظ أو التحميل من قاعدة البيانات. لم تُحفظ التعديلات سحابيًا.");
+    const detail = value && typeof value === "object" && "message" in value ? String(value.message) : "";
+    const messages: Record<string, string> = {
+      payroll_period_locked: "المسير مقفل على الخادم. أعد تحميل الحالة، ثم أعد فتح الشهر بسبب موثق قبل تعديله.",
+      payroll_receipt_history: "لا يمكن حذف سند سداد سابق أو تغيير أصله؛ استخدم إلغاء السند بسبب موثق.",
+      payroll_advance_history: "بيانات أصل السلفة مرتبطة بحركات سابقة ولا يمكن استبدالها.",
+      payroll_advance_overpaid: "إجمالي السداد والأقساط يتجاوز رصيد السلفة.",
+      payroll_invalid_advance: "راجع سجل السلف والسداد والأقساط؛ رفض الخادم بيانات الربط أو المبالغ.",
+      payroll_invalid_state: "رفض الخادم بنية بيانات المسير. راجع الملف المستورد.",
+      payroll_requires_complete: "أكمل مراجعة المسير قبل الإقفال: الموظفون والمبالغ والغياب والجنسيات ونسب التوزيع ومراجع الإقامة.",
+      payroll_reason_required: "أدخل سببًا من 3 إلى 200 حرف دون أسطر جديدة.",
+      payroll_period_state_changed: "تغيرت حالة الشهر؛ أعد تحميل بيانات الإقفال.",
+      payroll_snapshot_missing: "نسخة الإقفال المطلوبة غير متاحة.",
+      payroll_month_missing: "احفظ مسير الشهر قبل تغيير حالته.",
+    };
+    const translated = messages[detail.split(":")[0] ?? ""];
+    if (translated) throw new PayrollRequestError(translated, code);
+    throw new PayrollRequestError(response.status === 403 ? "الحساب غير مخوّل لإدارة الرواتب" : "تعذر الحفظ أو التحميل من قاعدة البيانات. لم تُحفظ التعديلات سحابيًا.", code);
   }
   return value;
 }
@@ -167,4 +185,30 @@ export function completeMicrosoftSignIn(): Promise<boolean> {
     } catch { throw new Error("لم يكتمل الدخول عبر Microsoft. ابدأ تسجيل الدخول مرة أخرى من هذه الصفحة."); }
   })();
   return callbackWork;
+}
+
+export async function loadCloudPayrollGovernance() {
+  try { return parsePayrollGovernance(await payrollRequest("/rest/v1/rpc/get_payroll_governance", {})); }
+  catch (error) {
+    if (error instanceof PayrollRequestError && error.code === "PGRST202") return null;
+    throw error;
+  }
+}
+export async function setCloudPayrollPeriod(month: string, close: boolean, reason: string, version: number) {
+  const value = await payrollRequest("/rest/v1/rpc/set_payroll_period_status", { p_month: month, p_close: close, p_reason: reason.trim(), p_expected_version: version });
+  if (!value || typeof value !== "object" || !("version" in value) || !Number.isSafeInteger(value.version) || typeof value.version !== "number" || value.version < 1 || !("governance" in value))
+    throw new Error("لم يصل تأكيد صحيح لحالة الشهر؛ أعد تحميل البيانات قبل المتابعة.");
+  const governance = parsePayrollGovernance(value.governance);
+  if (governance.version !== value.version) throw new Error("لم تتطابق نسخة حالة الشهر؛ أعد تحميل البيانات.");
+  return { version: value.version, governance };
+}
+export async function loadCloudPayrollCloseSnapshot(id: number) {
+  const value = await payrollRequest("/rest/v1/rpc/get_payroll_close_snapshot", { p_event_id: id });
+  if (!value || typeof value !== "object" || !("register" in value)) throw new Error("نسخة الإقفال غير صالحة");
+  return parseRegister(JSON.stringify(value.register));
+}
+export async function loadCloudPayrollAuditDetails(id: number) {
+  const value = await payrollRequest("/rest/v1/rpc/get_payroll_audit_change", { p_event_id: id });
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("تفاصيل التعديل غير صالحة");
+  return value as Record<string, unknown>;
 }

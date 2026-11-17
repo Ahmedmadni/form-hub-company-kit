@@ -128,7 +128,7 @@ function Index() {
           <span className="catalog-overview-kicker"><ShieldCheck size={15} aria-hidden="true" /> مساحة عمل مستندات الشركة</span>
           <h2 id="workspace-overview">كل النماذج.<br /><span>مسار عمل أوضح.</span></h2>
           <p>اختر النموذج المناسب، املأ بياناته بسهولة، وراجع ورقة A4 قبل تنزيلها أو طباعتها.
-            لا يتطلب النظام تسجيل دخول أو نقل المستندات بين الموظفين.</p>
+            قسم النماذج لا يتطلب تسجيل دخول أو نقل المستندات بين الموظفين. سجلات الموظفين والرواتب متاحة للحسابات المخولة فقط.</p>
           <a className="catalog-overview-action" href="#catalog-search"><Search size={17} aria-hidden="true" /> ابحث عن نموذج</a>
         </div>
         <div className="catalog-overview-steps" aria-label="طريقة الاستخدام">

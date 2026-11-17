@@ -88,16 +88,69 @@ def main() -> None:
         import datetime
         fixture_month = datetime.date.today().strftime("%Y-%m")
         cloud_register = {"version": 2, "roster": [], "months": {fixture_month: {"month": fixture_month, "daysInPeriod": "30", "employees": [], "residencyExpenses": [], "allocations": []}}, "lastMonth": fixture_month}
+        import copy
         cloud_record = {"state": cloud_register, "version": 1}
+        period_controls = {}
+        audit_events = []
+        audit_changes = {}
+        close_snapshots = {}
+        def governance():
+            return {"version": cloud_record["version"], "controls": [{key: value for key, value in row.items() if key != "snapshot"} for row in period_controls.values()], "events": list(reversed(audit_events[-50:]))}
+        def emit_event(action, month=None, reason="", changes=None, snapshot=None):
+            event_id = len(audit_events) + 1
+            audit_events.append({"id": event_id, "created_at": "2027-01-18T12:00:00Z", "actor_email": "tester@example.test", "action": action, "month": month, "version": cloud_record["version"], "reason": reason, "months": list((changes or {}).get("months", {}).keys()), "sections": [key for key in (changes or {}) if key != "months"]})
+            audit_changes[event_id] = copy.deepcopy(changes or {})
+            if snapshot is not None:
+                close_snapshots[event_id] = copy.deepcopy(snapshot)
         def cloud_http(route):
             import json
-            if route.request.url.endswith("/rpc/save_payroll_register"):
+            if route.request.url.endswith("/rpc/get_payroll_governance"):
+                route.fulfill(status=200, json=governance())
+            elif route.request.url.endswith("/rpc/set_payroll_period_status"):
                 incoming = route.request.post_data_json
                 if incoming["p_expected_version"] != cloud_record["version"]:
                     route.fulfill(status=409, json={"code": "40001"})
                     return
-                cloud_record["state"] = incoming["p_state"]
+                period = incoming["p_month"]
+                if len(incoming["p_reason"].strip()) < 3:
+                    route.fulfill(status=400, json={"code": "P0001", "message": "payroll_reason_required"})
+                    return
+                previous = period_controls.get(period, {"status": "draft", "revision": 0})
+                closed = incoming["p_close"]
+                if (closed and previous["status"] == "closed") or (not closed and previous["status"] == "draft"):
+                    route.fulfill(status=400, json={"code": "P0001", "message": "payroll_period_state_changed"})
+                    return
+                period_controls[period] = {"month": period, "status": "closed" if closed else "draft", "revision": previous["revision"] + (1 if closed else 0), "changed_at": "2027-01-18T12:00:00Z", "reason": incoming["p_reason"], "snapshot": copy.deepcopy(cloud_record["state"]["months"][period]) if closed else None}
                 cloud_record["version"] += 1
+                emit_event("close" if closed else "reopen", period, incoming["p_reason"], snapshot=cloud_record["state"] if closed else None)
+                route.fulfill(status=200, json={"version": cloud_record["version"], "governance": governance()})
+            elif route.request.url.endswith("/rpc/get_payroll_close_snapshot"):
+                event_id = route.request.post_data_json["p_event_id"]
+                route.fulfill(status=200, json={"register": close_snapshots[event_id]})
+            elif route.request.url.endswith("/rpc/get_payroll_audit_change"):
+                route.fulfill(status=200, json=audit_changes[route.request.post_data_json["p_event_id"]])
+            elif route.request.url.endswith("/rpc/save_payroll_register"):
+                incoming = route.request.post_data_json
+                if incoming["p_expected_version"] != cloud_record["version"]:
+                    route.fulfill(status=409, json={"code": "40001"})
+                    return
+                for period, control in period_controls.items():
+                    if control["status"] == "closed" and incoming["p_state"]["months"].get(period) != control["snapshot"]:
+                        route.fulfill(status=400, json={"code": "P0001", "message": "payroll_period_locked:" + period})
+                        return
+                old = cloud_record["state"]
+                new = incoming["p_state"]
+                changes = {}
+                for period in set(old["months"]) | set(new["months"]):
+                    if old["months"].get(period) != new["months"].get(period):
+                        changes.setdefault("months", {})[period] = {"before": old["months"].get(period), "after": new["months"].get(period)}
+                for key in ["roster", "departments", "advances", "advancePayments"]:
+                    if old.get(key) != new.get(key):
+                        changes[key] = {"before": old.get(key), "after": new.get(key)}
+                cloud_record["state"] = copy.deepcopy(new)
+                cloud_record["version"] += 1
+                if changes:
+                    emit_event("save", changes=changes)
                 route.fulfill(status=200, json=cloud_record["version"])
             elif "/rest/v1/payroll_store" in route.request.url:
                 route.fulfill(status=200, json=[cloud_record])
@@ -439,6 +492,63 @@ def main() -> None:
         assert mobile.get_by_label("أيام الغياب TEST-01", exact=True).input_value() == "2"
         assert mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"] [data-payroll-key="managedAdvances"]').inner_text() == "300.00"
         print("PASS protected advance ledger, idempotent monthly posting, reversal, cash repayment, CSV, preserved ledger and automatic absence deductions", flush=True)
+        # Period closure is read-only in both workspaces; the server rejects bypass attempts.
+        mobile.get_by_label("سبب إقفال المسير أو إعادة فتحه", exact=True).fill("إقفال بعد المراجعة")
+        mobile.get_by_role("button", name="إقفال مسير الشهر", exact=True).click()
+        mobile.get_by_text("أُقفل الشهر وحُفظت نسخته على الخادم.", exact=True).wait_for()
+        assert mobile.locator("[data-period-status]").inner_text() == "مقفل"
+        assert not mobile.get_by_label("أيام الغياب TEST-01", exact=True).is_enabled()
+        assert not mobile.get_by_label("أيام احتساب الغياب", exact=True).is_enabled()
+        assert not mobile.get_by_role("button", name="استيراد Excel / JSON", exact=True).is_enabled()
+        first_close_id = next(event["id"] for event in audit_events if event["action"] == "close")
+        tampered = copy.deepcopy(cloud_record["state"])
+        tampered["months"]["2027-01"]["employees"][0]["absenceDays"] = "9"
+        blocked = mobile.evaluate("""async payload => {
+            const response = await fetch('/test-supabase/rest/v1/rpc/save_payroll_register', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+            return {status:response.status, value:await response.json()};
+        }""", {"p_state": tampered, "p_expected_version": cloud_record["version"]})
+        assert blocked["status"] == 400 and "payroll_period_locked" in blocked["value"]["message"]
+        assert cloud_record["state"]["months"]["2027-01"]["employees"][0]["absenceDays"] == "2"
+        mobile.get_by_role("link", name="إدارة السلف", exact=True).click()
+        mobile.get_by_role("heading", name="إدارة السلف", exact=True).wait_for()
+        assert not mobile.get_by_role("button", name="إلغاء ربط أقساط الشهر", exact=True).is_enabled()
+        mobile.get_by_text("المسير المحدد مقفل.", exact=False).wait_for()
+        mobile.get_by_role("link", name="عرض مسير الرواتب", exact=True).click()
+        mobile.get_by_role("heading", name="مسير الرواتب ومراكز التكلفة").wait_for()
+        assert mobile.locator("[data-period-status]").inner_text() == "مقفل"
+        mobile.get_by_text("سجل التعديلات والإقفالات", exact=True).click()
+        with mobile.expect_download(timeout=15000) as closure_download:
+            mobile.get_by_label("تنزيل نسخة الإقفال " + str(first_close_id), exact=True).click()
+        closure_path = OUT / "payroll_closure_synthetic.json"
+        closure_download.value.save_as(closure_path)
+        saved_closure = __import__("json").loads(closure_path.read_text())
+        assert saved_closure["months"]["2027-01"]["employees"][0]["absenceDays"] == "2"
+        absence_change_id = next(event["id"] for event in audit_events if "2027-01" in audit_changes[event["id"]].get("months", {}) and audit_changes[event["id"]]["months"]["2027-01"]["before"] and audit_changes[event["id"]]["months"]["2027-01"]["before"]["employees"] and audit_changes[event["id"]]["months"]["2027-01"]["before"]["employees"][0]["absenceDays"] == "0" and audit_changes[event["id"]]["months"]["2027-01"]["after"] and audit_changes[event["id"]]["months"]["2027-01"]["after"]["employees"] and audit_changes[event["id"]]["months"]["2027-01"]["after"]["employees"][0]["absenceDays"] == "2")
+        with mobile.expect_download(timeout=15000) as changes_download:
+            mobile.get_by_label("تصدير تفاصيل التعديل " + str(absence_change_id), exact=True).click()
+        changes_path = OUT / "payroll_audit_synthetic.csv"
+        changes_download.value.save_as(changes_path)
+        with changes_path.open(encoding="utf-8-sig", newline="") as handle:
+            changed_fields = list(csv_reader.DictReader(handle))
+        assert any("أيام الغياب" in row["الحقل"] and row["القيمة السابقة"] == "0" and row["القيمة اللاحقة"] == "2" for row in changed_fields)
+        mobile.get_by_label("سبب إقفال المسير أو إعادة فتحه", exact=True).fill("تصحيح بيانات تجريبي")
+        mobile.get_by_role("button", name="إعادة فتح المسير", exact=True).click()
+        mobile.get_by_text("أُعيد فتح الشهر وسُجل السبب.", exact=False).wait_for()
+        assert mobile.get_by_label("أيام الغياب TEST-01", exact=True).is_enabled()
+        mobile.get_by_label("أيام الغياب TEST-01", exact=True).fill("1")
+        mobile.get_by_label("سبب إقفال المسير أو إعادة فتحه", exact=True).fill("إقفال النسخة المصححة")
+        mobile.get_by_role("button", name="إقفال مسير الشهر", exact=True).click()
+        mobile.get_by_text("أُقفل الشهر وحُفظت نسخته على الخادم.", exact=True).wait_for()
+        assert period_controls["2027-01"]["revision"] == 2
+        assert close_snapshots[first_close_id]["months"]["2027-01"]["employees"][0]["absenceDays"] == "2"
+        assert cloud_record["state"]["months"]["2027-01"]["employees"][0]["absenceDays"] == "1"
+        mobile.screenshot(path=str(OUT / "mobile_payroll_period_closed.png"), full_page=True)
+        mobile.set_viewport_size({"width": 1440, "height": 1000})
+        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
+        mobile.screenshot(path=str(OUT / "desktop_payroll_period_closed.png"), full_page=True)
+        mobile.set_viewport_size({"width": 390, "height": 844})
+        print("PASS period closure/reopen, versioned snapshots, direct bypass rejection, read-only loan links and before/after audit CSV", flush=True)
+
         mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
         mobile.get_by_label("حالة TEST-01", exact=True).select_option("inactive")
         mobile.get_by_label("شهر المسير", exact=True).fill("2027-02")

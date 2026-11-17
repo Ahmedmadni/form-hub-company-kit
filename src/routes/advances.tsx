@@ -1,3 +1,4 @@
+import { payrollPeriodClosed } from "@/lib/payroll-governance";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { AppHeader } from "@/components/Brand";
@@ -31,6 +32,7 @@ function AdvancesWorkspace({ cloud }: { cloud: PayrollCloud }) {
   const [cancellation, setCancellation] = useState<{ id: string; date: string; reason: string } | null>(null);
   const [statementId, setStatementId] = useState("");
   const [month, setMonth] = useState(register.lastMonth);
+  const closedMonth = payrollPeriodClosed(cloud.governance, month);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -115,6 +117,7 @@ function AdvancesWorkspace({ cloud }: { cloud: PayrollCloud }) {
       <p className="payroll-info">المتبقي محسوب من جميع الحركات المسجلة. بعد وجود حركة على السلفة يمكن تعديل قسطها أو إيقافه، مع الاحتفاظ ببيانات أصل السلفة.</p>
     </section>
     <section className="payroll-panel no-print"><h2>ربط أقساط السلف بمسير الشهر</h2>
+      {closedMonth && <p className="payroll-info" role="status">المسير المحدد مقفل. راجعه أو أعد فتحه بسبب موثق من صفحة الرواتب قبل تغيير أقساطه.</p>}
       <div className="payroll-toolbar"><label>شهر الأقساط<select aria-label="شهر أقساط السلف" value={month} onChange={event => { setMonth(event.target.value); setManualReviewed(false); }}>
         {Object.keys(register.months).sort().reverse().map(period => <option key={period} value={period}>{period}</option>)}</select></label></div>
       <p className="payroll-info">التطبيق يضيف الأقساط إلى المسير المحدد ويحدّث الرصيد الدفتري. إعادة التطبيق تحفظ القسط المسجل مرة واحدة لكل سلفة وشهر. القسط الأخير يُخفض إلى الرصيد المتبقي.</p>
@@ -122,9 +125,9 @@ function AdvancesWorkspace({ cloud }: { cloud: PayrollCloud }) {
       <div className="payroll-table-wrap advances-table"><table><thead><tr><th>مرجع السلفة</th><th>الموظف</th><th>القسط الجديد</th><th>المطبّق بالفعل</th><th>الملاحظة</th></tr></thead><tbody>
         {plan.map(row => <tr key={row.advance.id}><td>{row.advance.reference}</td><td>{employeeName(row.advance.employeeId)}</td><td>{money(row.amount)}</td><td>{money(row.applied)}</td><td>{row.reason || "جاهز للتطبيق"}</td></tr>)}
       </tbody></table></div>
-      <div className="payroll-row-actions"><button type="button" disabled={busy || !pending.length || hasManual && !manualReviewed}
+      <div className="payroll-row-actions"><button type="button" disabled={busy || closedMonth || !pending.length || hasManual && !manualReviewed}
         onClick={() => void commit(current => applyAdvanceMonth(current, month, manualReviewed), "طُبقت أقساط السلف على المسير مرة واحدة. راجع صافي الرواتب.").then(saved => { if (saved) setManualReviewed(false); })}>تطبيق أقساط الشهر</button>
-        <button type="button" disabled={busy || !(register.months[month]?.advanceDeductions?.length)}
+        <button type="button" disabled={busy || closedMonth || !(register.months[month]?.advanceDeductions?.length)}
           onClick={() => void commit(current => removeAdvanceMonth(current, month), "أُلغي ربط أقساط الشهر وأُعيد احتساب الأرصدة وصافي الرواتب.")}>إلغاء ربط أقساط الشهر</button>
         <Link to="/payroll" aria-disabled={busy} onClick={event => { if (busy) event.preventDefault(); }}>عرض مسير الرواتب</Link></div>
     </section>
