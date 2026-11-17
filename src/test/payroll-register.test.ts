@@ -55,3 +55,14 @@ describe("nationality import and payroll history", () => {
   expect(() => parseRegister(JSON.stringify({ ...value, months: { "2026-10": { ...previous, residencyPolicy: "guessed" } } }))).toThrow();
  });
 });
+
+describe("saved payroll department choices", () => {
+ it("round-trips unused choices and still accepts backups without a catalog", () => {
+  const value = { version: 2, departments: ["قسم بلا موظفين"], roster: [{ active: true, employee }], months: { "2026-10": previous }, lastMonth: "2026-10" };
+  expect(parseRegister(JSON.stringify(value)).departments).toEqual(["قسم بلا موظفين"]);
+  const { departments: omitted, ...legacy } = value;
+  expect(omitted).toHaveLength(1);
+  expect(parseRegister(JSON.stringify(legacy)).departments).toBeUndefined();
+  expect(() => parseRegister(JSON.stringify({ ...value, departments: ["المالية", " المالية "] }))).toThrow("قائمة الإدارات");
+ });
+});

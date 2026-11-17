@@ -185,7 +185,10 @@ def main() -> None:
         mobile.get_by_role("button", name="+ إضافة موظف للمسير", exact=True).click()
         mobile.get_by_label("الرقم الوظيفي", exact=True).fill("TEST-02")
         mobile.get_by_label("اسم الموظف", exact=True).fill("موظف إضافي تجريبي")
-        mobile.get_by_label("الإدارة", exact=True).fill("المالية")
+        assert mobile.get_by_label("الإدارة / القسم", exact=True).evaluate("(node) => node.tagName") == "SELECT"
+        mobile.get_by_role("button", name="إضافة إدارة أو قسم — الإدارة / القسم", exact=True).click()
+        mobile.get_by_label("اسم إدارة أو قسم جديد — الإدارة / القسم", exact=True).fill("المالية")
+        mobile.get_by_role("button", name="اختيار الإدارة أو القسم الجديد — الإدارة / القسم", exact=True).click()
         mobile.get_by_label("الأساسي", exact=True).fill("2000")
         mobile.get_by_label("الجنسية", exact=True).select_option("saudi")
         mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
@@ -291,6 +294,47 @@ def main() -> None:
         mobile.screenshot(path=str(OUT / "desktop_payroll_cost_details.png"), full_page=True)
         mobile.set_viewport_size({"width": 390, "height": 844})
         print("PASS distinct shaded monthly cost details, residency share, company vs employee insurance and CSV reconciliation", flush=True)
+        # Department choices are shared by monthly drafts, defaults and cost allocations.
+        mobile.get_by_role("button", name="تعديل الموظف TEST-02", exact=True).click()
+        department = mobile.get_by_label("الإدارة / القسم", exact=True)
+        assert department.input_value() == "المالية"
+        assert "التشغيل" in department.locator("option").all_text_contents()
+        department.select_option("التشغيل")
+        mobile.get_by_role("button", name="إلغاء التعديل", exact=True).click()
+        mobile.get_by_role("button", name="تعديل الموظف TEST-02", exact=True).click()
+        assert mobile.get_by_label("الإدارة / القسم", exact=True).input_value() == "المالية"
+        mobile.get_by_role("button", name="إضافة إدارة أو قسم — الإدارة / القسم", exact=True).click()
+        mobile.get_by_label("اسم إدارة أو قسم جديد — الإدارة / القسم", exact=True).fill(" المالية ")
+        mobile.get_by_role("button", name="اختيار الإدارة أو القسم الجديد — الإدارة / القسم", exact=True).click()
+        assert mobile.get_by_label("الإدارة / القسم", exact=True).locator('option[value="المالية"]').count() == 1
+        mobile.get_by_role("button", name="إضافة إدارة أو قسم — الإدارة / القسم", exact=True).click()
+        mobile.get_by_label("اسم إدارة أو قسم جديد — الإدارة / القسم", exact=True).fill("قسم الاختبار")
+        mobile.get_by_role("button", name="اختيار الإدارة أو القسم الجديد — الإدارة / القسم", exact=True).click()
+        mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
+        for _ in range(100):
+            current = cloud_record["state"]["months"]["2027-01"]["employees"]
+            if any(row["id"] == "TEST-02" and row["department"] == "قسم الاختبار" for row in current):
+                break
+            mobile.wait_for_timeout(100)
+        else:
+            raise AssertionError("New department was not saved with monthly employee")
+        mobile.reload(wait_until="domcontentloaded")
+        mobile.get_by_role("heading", name="مسير الرواتب ومراكز التكلفة").wait_for()
+        mobile.get_by_role("button", name="تعديل الموظف TEST-01", exact=True).click()
+        assert "قسم الاختبار" in mobile.get_by_label("الإدارة / القسم", exact=True).locator("option").all_text_contents()
+        assert mobile.get_by_label("الإدارة / القسم", exact=True).input_value() == "التشغيل"
+        mobile.get_by_role("button", name="إلغاء التعديل", exact=True).click()
+        mobile.get_by_role("button", name="التوزيع", exact=True).click()
+        mobile.get_by_role("button", name="+ إضافة نسبة توزيع", exact=True).click()
+        mobile.get_by_label("الرقم الوظيفي", exact=True).fill("TEST-01")
+        mobile.get_by_label("الإدارة / القسم للتوزيع 1", exact=True).select_option("المالية")
+        mobile.get_by_role("button", name="الملخصات", exact=True).click()
+        assert mobile.locator(".payroll-metrics strong").nth(5).inner_text() == "7,272.50"
+        mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
+        mobile.get_by_label("الإدارة / القسم الافتراضي TEST-01", exact=True).select_option("قسم الاختبار")
+        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
+        mobile.screenshot(path=str(OUT / "mobile_payroll_department_choices.png"), full_page=True)
+        print("PASS department dropdowns, draft cancellation, duplicate prevention, custom persistence and allocation totals", flush=True)
         mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
         mobile.get_by_label("حالة TEST-01", exact=True).select_option("inactive")
         mobile.get_by_label("شهر المسير", exact=True).fill("2027-02")

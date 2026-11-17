@@ -56,7 +56,7 @@ const inputColumns = (items: readonly (readonly [keyof PayrollInput, string])[],
   items.map(([key, label]) => ({ key, label, group, calculated: false }));
 const calculatedColumn = (key: CalculatedKey, label: string, group: GridGroup): GridColumn => ({ key, label, group, calculated: true });
 const gridColumns: GridColumn[] = [
-  ...inputColumns([["id", "الرقم الوظيفي"], ["name", "اسم الموظف"], ["jobTitle", "المسمى الوظيفي"], ["department", "الإدارة"], ["project", "المشروع"], ["nationality", "الجنسية"]], "identity"),
+  ...inputColumns([["id", "الرقم الوظيفي"], ["name", "اسم الموظف"], ["jobTitle", "المسمى الوظيفي"], ["department", "الإدارة / القسم"], ["project", "المشروع"], ["nationality", "الجنسية"]], "identity"),
   ...inputColumns(fields.slice(0, 5), "earnings"), calculatedColumn("gross", "إجمالي الاستحقاقات", "earnings"),
   ...inputColumns(fields.slice(5, 10), "deductions"), calculatedColumn("absenceDeduction", "خصم الغياب", "deductions"),
   calculatedColumn("deductions", "إجمالي الخصومات", "deductions"), calculatedColumn("net", "صافي الراتب", "net"),
@@ -87,6 +87,45 @@ const grouped = (items: CostSummary[], key: "department" | "project"): CostSumma
   }
   return [...map.values()];
 };
+
+
+function DepartmentSelect({ label, value, options, onChange, onCreate }: {
+  label: string; value: string; options: string[]; onChange: (value: string) => void; onCreate: (name: string) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [error, setError] = useState("");
+  // Preserve the exact stored selection, including legacy whitespace, until explicitly edited.
+  const choices = [...new Set([...options, value].filter(option => option.trim()))]
+    .sort((a, b) => a.localeCompare(b, "ar"));
+  const add = () => {
+    const name = newName.trim();
+    if (!name || name.length > 150) { setError("أدخل اسم إدارة أو قسم من 1 إلى 150 حرفًا."); return; }
+    const existing = choices.find(option => option.trim() === name);
+    if (!existing) onCreate(name);
+    onChange(existing ?? name);
+    setAdding(false); setNewName(""); setError("");
+  };
+  return <div className="payroll-department-control">
+    <div className="payroll-department-choice"><select aria-label={label} value={value} onChange={event => onChange(event.target.value)}>
+      <option value="">اختر الإدارة / القسم</option>
+      {choices.map(option => <option value={option} key={option}>{option}</option>)}
+    </select><button type="button" aria-label={`إضافة إدارة أو قسم — ${label}`} aria-expanded={adding}
+      onClick={() => { setAdding(previous => !previous); setNewName(""); setError(""); }}>+ جديد</button></div>
+    {adding && <div className="payroll-department-add">
+      <input aria-label={`اسم إدارة أو قسم جديد — ${label}`} value={newName} maxLength={150}
+        placeholder="اسم الإدارة أو القسم" onChange={event => { setNewName(event.target.value); setError(""); }}
+        onKeyDown={event => {
+          if (event.key === "Enter") { event.preventDefault(); add(); }
+          if (event.key === "Escape") { event.preventDefault(); setAdding(false); setError(""); }
+        }} />
+      <div className="payroll-row-actions"><button type="button" onClick={add} disabled={!newName.trim()} aria-label={`اختيار الإدارة أو القسم الجديد — ${label}`}>اختيار الاسم</button>
+        <button type="button" aria-label={`إلغاء إضافة إدارة أو قسم — ${label}`} onClick={() => { setAdding(false); setNewName(""); setError(""); }}>إلغاء</button></div>
+      {error && <p role="alert">{error}</p>}
+      <small>يُحفظ الاسم الجديد في القائمة. احفظ بند الموظف لتطبيق اختياره على المسير؛ تعديل القيم الافتراضية يخص الأشهر الجديدة.</small>
+    </div>}
+  </div>;
+}
 
 function PayrollCloudPage() {
   return <PayrollCloudGate>{cloud => <PayrollWorkspace cloud={cloud} />}</PayrollCloudGate>;
@@ -148,11 +187,22 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
   };
   const [roster, setRoster] = useState<RegisteredEmployee[]>(cloud.register.roster);
   const [months, setMonths] = useState<Record<string, State>>(cloud.register.months);
+  const [departmentCatalog, setDepartmentCatalog] = useState<string[]>(cloud.register.departments ?? []);
+  const addDepartment = (name: string) => setDepartmentCatalog(previous => previous.some(value => value.trim() === name) ? previous : [...previous, name]);
+  const departmentOptions = useMemo(() => {
+    const recorded = [
+      ...departmentCatalog, ...roster.map(item => item.employee.department),
+      ...Object.values(months).flatMap(month => [...month.employees.map(employee => employee.department), ...month.allocations.map(allocation => allocation.department)]),
+      ...data.employees.map(employee => employee.department), ...data.allocations.map(allocation => allocation.department),
+      draftEmployee?.employee.department ?? "",
+    ];
+    return [...new Set(recorded.filter(value => value.trim()))].sort((a, b) => a.localeCompare(b, "ar"));
+  }, [departmentCatalog, roster, months, data.employees, data.allocations, draftEmployee]);
   const [saveState, setSaveState] = useState("محفوظ في قاعدة البيانات");
   const [retrySave, setRetrySave] = useState(0);
   const savedSignature = useRef(JSON.stringify(cloud.register));
   const saveSequence = useRef(0);
-  const snapshot = useMemo<PayrollRegister>(() => ({ version: 2, roster, months: { ...months, [data.month]: data }, lastMonth: data.month }), [data, roster, months]);
+  const snapshot = useMemo<PayrollRegister>(() => ({ version: 2, roster, months: { ...months, [data.month]: data }, lastMonth: data.month, ...(departmentCatalog.length ? { departments: departmentCatalog } : {}) }), [data, roster, months, departmentCatalog]);
   useEffect(() => {
     const signature = JSON.stringify(snapshot);
     if (signature === savedSignature.current) return;
@@ -183,7 +233,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
       setNotice("حُفظت قائمة الموظفين وقيمهم الافتراضية للأشهر الجديدة. حذف موظف من مسير شهر لا يوقفه في السجل.");
     } catch (error) { setNotice(error instanceof Error ? error.message : "تعذر حفظ الموظفين"); }
   };
-  const backup = (): PayrollRegister => ({ version: 2, roster, months: { ...months, [data.month]: data }, lastMonth: data.month });
+  const backup = (): PayrollRegister => ({ version: 2, roster, months: { ...months, [data.month]: data }, lastMonth: data.month, ...(departmentCatalog.length ? { departments: departmentCatalog } : {}) });
   const uploadRef = useRef<HTMLInputElement>(null);
   const nationalityUploadRef = useRef<HTMLInputElement>(null);
   const result = useMemo(() => calculatePayroll(data), [data]);
@@ -215,7 +265,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         const saved: unknown = JSON.parse(text);
         if (saved && typeof saved === "object" && "version" in saved && saved.version === 2) {
           const register = parseRegister(text);
-          setRoster(register.roster); setMonths(register.months); setData(register.months[register.lastMonth]!); 
+          setRoster(register.roster); setMonths(register.months); setDepartmentCatalog(register.departments ?? []); setData(register.months[register.lastMonth]!); 
           setNotice("استعيد سجل الموظفين والمسيرات الشهرية."); return;
         }
         if (!saved || typeof saved !== "object" || !("version" in saved) || saved.version !== 1 || !("data" in saved) ||
@@ -353,6 +403,10 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
             <label>حالة الموظف<select aria-label={`حالة ${item.employee.id}`} value={item.active ? "active" : "inactive"}
               onChange={event => setRoster(previous => previous.map((row, at) => at === index ? { ...row, active: event.target.value === "active" } : row))}>
               <option value="active">نشط</option><option value="inactive">غير نشط</option></select></label>
+            <div className="payroll-department-field"><span>الإدارة / القسم الافتراضي</span>
+              <DepartmentSelect label={`الإدارة / القسم الافتراضي ${item.employee.id}`} value={item.employee.department} options={departmentOptions} onCreate={addDepartment}
+                onChange={department => setRoster(previous => previous.map((row, at) => at === index ? { ...row, employee: { ...row.employee, department } } : row))} />
+            </div>
             <label>الجنسية لتكلفة الإقامة<select aria-label={`الجنسية الافتراضية ${item.employee.id}`} value={item.employee.nationality ?? "unknown"}
               onChange={event => setRoster(previous => previous.map((row, at) => at === index ? { ...row, employee: { ...row.employee, nationality: event.target.value as NonNullable<PayrollInput["nationality"]> } } : row))}>
               <option value="unknown">غير محدد — يحتاج مراجعة</option><option value="saudi">سعودي</option><option value="non-saudi">غير سعودي</option>
@@ -371,7 +425,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
       </section>}
       {tab === "payroll" && <section className="payroll-panel no-print">
         <div className="payroll-section-heading"><div><h2>إدارة مسير الرواتب</h2>
-          <p>أضف موظفًا أو عدّل بنوده أو احذفه من مسير الشهر. الحذف والتعديل هنا يخصان الشهر المعروض؛ سجل الموظفين الافتراضي والأشهر السابقة محفوظة.</p></div>
+          <p>أضف موظفًا أو عدّل بنوده أو احذفه من مسير الشهر. اختر الإدارة أو القسم من المسميات المحفوظة، أو أضف اسمًا جديدًا. الحذف والتعديل هنا يخصان الشهر المعروض؛ سجل الموظفين الافتراضي والأشهر السابقة محفوظة.</p></div>
           <div className="payroll-row-actions"><button type="button" onClick={() => editEmployee(-1)}>+ إضافة موظف للمسير</button>
             <button type="button" onClick={saveDefaults}>حفظ موظفي المسير كقيم افتراضية</button></div></div>
         {costBreakdown(true)}
@@ -403,6 +457,8 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
                       onChange={event => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, nationality: event.target.value as NonNullable<PayrollInput["nationality"]> } }))}>
                       <option value="unknown">غير محدد — يحتاج مراجعة</option><option value="saudi">سعودي</option><option value="non-saudi">غير سعودي</option>
                     </select> : nationalityLabel(shown.nationality) :
+                    column.key === "department" && editing ? <DepartmentSelect label={column.label} value={shown.department} options={departmentOptions} onCreate={addDepartment}
+                      onChange={department => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, department } }))} /> :
                     editing ? <input aria-label={column.label} inputMode={fields.some(([field]) => field === column.key) ? "decimal" : "text"} value={shown[column.key]}
                       onChange={event => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, [column.key]: event.target.value } }))} />
                       : <span>{shown[column.key] || "—"}</span>}
@@ -435,11 +491,14 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         {data.residencyExpenses.length === 0 && <p className="payroll-empty">لم تُدخل مصروفات إقامات موثقة لهذه النسخة.</p>}
       </section>}
       {tab === "allocation" && <section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>توزيع تكاليف العاملين</h2>
-        <p>إذا لم تضف نسبًا لموظف، تُحمّل 100% على إدارته ومشروعه في المسير. عند إضافة أكثر من مركز يجب أن يبلغ مجموع النسب 100%.</p></div>
+        <p>اختر الإدارة / القسم من القائمة. إذا لم تضف نسبًا لموظف، تُحمّل 100% على إدارته ومشروعه في المسير. عند إضافة أكثر من مركز يجب أن يبلغ مجموع النسب 100%.</p></div>
         <button type="button" onClick={() => setData(previous => ({ ...previous, allocations: [...previous.allocations, blankAllocation()] }))}>+ إضافة نسبة توزيع</button></div>
         {data.allocations.map((allocation, index) => <div className="payroll-item" key={index}><div className="payroll-fields">
-          {([['employeeId', 'الرقم الوظيفي'], ['department', 'الإدارة'], ['project', 'المشروع'], ['percent', 'نسبة التحميل %']] as const).map(([key, label]) =>
-            <label key={key}>{label}<input value={allocation[key]} onChange={event => updateList("allocations", index, { [key]: event.target.value })} /></label>)}
+          {([['employeeId', 'الرقم الوظيفي'], ['department', 'الإدارة / القسم'], ['project', 'المشروع'], ['percent', 'نسبة التحميل %']] as const).map(([key, label]) =>
+            key === "department" ? <div key={key} className="payroll-department-field"><span>{label}</span>
+              <DepartmentSelect label={`الإدارة / القسم للتوزيع ${index + 1}`} value={allocation.department} options={departmentOptions} onCreate={addDepartment}
+                onChange={department => updateList("allocations", index, { department })} />
+            </div> : <label key={key}>{label}<input value={allocation[key]} onChange={event => updateList("allocations", index, { [key]: event.target.value })} /></label>)}
         </div><button type="button" className="payroll-remove" onClick={() => remove("allocations", index)}>حذف النسبة</button></div>)}
         {data.allocations.length === 0 && <p className="payroll-empty">يستخدم المسير مركز الموظف الافتراضي؛ أضف نسبًا إذا كان يعمل لأكثر من إدارة أو مشروع.</p>}
       </section>}
