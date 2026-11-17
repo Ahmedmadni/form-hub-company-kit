@@ -47,7 +47,7 @@ SELECT pg_temp.expect_error($cmd$SELECT public.save_payroll_register((state-'mon
 -- Defaults and other months remain editable; closed financial data stays unchanged.
 SELECT public.save_payroll_register(jsonb_set(state,'{roster,0,employee,basic}','"3100"'),version) FROM public.payroll_store;
 SELECT pg_temp.assert_true((public.get_payroll_governance()->'events'->0->'sections') ? 'roster','save audit sections');
-SELECT public.save_payroll_register(jsonb_set(state,'{months,2027-02}',(state->'months'->'2027-01'-'advanceDeductions')||'{"month":"2027-02"}'),version) FROM public.payroll_store;
+SELECT public.save_payroll_register(jsonb_set(state,'{months,2027-02}',((state->'months'->'2027-01')-'advanceDeductions')||'{"month":"2027-02"}'),version) FROM public.payroll_store;
 SELECT pg_temp.expect_error($cmd$SELECT public.save_payroll_register(jsonb_set(state,'{months,2027-01,employees,0,basic}','"1"'),version) FROM public.payroll_store$cmd$,'payroll_period_locked');
 SELECT pg_temp.expect_error($cmd$SELECT public.set_payroll_period_status('2027-01',false,' ',version) FROM public.payroll_store$cmd$,'payroll_reason_required');
 SELECT public.set_payroll_period_status('2027-01',false,'تصحيح الغياب',version)->>'version' FROM public.payroll_store;
