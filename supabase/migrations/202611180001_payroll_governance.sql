@@ -1,4 +1,7 @@
 BEGIN;
+SET LOCAL lock_timeout='10s';
+-- Finish older saves before replacing the writer, and keep the validation snapshot stable.
+LOCK TABLE public.payroll_store IN ACCESS EXCLUSIVE MODE;
 
 -- Control/audit data is server-owned and intentionally outside imported register JSON.
 CREATE TABLE IF NOT EXISTS public.payroll_period_controls (

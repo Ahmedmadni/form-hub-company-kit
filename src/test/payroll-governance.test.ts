@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parsePayrollGovernance, payrollPeriodClosed, payrollAuditDifferences } from "@/lib/payroll-governance";
+import type { PayrollRegister } from "@/lib/payroll-register";
 const control = { month: "2027-01", status: "closed", revision: 1, changed_at: "2027-01-18T12:00:00Z", reason: "إقفال تجريبي" };
 const governance = { version: 7, controls: [control], events: [{ id: 1, created_at: control.changed_at, actor_email: "tester@example.test", action: "close", month: "2027-01", version: 7, reason: control.reason, months: [], sections: [] }] };
-const register = { version: 2, roster: [], lastMonth: "2027-01", months: { "2027-01": { month: "2027-01", daysInPeriod: "30", employees: [], residencyExpenses: [], allocations: [] } } };
+const register: PayrollRegister = { version: 2, roster: [], lastMonth: "2027-01", months: { "2027-01": { month: "2027-01", daysInPeriod: "30", employees: [], residencyExpenses: [], allocations: [] } } };
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); localStorage.clear(); vi.resetModules(); });
 const reply = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
 async function client(response: Response) {
