@@ -177,25 +177,28 @@ def main() -> None:
         mobile.get_by_label("الإدارة", exact=True).fill("المالية")
         mobile.get_by_label("الأساسي", exact=True).fill("2000")
         mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
-        assert mobile.locator(".payroll-person").count() == 2
+        assert mobile.locator(".payroll-grid-row").count() == 2
         mobile.get_by_label("البحث في موظفي المسير", exact=True).fill("TEST-02")
-        assert mobile.locator(".payroll-person").count() == 1
+        assert mobile.locator(".payroll-grid-row").count() == 1
         mobile.get_by_role("button", name="حذف الموظف TEST-02 من المسير", exact=True).click()
         mobile.get_by_label("البحث في موظفي المسير", exact=True).fill("")
-        assert mobile.locator(".payroll-person").count() == 1
+        assert mobile.locator(".payroll-grid-row").count() == 1
         mobile.get_by_role("button", name="تراجع عن آخر حذف", exact=True).click()
-        assert mobile.locator(".payroll-person").count() == 2
+        assert mobile.locator(".payroll-grid-row").count() == 2
         mobile.get_by_role("button", name="تعديل الموظف TEST-02", exact=True).click()
         mobile.get_by_label("الرقم الوظيفي", exact=True).fill("TEST-01")
         mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
         mobile.get_by_text("الرقم الوظيفي موجود بالفعل في مسير هذا الشهر.", exact=True).wait_for()
         mobile.get_by_role("button", name="إلغاء التعديل", exact=True).click()
-        print("PASS payroll add, edit, cancel, search, delete, undo and duplicate protection", flush=True)
+        assert mobile.locator(".payroll-grid thead th").count() == 29
+        assert mobile.locator(".payroll-grid-scroll").evaluate("(node) => node.scrollWidth > node.clientWidth")
+        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
+        print("PASS horizontal payroll rows, add, edit, cancel, search, delete, undo and duplicate protection", flush=True)
         mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
         mobile.get_by_label("حالة TEST-01", exact=True).select_option("inactive")
         mobile.get_by_label("شهر المسير", exact=True).fill("2027-02")
         mobile.get_by_role("button", name="المسير", exact=True).click()
-        assert mobile.locator(".payroll-person").count() == 0
+        assert mobile.locator(".payroll-grid-row").count() == 0
         print("PASS active defaults, employee costs, month history and reload", flush=True)
 
         response = mobile.goto(BASE + "/workflows", wait_until="domcontentloaded", timeout=45000)
