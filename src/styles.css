@@ -1231,3 +1231,18 @@
 .payroll-department-add input{width:100%;min-width:0}.payroll-department-add .payroll-row-actions{margin-top:7px;flex-wrap:wrap}
 .payroll-department-add small{display:block;color:#6b614b;line-height:1.7;font-size:11px;margin-top:7px}.payroll-department-add [role=alert]{font-size:12px;color:#9a3025}
 .payroll-department-choice select:focus-visible,.payroll-department-add input:focus-visible{outline:2px solid #a47b29;outline-offset:2px}
+
+.payroll-grid .payroll-group-attendance{background:#fff4d9}
+.payroll-grid .payroll-column-groups .payroll-group-attendance{background:#896418;color:#fff}
+.payroll-grid .payroll-column-groups .payroll-group-assignment{background:#e5e1d5}
+.payroll-grid .payroll-absence-input{width:85px;min-width:75px;border:2px solid #ac812c;background:#fffdf4;font-weight:750;font-size:16px}
+.payroll-absence-help{padding:12px 15px;background:#fff4d9;border-inline-start:4px solid #ac812c;font-size:13px;line-height:1.9;margin:14px 0}
+.payroll-advances-link{display:inline-block;border:1px solid #9b7829;border-radius:5px;padding:10px 14px;font-weight:700;background:#f2e4bf;color:#3c321a}
+.advances-workspace h2{font-size:19px;font-weight:750}.advances-workspace select{min-width:0;max-width:100%;min-height:40px;border:1px solid #c8c4bb;border-radius:5px;padding:7px;background:#fff;font:inherit}
+.advances-table{margin:15px 0}.advances-table table{min-width:1050px}.advances-table input{width:110px}
+.advances-table .advances-balance{background:#e2f0e5;font-weight:750;font-variant-numeric:tabular-nums}
+.advances-workspace .payroll-row-actions{gap:8px}.advances-workspace .payroll-row-actions a{color:#896418;text-decoration:underline}
+.advances-search{display:flex;flex-direction:column;gap:6px;max-width:500px;margin-top:15px}.advances-manual-review{display:flex;align-items:start;gap:10px;padding:14px;background:#fff0df;border:1px solid #d4a36c;line-height:1.9}
+.advances-manual-review input{width:20px;min-height:20px;margin-top:4px;flex:none}
+@media(max-width:650px){.advances-workspace .payroll-head{flex-direction:column;gap:10px}.advances-workspace .payroll-fields{grid-template-columns:1fr}.advances-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.advances-workspace .payroll-row-actions{flex-wrap:wrap}}
+@media print{.advances-table table{min-width:0;width:100%;font-size:9px}.advances-table th,.advances-table td{padding:4px;white-space:normal}.advances-table input{border:0;padding:0;width:70px;min-height:0;font-size:9px}.advances-metrics{grid-template-columns:repeat(4,1fr)}}
