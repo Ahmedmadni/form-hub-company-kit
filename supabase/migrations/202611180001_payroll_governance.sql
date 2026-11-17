@@ -214,7 +214,7 @@ DECLARE current_version bigint; next_version bigint; prior jsonb; changes jsonb;
 BEGIN
  IF NOT public.has_payroll_access() THEN RAISE EXCEPTION 'payroll_access_denied' USING ERRCODE='42501'; END IF;
  SELECT version,state INTO current_version,prior FROM public.payroll_store WHERE id=1 FOR UPDATE;
- IF current_version IS NULL OR current_version<>p_expected_version THEN RAISE EXCEPTION 'payroll_version_conflict' USING ERRCODE='40001'; END IF;
+ IF current_version IS NULL OR current_version IS DISTINCT FROM p_expected_version THEN RAISE EXCEPTION 'payroll_version_conflict' USING ERRCODE='40001'; END IF;
  PERFORM public.validate_payroll_register(p_state);
  FOR control IN SELECT * FROM public.payroll_period_controls WHERE status='closed' LOOP
   IF p_state->'months'->control.month IS DISTINCT FROM control.snapshot THEN RAISE EXCEPTION 'payroll_period_locked:%',control.month; END IF;
@@ -262,7 +262,7 @@ BEGIN
    'sections',coalesce((SELECT jsonb_agg(k) FROM jsonb_object_keys(changes) k WHERE k<>'months'),'[]')) value
   FROM public.payroll_audit_events ORDER BY id DESC LIMIT 50
  ) recent;
- RETURN jsonb_build_object('controls',controls,'events',events);
+ RETURN jsonb_build_object('version',(SELECT version FROM public.payroll_store WHERE id=1),'controls',controls,'events',events);
 END; $$;
 
 CREATE OR REPLACE FUNCTION public.set_payroll_period_status(p_month text,p_close boolean,p_reason text,p_expected_version bigint) RETURNS jsonb
@@ -272,7 +272,7 @@ BEGIN
  IF NOT public.has_payroll_access() THEN RAISE EXCEPTION 'payroll_access_denied' USING ERRCODE='42501'; END IF;
  IF p_close IS NULL OR p_reason IS NULL OR length(btrim(p_reason)) NOT BETWEEN 3 AND 200 OR p_reason ~ '[[:cntrl:]]' THEN RAISE EXCEPTION 'payroll_reason_required'; END IF;
  SELECT version,state INTO current_version,state_value FROM public.payroll_store WHERE id=1 FOR UPDATE;
- IF current_version IS NULL OR current_version<>p_expected_version THEN RAISE EXCEPTION 'payroll_version_conflict' USING ERRCODE='40001'; END IF;
+ IF current_version IS NULL OR current_version IS DISTINCT FROM p_expected_version THEN RAISE EXCEPTION 'payroll_version_conflict' USING ERRCODE='40001'; END IF;
  IF NOT(state_value->'months' ? p_month) THEN RAISE EXCEPTION 'payroll_month_missing'; END IF;
  SELECT status INTO current_status FROM public.payroll_period_controls WHERE month=p_month;
  IF (p_close AND current_status='closed') OR (NOT p_close AND coalesce(current_status,'draft')='draft') THEN RAISE EXCEPTION 'payroll_period_state_changed'; END IF;
