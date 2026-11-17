@@ -5,7 +5,7 @@ export type EmployeeAdvance = {
   id: string; employeeId: string; reference: string; issueDate: string; startMonth: string;
   amount: string; installment: string; status: "active" | "paused"; kind: "advance" | "opening";
 };
-export type AdvancePayment = { id: string; advanceId: string; date: string; reference: string; amount: string };
+export type AdvancePayment = { id: string; advanceId: string; date: string; reference: string; amount: string; voided?: { date: string; reason: string } };
 export type AdvanceDeduction = { advanceId: string; employeeId: string; amount: string };
 const text = (value: unknown) => typeof value === "string" && value.trim().length > 0 && value.length <= 200 && Array.from(value).every(character => character.charCodeAt(0) >= 32);
 export function advanceCents(value: string): number | undefined {
@@ -48,10 +48,13 @@ export function validateAdvanceRegister(register: PayrollRegister): void {
     if (!payment || !advance || !text(payment.id) || !text(payment.reference) ||
       !day(payment.date) || payment.date < advance.issueDate || !positive(payment.amount))
       throw new Error("سند سداد السلفة غير صالح أو يسبق تاريخ تسجيلها");
+    if (payment.voided !== undefined && (!payment.voided || typeof payment.voided !== "object" ||
+      !day(payment.voided.date) || payment.voided.date < payment.date || !text(payment.voided.reason)))
+      throw new Error("أدخل تاريخ إلغاء صحيحًا لا يسبق السداد وسببًا من 1 إلى 200 حرف");
     const key = payment.advanceId + "\u0000" + payment.reference.trim();
     if (paymentIds.has(payment.id) || paymentRefs.has(key)) throw new Error("سند السداد مكرر للسلفة نفسها");
     paymentIds.add(payment.id); paymentRefs.add(key);
-    recovered.set(advance.id, recovered.get(advance.id)! + advanceCents(payment.amount)!);
+    if (!payment.voided) recovered.set(advance.id, recovered.get(advance.id)! + advanceCents(payment.amount)!);
   }
   for (const month of Object.values(register.months)) {
     const lines = month.advanceDeductions ?? [];
@@ -75,7 +78,7 @@ export function advanceBalances(register: PayrollRegister) {
   return (register.advances ?? []).map(advance => {
     const payroll = Object.values(register.months).flatMap(month => month.advanceDeductions ?? [])
       .filter(line => line.advanceId === advance.id).reduce((sum, line) => sum + (advanceCents(line.amount) ?? 0), 0);
-    const cash = (register.advancePayments ?? []).filter(payment => payment.advanceId === advance.id)
+    const cash = (register.advancePayments ?? []).filter(payment => payment.advanceId === advance.id && !payment.voided)
       .reduce((sum, payment) => sum + (advanceCents(payment.amount) ?? 0), 0);
     const principal = advanceCents(advance.amount) ?? 0;
     return { advance, principal: principal / 100, payroll: payroll / 100, cash: cash / 100, remaining: (principal - payroll - cash) / 100 };
@@ -130,6 +133,7 @@ export function addAdvance(register: PayrollRegister, advance: EmployeeAdvance):
   validateAdvanceRegister(next); return next;
 }
 export function addAdvancePayment(register: PayrollRegister, payment: AdvancePayment): PayrollRegister {
+  if (payment.voided !== undefined) throw new Error("سجّل السداد أولًا؛ الإلغاء له إجراء مستقل");
   const next = { ...register, advancePayments: [...(register.advancePayments ?? []), payment] };
   validateAdvanceRegister(next); return next;
 }
@@ -142,7 +146,34 @@ export function changeAdvance(register: PayrollRegister, id: string, patch: Pick
 export function editAdvance(register: PayrollRegister, advance: EmployeeAdvance): PayrollRegister {
   const existing = advanceBalances(register).find(row => row.advance.id === advance.id);
   if (!existing) throw new Error("السلفة غير موجودة");
-  if (existing.payroll || existing.cash) throw new Error("توجد حركات على السلفة؛ يمكن تعديل القسط أو إيقاف الاستقطاع مع الاحتفاظ بأصل السلفة");
+  if (existing.payroll || (register.advancePayments ?? []).some(row => row.advanceId === advance.id)) throw new Error("توجد حركات على السلفة؛ يمكن تعديل القسط أو إيقاف الاستقطاع مع الاحتفاظ بأصل السلفة");
   const next = { ...register, advances: register.advances!.map(row => row.id === advance.id ? advance : row) };
   validateAdvanceRegister(next); return next;
+}
+
+/** Cancel a mistaken receipt while keeping its amount, reference and cancellation details. */
+export function voidAdvancePayment(register: PayrollRegister, id: string, date: string, reason: string): PayrollRegister {
+  validateAdvanceRegister(register);
+  const payment = (register.advancePayments ?? []).find(row => row.id === id);
+  if (!payment) throw new Error("سند السداد غير موجود");
+  if (payment.voided) throw new Error("سند السداد ملغى بالفعل");
+  const next = { ...register, advancePayments: register.advancePayments!.map(row =>
+    row.id === id ? { ...row, voided: { date, reason: reason.trim() } } : row) };
+  validateAdvanceRegister(next); return next;
+}
+export function advanceStatement(register: PayrollRegister, id: string) {
+  const advance = register.advances?.find(row => row.id === id);
+  if (!advance) return [];
+  const rows = [{ key: "principal:" + id, date: advance.issueDate, reference: advance.reference,
+    type: advance.kind === "opening" ? "رصيد افتتاحي" : "سلفة", amount: (advanceCents(advance.amount) ?? 0) / 100, note: "المبلغ المسجل" }];
+  for (const month of Object.values(register.months)) for (const line of month.advanceDeductions ?? []) {
+    if (line.advanceId === id) rows.push({ key: "payroll:" + month.month, date: month.month, reference: month.month,
+      type: "خصم بالمسير", amount: (advanceCents(line.amount) ?? 0) / 100, note: "خصم مثبت دفتريًا" });
+  }
+  for (const payment of register.advancePayments ?? []) if (payment.advanceId === id) rows.push({
+    key: "receipt:" + payment.id, date: payment.date, reference: payment.reference, type: "سداد خارج المسير",
+    amount: (advanceCents(payment.amount) ?? 0) / 100,
+    note: payment.voided ? "ملغى بتاريخ " + payment.voided.date + " — " + payment.voided.reason : "سداد مسجل",
+  });
+  return rows.sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key));
 }

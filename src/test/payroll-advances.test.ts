@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addAdvance, editAdvance, addAdvancePayment, advanceBalances, advanceMonthPlan, applyAdvanceMonth, removeAdvanceMonth, changeAdvance, advanceCents, type EmployeeAdvance } from "@/lib/payroll-advances";
+import { addAdvance, editAdvance, addAdvancePayment, advanceBalances, advanceMonthPlan, applyAdvanceMonth, removeAdvanceMonth, changeAdvance, advanceCents, voidAdvancePayment, advanceStatement, type EmployeeAdvance } from "@/lib/payroll-advances";
 import { parseRegister, prepareMonth, type PayrollRegister } from "@/lib/payroll-register";
 import { calculatePayroll, type PayrollInput } from "@/lib/payroll-costs";
 const employee: PayrollInput = { id: "E1", name: "موظف تجريبي", jobTitle: "", department: "التشغيل", project: "", nationality: "saudi",
@@ -86,5 +86,50 @@ describe("payroll advance ledger", () => {
   const result = calculatePayroll({ ...month, employees: [{ ...employee, absenceDays: "2" }] });
   expect(result.rows[0]).toMatchObject({ absenceDeduction: 266.67, managedAdvances: 300, net: 3433.33, companyCost: 3733.33 });
   expect(calculatePayroll({ ...month, employees: [{ ...employee, absenceDays: "31" }] }).issues.map(issue => issue.code)).toContain("absence:E1");
+ });
+});
+
+describe("advance receipt correction and statement", () => {
+ const receipt = { id: "P1", advanceId: "L1", date: "2027-01-10", reference: "RCPT-1", amount: "100.01" };
+ const paid = () => addAdvancePayment(applyAdvanceMonth(addAdvance(base(), loan()), "2027-01"), receipt);
+ it("keeps the canceled receipt and restores its exact balance without changing payroll", () => {
+  const before = paid(), after = voidAdvancePayment(before, "P1", "2027-01-11", "  سجل بالخطأ  ");
+  expect(advanceBalances(before)[0]).toMatchObject({ cash: 100.01, payroll: 300, remaining: 599.99 });
+  expect(advanceBalances(after)[0]).toMatchObject({ cash: 0, payroll: 300, remaining: 700 });
+  expect(after.months).toBe(before.months);
+  expect(after.advancePayments![0]).toEqual({ ...receipt, voided: { date: "2027-01-11", reason: "سجل بالخطأ" } });
+  expect(before.advancePayments![0]!.voided).toBeUndefined();
+  expect(parseRegister(JSON.stringify(after))).toEqual(after);
+  expect(applyAdvanceMonth(after, "2027-01")).toBe(after);
+  expect(calculatePayroll(after.months["2027-01"]!).rows[0]!.net).toBe(3700);
+ });
+ it("requires a valid cancellation date and reason and rejects repeated or missing receipts", () => {
+  expect(() => voidAdvancePayment(paid(), "missing", "2027-01-11", "خطأ")).toThrow("غير موجود");
+  for (const date of ["2027-01-09", "2027-02-30", ""]) expect(() => voidAdvancePayment(paid(), "P1", date, "خطأ")).toThrow("تاريخ");
+  for (const reason of [" ", "x".repeat(201), "خطأ\nآخر"]) expect(() => voidAdvancePayment(paid(), "P1", "2027-01-11", reason)).toThrow("سبب");
+  const canceled = voidAdvancePayment(paid(), "P1", "2027-01-11", "خطأ");
+  expect(() => voidAdvancePayment(canceled, "P1", "2027-01-12", "مرة أخرى")).toThrow("بالفعل");
+  const malformed = { ...paid(), advancePayments: [{ ...receipt, voided: null }] };
+  expect(() => parseRegister(JSON.stringify(malformed))).toThrow("تاريخ");
+ });
+ it("reserves canceled references and keeps the original loan terms locked", () => {
+  const canceled = voidAdvancePayment(paid(), "P1", "2027-01-11", "خطأ");
+  expect(() => addAdvancePayment(canceled, { ...receipt, id: "P2" })).toThrow("مكرر");
+  const restored = removeAdvanceMonth(canceled, "2027-01");
+  expect(() => editAdvance(restored, loan({ amount: "900" }))).toThrow("توجد حركات");
+  expect(() => addAdvancePayment(base(), { ...receipt, voided: { date: "2027-01-11", reason: "خطأ" } })).toThrow("إجراء مستقل");
+ });
+ it("lists only the selected loan with payroll month and receipt cancellation details", () => {
+  const canceled = voidAdvancePayment(paid(), "P1", "2027-01-11", "سند مكرر");
+  const more = addAdvance(canceled, loan({ id: "L2", reference: "OTHER" }));
+  const replacement = addAdvancePayment(more, { ...receipt, id: "P2", reference: "RCPT-2", amount: "100" });
+  const statement = advanceStatement(replacement, "L1");
+  expect(statement).toHaveLength(4);
+  expect(statement.find(row => row.reference === "RCPT-1")).toMatchObject({ amount: 100.01, note: "ملغى بتاريخ 2027-01-11 — سند مكرر" });
+  expect(statement.find(row => row.reference === "2027-01")).toMatchObject({ type: "خصم بالمسير", date: "2027-01", amount: 300 });
+  expect(statement.find(row => row.reference === "RCPT-2")!.note).toBe("سداد مسجل");
+  expect(statement.some(row => row.reference === "OTHER")).toBe(false);
+  expect(advanceStatement(replacement, "missing")).toEqual([]);
+  expect(advanceBalances(replacement)[0]!.remaining).toBe(600);
  });
 });

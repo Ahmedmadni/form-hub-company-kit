@@ -396,6 +396,38 @@ def main() -> None:
         assert float(loan_rows[0]["الرصيد المتبقي"]) == 600
         assert float(loan_rows[0]["خصومات المسيرات"]) == 300
         assert float(loan_rows[0]["سداد خارج المسير"]) == 100
+        # Cancel a mistaken receipt with its reason retained, then add a distinct replacement.
+        mobile.get_by_label("إلغاء سند TEST-RECEIPT-01", exact=True).click()
+        mobile.get_by_label("تاريخ إلغاء السداد", exact=True).fill("2027-01-16")
+        mobile.get_by_label("سبب إلغاء السداد", exact=True).fill("سند مكرر")
+        mobile.get_by_role("button", name="تأكيد إلغاء السند", exact=True).click()
+        mobile.get_by_text("أُلغي سند السداد مع الاحتفاظ ببياناته", exact=False).wait_for()
+        assert mobile.locator('[data-advance-total="remaining"]').inner_text() == "700.00"
+        assert mobile.locator('[data-advance-total="payroll"]').inner_text() == "300.00"
+        assert not mobile.get_by_label("إلغاء سند TEST-RECEIPT-01", exact=True).is_enabled()
+        mobile.reload(wait_until="domcontentloaded")
+        mobile.get_by_role("heading", name="إدارة السلف", exact=True).wait_for()
+        assert mobile.locator('[data-advance-total="remaining"]').inner_text() == "700.00"
+        assert "سند مكرر" in mobile.locator('[data-receipt-reference="TEST-RECEIPT-01"]').inner_text()
+        mobile.get_by_label("سلفة السداد", exact=True).select_option(index=1)
+        mobile.get_by_label("مرجع سداد السلفة", exact=True).fill("TEST-RECEIPT-02")
+        mobile.get_by_label("تاريخ سداد السلفة", exact=True).fill("2027-01-17")
+        mobile.get_by_label("مبلغ سداد السلفة", exact=True).fill("100")
+        mobile.get_by_role("button", name="حفظ سند السداد", exact=True).click()
+        mobile.get_by_text("حُفظ سند السداد", exact=False).wait_for()
+        assert mobile.locator('[data-advance-total="remaining"]').inner_text() == "600.00"
+        assert mobile.locator('[data-statement-balance]').inner_text() == "600.00"
+        assert mobile.get_by_role("table", name="حركات السلفة", exact=True).locator("tbody tr").count() == 4
+        with mobile.expect_download(timeout=15000) as statement_csv:
+            mobile.get_by_role("button", name="تصدير كشف الحركة CSV", exact=True).click()
+        statement_path = OUT / "advance_statement_synthetic.csv"
+        statement_csv.value.save_as(statement_path)
+        with statement_path.open(encoding="utf-8-sig", newline="") as handle:
+            movement_rows = list(csv_reader.DictReader(handle))
+        assert len(movement_rows) == 4
+        assert "سند مكرر" in next(row["الملاحظة"] for row in movement_rows if row["مرجع الحركة"] == "TEST-RECEIPT-01")
+        assert next(row["الملاحظة"] for row in movement_rows if row["مرجع الحركة"] == "TEST-RECEIPT-02") == "سداد مسجل"
+        print("PASS receipt cancellation reason/date, retained history, reload, unchanged payroll and loan statement CSV", flush=True)
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
         mobile.screenshot(path=str(OUT / "mobile_advance_management.png"), full_page=True)
         mobile.set_viewport_size({"width": 1440, "height": 1000})
