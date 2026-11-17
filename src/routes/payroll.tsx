@@ -66,7 +66,10 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
   const editorRef = useRef<HTMLDivElement>(null);
   const editEmployee = (index: number) => {
     setDraftEmployee({ month: data.month, index, employee: index < 0 ? blankEmployee() : { ...data.employees[index]! } });
-    setTimeout(() => editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+    setTimeout(() => {
+      editorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      editorRef.current?.querySelector(".is-editing")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }, 0);
   };
   const saveEmployee = () => {
     if (!draftEmployee || draftEmployee.month !== data.month) return;
