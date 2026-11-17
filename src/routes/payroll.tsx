@@ -1,3 +1,5 @@
+import { PayrollEmployeeHistoryEditor } from "@/components/PayrollEmployeeHistoryEditor";
+import { employeeForMonth, scheduleEmployeeRevision } from "@/lib/payroll-employment";
 import { PayrollGovernancePanel } from "@/components/PayrollGovernancePanel";
 import { payrollPeriodClosed } from "@/lib/payroll-governance";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -21,7 +23,7 @@ const blankEmployee = (): PayrollInput => ({ id: "", name: "", jobTitle: "", dep
 const blankExpense = (): ResidencyExpense => ({ employeeId: "", reference: "", amount: "0", coverageStart: "", coverageEnd: "" });
 const blankAllocation = (): CostAllocation => ({ employeeId: "", department: "", project: "", percent: "100" });
 type State = PayrollMonth;
-type RemovedEmployee = { month: string; index: number; employee: PayrollInput; allocations: CostAllocation[]; expenses: ResidencyExpense[] };
+type RemovedEmployee = { month: string; index: number; employee: PayrollInput; allocations: CostAllocation[]; expenses: ResidencyExpense[]; sources: NonNullable<State["rosterSources"]>; reviews: NonNullable<State["rosterReview"]> };
 type Tab = "employees" | "payroll" | "residency" | "allocation" | "summary";
 const initial = (): State => ({ month: new Date().toISOString().slice(0, 7), residencyPolicy: "nationality-monthly", daysInPeriod: "30", employees: [], residencyExpenses: [], allocations: [] });
 const display = (value: number) => value.toLocaleString("ar-SA-u-nu-latn", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -169,7 +171,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
     setData(previous => ({ ...previous,
       employees: draftEmployee.index < 0 ? [...previous.employees, employee] : previous.employees.map((row, index) => index === draftEmployee.index ? employee : row),
       allocations: previous.allocations.map(row => oldId && row.employeeId.trim() === oldId ? { ...row, employeeId: employee.id } : row),
-      residencyExpenses: previous.residencyExpenses.map(row => oldId && row.employeeId.trim() === oldId ? { ...row, employeeId: employee.id } : row) }));
+      residencyExpenses: previous.residencyExpenses.map(row => oldId && row.employeeId.trim() === oldId ? { ...row, employeeId: employee.id } : row), rosterSources: (previous.rosterSources ?? []).map(row => row.employeeId === oldId ? { ...row, employeeId: employee.id } : row), rosterReview: (previous.rosterReview ?? []).map(row => row.employeeId === oldId ? { ...row, employeeId: employee.id } : row) }));
     setDraftEmployee(null); setSearchEmployee("");
     setNotice("طُبق بند الموظف في مسير " + data.month + ". يمكنك حفظه كقيمة افتراضية للأشهر القادمة من الزر المخصص.");
   };
@@ -181,10 +183,10 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
     }
     setRemovedEmployee({ month: data.month, index, employee,
       allocations: data.allocations.filter(row => row.employeeId.trim() === id),
-      expenses: data.residencyExpenses.filter(row => row.employeeId.trim() === id) });
+      expenses: data.residencyExpenses.filter(row => row.employeeId.trim() === id), sources: (data.rosterSources ?? []).filter(row => row.employeeId === id), reviews: (data.rosterReview ?? []).filter(row => row.employeeId === id) });
     setData(previous => ({ ...previous, employees: previous.employees.filter((_, at) => at !== index),
       allocations: previous.allocations.filter(row => row.employeeId.trim() !== id),
-      residencyExpenses: previous.residencyExpenses.filter(row => row.employeeId.trim() !== id) }));
+      residencyExpenses: previous.residencyExpenses.filter(row => row.employeeId.trim() !== id), rosterSources: (previous.rosterSources ?? []).filter(row => row.employeeId !== id), rosterReview: (previous.rosterReview ?? []).filter(row => row.employeeId !== id) }));
     setDraftEmployee(null); setNotice("حُذف الموظف من مسير هذا الشهر. سجله الافتراضي محفوظ، ويمكنك التراجع عن آخر حذف.");
   };
   const undoDelete = () => {
@@ -195,7 +197,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
     setData(previous => { const employees = [...previous.employees];
       employees.splice(Math.min(removedEmployee.index, employees.length), 0, removedEmployee.employee);
       return { ...previous, employees, allocations: [...previous.allocations, ...removedEmployee.allocations],
-        residencyExpenses: [...previous.residencyExpenses, ...removedEmployee.expenses] }; });
+        residencyExpenses: [...previous.residencyExpenses, ...removedEmployee.expenses], rosterSources: [...(previous.rosterSources ?? []), ...removedEmployee.sources], rosterReview: [...(previous.rosterReview ?? []), ...removedEmployee.reviews] }; });
     setRemovedEmployee(null); setNotice("استعيد الموظف وتوزيعاته ومصاريف إقامته في مسير الشهر.");
   };
   const [roster, setRoster] = useState<RegisteredEmployee[]>(cloud.register.roster);
@@ -206,7 +208,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
   const addDepartment = (name: string) => setDepartmentCatalog(previous => previous.some(value => value.trim() === name) ? previous : [...previous, name]);
   const departmentOptions = useMemo(() => {
     const recorded = [
-      ...departmentCatalog, ...roster.map(item => item.employee.department),
+      ...departmentCatalog, ...roster.flatMap(item => [item.employee.department, ...(item.revisions ?? []).map(row => row.employee.department)]),
       ...Object.values(months).flatMap(month => [...month.employees.map(employee => employee.department), ...month.allocations.map(allocation => allocation.department)]),
       ...data.employees.map(employee => employee.department), ...data.allocations.map(allocation => allocation.department),
       draftEmployee?.employee.department ?? "",
@@ -248,14 +250,14 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
     if (draftEmployee) { setNotice("احفظ بند الموظف أو ألغِ التعديل أولًا، ثم احفظ القيم الافتراضية."); return; }
     try {
       setRoster(mergeRoster(roster, data.employees));
-      setNotice("حُفظت قائمة الموظفين وقيمهم الافتراضية للأشهر الجديدة. حذف موظف من مسير شهر لا يوقفه في السجل.");
+      setNotice("أُضيف الموظفون الجدد إلى السجل. لتغيير بيانات موظف موجود استخدم التغيير المؤرخ؛ المسيرات الموجودة محفوظة.");
     } catch (error) { setNotice(error instanceof Error ? error.message : "تعذر حفظ الموظفين"); }
   };
   const backup = (): PayrollRegister => ({ version: 2, roster, months: { ...months, [data.month]: data }, lastMonth: data.month, ...(departmentCatalog.length ? { departments: departmentCatalog } : {}), ...(ledgerAdvances.length ? { advances: ledgerAdvances } : {}), ...(ledgerPayments.length ? { advancePayments: ledgerPayments } : {}) });
   const uploadRef = useRef<HTMLInputElement>(null);
   const nationalityUploadRef = useRef<HTMLInputElement>(null);
   const result = useMemo(() => calculatePayroll(data), [data]);
-  const valid = data.employees.length > 0 && result.issues.length === 0;
+  const valid = data.employees.length > 0 && result.issues.length === 0 && !(data.rosterReview ?? []).some(row => !row.acknowledged);
   const transitionPeriod = async (close: boolean, reason: string) => {
     if (draftEmployee) throw new Error("احفظ بند الموظف أو ألغِ التعديل قبل تغيير حالة المسير.");
     if (periodBusy) return;
@@ -291,7 +293,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         const employees = await importPayrollXlsx(file);
         
         if (!roster.length) setRoster(mergeRoster([], employees));
-        setData(previous => ({ ...previous, employees, residencyPolicy: "nationality-monthly", allocations: [], residencyExpenses: [] }));
+        setData(previous => ({ ...previous, employees, residencyPolicy: "nationality-monthly", allocations: [], residencyExpenses: [], rosterSources: [], rosterReview: [] }));
         setNotice(`استوردت ${employees.length} موظفًا. راجع الجنسيات والمبالغ ومراكز التكلفة. تُحسب الإقامة ورخص العمل وفق سياسة 862.50 لغير السعودي و0 للسعودي. لم تُستورد الهوية أو الآيبان أو قيمة الإقامة المحسوبة من الملف كدفعة إضافية.`);
       } else if (file.name.toLowerCase().endsWith(".json")) {
         if (file.size > 15_000_000) throw new Error("الملف كبير جدًا");
@@ -318,6 +320,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
           !imported.residencyExpenses.every(value => hasStringFields(value, Object.keys(blankExpense()))) ||
           !imported.allocations.every(value => hasStringFields(value, Object.keys(blankAllocation()))))
           throw new Error("حقول نسخة الاحتياط غير صالحة");
+        parseRegister(JSON.stringify({ ...backup(), months: { ...months, [imported.month]: imported }, lastMonth: imported.month }));
         setData(imported); 
         if (!roster.length) setRoster(mergeRoster([], imported.employees));
         setNotice("تم استيراد نسخة العمل. راجع التنبيهات قبل تصدير التقارير.");
@@ -333,10 +336,11 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
       if (!applied.matched) throw new Error("لم تتطابق جنسيات مع الرقم الوظيفي واسم موظف في المسير؛ لم تُغيّر بيانات");
       setDraftEmployee(null);
       setData(previous => ({ ...previous, residencyPolicy: "nationality-monthly", employees: applyNationalities(previous.employees, source).employees }));
-      setRoster(previous => {
-        const defaults = applyNationalities(previous.map(item => item.employee), source);
-        return previous.map((item, index) => ({ ...item, employee: defaults.employees[index]! }));
-      });
+      setRoster(previous => previous.map(item => {
+        const current = employeeForMonth(item, data.month).employee;
+        const match = applyNationalities([current], source);
+        return match.matched ? scheduleEmployeeRevision(item, match.employees[0]!, data.month, "استيراد جنسية بمطابقة الرقم والاسم") : item;
+      }));
       setNotice(`طابقت جنسية ${applied.matched} موظف وطبقت سياسة الإقامة ورخص العمل لهذا الشهر وللموظفين المطابقين في السجل. ${applied.missing} موظف يحتاج مراجعة الجنسية. مبالغ الرواتب والأشهر الأخرى محفوظة.`);
     } catch (error) { setNotice(error instanceof Error ? error.message : "تعذر استيراد الجنسيات"); }
     if (nationalityUploadRef.current) nationalityUploadRef.current.value = "";
@@ -439,8 +443,8 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
       {tab === "employees" && <section className="payroll-panel no-print">
         <div className="payroll-section-heading"><div><h2>سجل الموظفين النشطين</h2>
           <p>استورد المسير مرة واحدة أو أضف الموظفين في مسير الشهر ثم احفظهم في السجل. راجع حالة النشاط؛ ملف المسير لا يثبت أن جميع الموظفين ما زالوا نشطين.</p></div>
-          <button type="button" onClick={saveDefaults}>حفظ موظفي المسير كقيم افتراضية</button></div>
-        <p className="payroll-info">تعديلات السجل تُستخدم عند إنشاء شهر جديد. يمكن تعديل الطبي وتأمينات الشركة والتذاكر والمخصصات الافتراضية هنا. المسيرات المحفوظة تحتفظ ببياناتها السابقة. إلغاء النشاط يستبعد الموظف من الأشهر الجديدة.</p>
+          <button type="button" onClick={saveDefaults}>إضافة موظفي المسير الجدد إلى السجل</button></div>
+        <p className="payroll-info">تُحفظ الرواتب والتكاليف والإدارات بتاريخ سريان. الأشهر الموجودة لا تتغير عند تعديل السجل. تاريخ الانتهاء يمنع الإدراج بعد آخر يوم عمل؛ الموظف غير النشط وله تاريخ انتهاء يبقى مؤهلًا لإنشاء الأشهر التاريخية داخل فترة عمله. لا يفترض النظام تاريخ مباشرة أو انتهاء للبيانات القديمة.</p>
         {!roster.length && <p className="payroll-empty">لم تُحفظ قائمة الموظفين بعد. استورد ملفك أو أضف الموظفين ثم احفظ القائمة.</p>}
         {roster.map((item, index) => <div className="payroll-item" key={item.employee.id}>
           <strong>{item.employee.id} — {item.employee.name}</strong>
@@ -448,22 +452,20 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
             <label>حالة الموظف<select aria-label={`حالة ${item.employee.id}`} value={item.active ? "active" : "inactive"}
               onChange={event => setRoster(previous => previous.map((row, at) => at === index ? { ...row, active: event.target.value === "active" } : row))}>
               <option value="active">نشط</option><option value="inactive">غير نشط</option></select></label>
-            <div className="payroll-department-field"><span>الإدارة / القسم الافتراضي</span>
-              <DepartmentSelect label={`الإدارة / القسم الافتراضي ${item.employee.id}`} value={item.employee.department} options={departmentOptions} onCreate={addDepartment}
-                onChange={department => setRoster(previous => previous.map((row, at) => at === index ? { ...row, employee: { ...row.employee, department } } : row))} />
-            </div>
-            <label>الجنسية لتكلفة الإقامة<select aria-label={`الجنسية الافتراضية ${item.employee.id}`} value={item.employee.nationality ?? "unknown"}
-              onChange={event => setRoster(previous => previous.map((row, at) => at === index ? { ...row, employee: { ...row.employee, nationality: event.target.value as NonNullable<PayrollInput["nationality"]> } } : row))}>
-              <option value="unknown">غير محدد — يحتاج مراجعة</option><option value="saudi">سعودي</option><option value="non-saudi">غير سعودي</option>
-            </select></label>
-            {fields.slice(10).map(([key, fieldLabel]) => {
-              const label = key === "medical" ? "التأمين الطبي الافتراضي شهريًا" : key === "airfare" ? "تذاكر الطيران الافتراضية شهريًا" : fieldLabel + " الافتراضي شهريًا";
-              return <label key={key} className={`payroll-default-cost payroll-cost-${key}`}>{label}<input aria-label={`${label} ${item.employee.id}`} inputMode="decimal" value={item.employee[key]}
-                onChange={event => setRoster(previous => previous.map((row, at) => at === index ? { ...row, employee: { ...row.employee, [key]: event.target.value } } : row))} /></label>;
-            })}
+
           </div>
+          <PayrollEmployeeHistoryEditor key={item.employee.id + ":" + data.month} item={item} month={data.month}
+            save={updated => setRoster(previous => previous.map(row => row.employee.id === item.employee.id ? updated : row))}
+            department={(value, change) => <div className="payroll-department-field"><span>الإدارة / القسم المؤرخ</span><DepartmentSelect label={`الإدارة / القسم المؤرخ ${item.employee.id}`} value={value} options={departmentOptions} onCreate={addDepartment} onChange={change} /></div>} />
         </div>)}
       </section>}
+      {(data.rosterReview?.length ?? 0) > 0 && <fieldset disabled={periodClosed} className="payroll-edit-controls"><section className="payroll-panel no-print" aria-label="مراجعة إعداد الشهر">
+        <h2>مراجعة إعداد الشهر</h2><p className="payroll-info">تغيير جهة العمل لا ينقل نسب التوزيع القديمة تلقائيًا. مبالغ الشهر لم تُخفض تلقائيًا عند المباشرة أو الانتهاء خلاله؛ راجع الراتب والأيام والتوزيع وفق السياسة المعتمدة قبل تأكيد المراجعة والتصدير أو الإقفال.</p>
+        {data.rosterReview?.map((row,index) => <label className="payroll-info" style={{ display:"block" }} key={row.employeeId}>
+          <input type="checkbox" aria-label={`مراجعة إعداد ${row.employeeId}`} checked={row.acknowledged} onChange={event => setData(previous => ({ ...previous, rosterReview: previous.rosterReview?.map((item,at) => at === index ? { ...item, acknowledged:event.target.checked } : item) }))} />
+          {row.employeeId}: راجعت {row.assignmentChanged ? "تغيير الإدارة أو المشروع وتوزيع التكلفة، " : ""} بيانات الشهر وفترة العمل {row.startDate || "غير محددة"} إلى {row.endDate || "مستمرة"}.
+        </label>)}
+      </section></fieldset>}
       {result.issues.length > 0 && <section className="payroll-issues no-print" aria-label="تنبيهات مراجعة المسير"><strong>{result.issues.length} تنبيه للمراجعة</strong>
         <ul>{result.issues.slice(0, 20).map(issue => <li key={issue.code}>{issue.employeeId && `${issue.employeeId}: `}{issue.message}</li>)}</ul>
         {result.issues.length > 20 && <p>هناك تنبيهات إضافية. راجع البيانات والمراكز قبل التصدير.</p>}

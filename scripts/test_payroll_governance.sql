@@ -21,6 +21,8 @@ INSERT INTO public.payroll_store(id,state) SELECT 1,state FROM fixture;
 \ir ../supabase/migrations/202611180001_payroll_governance.sql
 -- Migration must be safe to re-apply and must not touch current payroll values.
 \ir ../supabase/migrations/202611180001_payroll_governance.sql
+\ir ../supabase/migrations/202611180002_payroll_employment.sql
+\ir ../supabase/migrations/202611180002_payroll_employment.sql
 CREATE FUNCTION pg_temp.assert_true(value boolean,message text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN IF value IS DISTINCT FROM true THEN RAISE EXCEPTION 'assertion failed: %',message; END IF; END; $$;
 CREATE FUNCTION pg_temp.expect_error(command text,expected text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
@@ -48,7 +50,7 @@ SELECT pg_temp.expect_error($cmd$SELECT public.set_payroll_period_status('2027-0
 SELECT pg_temp.expect_error($cmd$SELECT public.save_payroll_register(jsonb_set(jsonb_set(state,'{controls}','[]'),'{months,2027-01,employees,0,absenceDays}','"9"'),version) FROM public.payroll_store$cmd$,'payroll_period_locked');
 SELECT pg_temp.expect_error($cmd$SELECT public.save_payroll_register((state-'months')||jsonb_build_object('lastMonth','2027-02','months',jsonb_build_object('2027-02',jsonb_set(state->'months'->'2027-01','{month}','"2027-02"'))),version) FROM public.payroll_store$cmd$,'payroll_period_locked');
 -- Defaults and other months remain editable; closed financial data stays unchanged.
-SELECT public.save_payroll_register(jsonb_set(state,'{roster,0,employee,basic}','"3100"'),version) FROM public.payroll_store;
+SELECT public.save_payroll_register(jsonb_set(state,'{roster,0,active}','false'),version) FROM public.payroll_store;
 SELECT pg_temp.assert_true((public.get_payroll_governance()->'events'->0->'sections') ? 'roster','save audit sections');
 SELECT public.save_payroll_register(jsonb_set(state,'{months,2027-02}',((state->'months'->'2027-01')-'advanceDeductions')||'{"month":"2027-02"}'),version) FROM public.payroll_store;
 SELECT pg_temp.expect_error($cmd$SELECT public.save_payroll_register(jsonb_set(state,'{months,2027-01,employees,0,basic}','"1"'),version) FROM public.payroll_store$cmd$,'payroll_period_locked');

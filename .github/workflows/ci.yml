@@ -102,4 +102,6 @@ jobs:
           PGUSER: postgres
           PGPASSWORD: synthetic-ci-password
           PGDATABASE: payroll_test
-        run: psql -v ON_ERROR_STOP=1 -f scripts/test_payroll_governance.sql
+        run: |
+          psql -v ON_ERROR_STOP=1 -f scripts/test_payroll_governance.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/test_payroll_employment.sql

@@ -1,20 +1,31 @@
+import { employeeEligible, employeeForMonth, partialEmployment, validatePayrollEmployment, type EmploymentDates, type EmployeeRevision, type RosterSource, type RosterReview } from "./payroll-employment";
 import { validateAdvanceRegister, type EmployeeAdvance, type AdvancePayment, type AdvanceDeduction } from "./payroll-advances";
 import type { PayrollInput, ResidencyExpense, CostAllocation } from "./payroll-costs";
-export type PayrollMonth = { advanceDeductions?: AdvanceDeduction[]; residencyPolicy?: "nationality-monthly"; month: string; daysInPeriod: string; employees: PayrollInput[]; residencyExpenses: ResidencyExpense[]; allocations: CostAllocation[] };
-export type RegisteredEmployee = { employee: PayrollInput; active: boolean };
+export type PayrollMonth = { rosterSources?: RosterSource[]; rosterReview?: RosterReview[]; advanceDeductions?: AdvanceDeduction[]; residencyPolicy?: "nationality-monthly"; month: string; daysInPeriod: string; employees: PayrollInput[]; residencyExpenses: ResidencyExpense[]; allocations: CostAllocation[] };
+export type RegisteredEmployee = { employee: PayrollInput; active: boolean; employment?: EmploymentDates; revisions?: EmployeeRevision[] };
 export type PayrollRegister = { advances?: EmployeeAdvance[]; advancePayments?: AdvancePayment[]; departments?: string[]; version: 2; roster: RegisteredEmployee[]; months: Record<string, PayrollMonth>; lastMonth: string };
 export const registerKey = "form-hub-payroll-register-v2";
 const transient = ["absenceDays", "advances", "penalties", "otherDeduction", "overtime"] as const;
 export function prepareMonth(month: string, roster: RegisteredEmployee[], previous: PayrollMonth): PayrollMonth {
-  const employees = roster.filter(item => item.active).map(({ employee }) => {
-    const row = { ...employee };
+  const eligible = roster.filter(item => employeeEligible(item, month));
+  const sources: RosterSource[] = [];
+  const reviews: RosterReview[] = [];
+  const assignmentChanged = new Set<string>();
+  const employees = eligible.map(item => {
+    const selected = employeeForMonth(item, month), row = selected.employee;
+    const source = { employeeId: row.id.trim(), effectiveMonth: selected.effectiveMonth, startDate: item.employment?.startDate ?? "", endDate: item.employment?.endDate ?? "" };
+    sources.push(source);
+    const old = previous.employees.find(employee => employee.id.trim() === row.id.trim());
+    const changed = !!old && (old.department.trim() !== row.department.trim() || old.project.trim() !== row.project.trim());
+    if (changed) assignmentChanged.add(row.id.trim());
+    if (partialEmployment(source, month) || changed) reviews.push({ ...source, assignmentChanged: changed, acknowledged: false });
     for (const key of transient) row[key] = "0";
     return row;
   });
   const ids = new Set(employees.map(row => row.id.trim()));
-  return { month, residencyPolicy: "nationality-monthly", daysInPeriod: previous.daysInPeriod, employees,
+  return { month, residencyPolicy: "nationality-monthly", daysInPeriod: previous.daysInPeriod, employees, ...(sources.length ? { rosterSources: sources } : {}), ...(reviews.length ? { rosterReview: reviews } : {}),
     residencyExpenses: previous.residencyExpenses.filter(row => ids.has(row.employeeId.trim())).map(row => ({ ...row })),
-    allocations: previous.allocations.filter(row => ids.has(row.employeeId.trim())).map(row => ({ ...row })) };
+    allocations: previous.allocations.filter(row => ids.has(row.employeeId.trim()) && !assignmentChanged.has(row.employeeId.trim())).map(row => ({ ...row })) };
 }
 export function mergeRoster(roster: RegisteredEmployee[], employees: PayrollInput[]): RegisteredEmployee[] {
   const ids = employees.map(row => row.id.trim());
@@ -23,7 +34,7 @@ export function mergeRoster(roster: RegisteredEmployee[], employees: PayrollInpu
   const map = new Map(roster.map(item => [item.employee.id.trim(), item]));
   for (const employee of employees) {
     const id = employee.id.trim();
-    map.set(id, { active: map.get(id)?.active ?? true, employee: { ...employee, id } });
+    if (!map.has(id)) map.set(id, { active: true, employee: { ...employee, id } });
   }
   return [...map.values()];
 }
@@ -85,6 +96,7 @@ export function parseRegister(text: string): PayrollRegister {
     throw new Error("قائمة الإدارات والأقسام في النسخة غير صالحة");
   const ids = value.roster.map(item => item.employee.id.trim());
   if (ids.some(id => !id) || new Set(ids).size !== ids.length) throw new Error("قائمة الموظفين تحتوي أرقامًا مكررة أو فارغة");
+  validatePayrollEmployment(value, isPayrollEmployee);
   validateAdvanceRegister(value);
   return value;
 }

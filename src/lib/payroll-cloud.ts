@@ -103,6 +103,9 @@ export async function payrollRequest(path: string, body?: unknown): Promise<unkn
     if (response.status === 401) { clearPayrollSession(); throw new Error("انتهت جلسة الدخول؛ سجل الدخول مجددًا"); }
     const detail = value && typeof value === "object" && "message" in value ? String(value.message) : "";
     const messages: Record<string, string> = {
+      payroll_invalid_employment: "راجع تواريخ العمل وبيانات سريان الموظفين ومراجع إعداد الشهر.",
+      payroll_baseline_history: "لتغيير بيانات موظف موجود استخدم التغيير المؤرخ؛ لا تستبدل بياناته الأساسية بنسخة قديمة.",
+      payroll_employment_review: "راجع المباشرة أو الانتهاء خلال الشهر وتغيير التوزيع، ثم أكد مراجعة إعداد الشهر قبل الإقفال.",
       payroll_period_locked: "المسير مقفل على الخادم. أعد تحميل الحالة، ثم أعد فتح الشهر بسبب موثق قبل تعديله.",
       payroll_receipt_history: "لا يمكن حذف سند سداد سابق أو تغيير أصله؛ استخدم إلغاء السند بسبب موثق.",
       payroll_advance_history: "بيانات أصل السلفة مرتبطة بحركات سابقة ولا يمكن استبدالها.",
