@@ -1,10 +1,12 @@
+import type { PayrollGovernance } from "@/lib/payroll-governance";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppHeader } from "./Brand";
-import { cloudConfigured, loadCloudPayroll, saveCloudPayroll, signInPayroll, signUpPayroll, signOutPayroll, clearPayrollSession, microsoftProviderEnabled, microsoftSignInUrl, completeMicrosoftSignIn } from "@/lib/payroll-cloud";
+import { cloudConfigured, loadCloudPayroll, saveCloudPayroll, signInPayroll, signUpPayroll, signOutPayroll, clearPayrollSession, microsoftProviderEnabled, microsoftSignInUrl, completeMicrosoftSignIn, loadCloudPayrollGovernance, setCloudPayrollPeriod } from "@/lib/payroll-cloud";
 import type { PayrollRegister } from "@/lib/payroll-register";
-export type PayrollCloud = { register: PayrollRegister; save: (register: PayrollRegister) => Promise<void>; logout: () => void };
+export type PayrollCloud = { register: PayrollRegister; save: (register: PayrollRegister) => Promise<void>; logout: () => void; governance: PayrollGovernance | null; refreshGovernance: () => Promise<void>; setPeriodState: (month: string, close: boolean, reason: string) => Promise<void> };
 export function PayrollCloudGate({ children }: { children: (cloud: PayrollCloud) => ReactNode }) {
   const [record, setRecord] = useState<Awaited<ReturnType<typeof loadCloudPayroll>> | null>(null);
+  const [governance, setGovernance] = useState<PayrollGovernance | null>(null);
   const [busy, setBusy] = useState(true);
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("a.elmadin@alostool.com.sa");
@@ -17,7 +19,9 @@ export function PayrollCloudGate({ children }: { children: (cloud: PayrollCloud)
   const queue = useRef<Promise<void>>(Promise.resolve());
   const load = useCallback(async () => {
     setBusy(true);
-    try { const value = await loadCloudPayroll(); version.current = value.version; blocked.current = false; setRecord(value); setMessage(""); }
+    try { const value = await loadCloudPayroll(); const controls = await loadCloudPayrollGovernance();
+      if (controls && controls.version !== value.version) throw new Error("تغيرت بيانات المسير أثناء التحميل؛ أعد تحميلها قبل المتابعة.");
+      version.current = value.version; blocked.current = false; setGovernance(controls); setRecord(value); setMessage(""); }
     catch (error) { setRecord(null); setMessage(error instanceof Error ? error.message : "تعذر تحميل البيانات"); }
     finally { setBusy(false); }
   }, []);
@@ -32,8 +36,26 @@ export function PayrollCloudGate({ children }: { children: (cloud: PayrollCloud)
   const save = useCallback((register: PayrollRegister) => {
     const work = queue.current.catch(() => {}).then(async () => {
       if (blocked.current) throw new Error("أعد تحميل البيانات السحابية قبل متابعة الحفظ؛ توجد نسخة أحدث.");
-      try { version.current = await saveCloudPayroll(register, version.current); }
+      try { version.current = await saveCloudPayroll(register, version.current); setGovernance(previous => previous ? { ...previous, version: version.current } : null); }
       catch (error) { if (error instanceof Error && error.message.includes("تعارض")) blocked.current = true; throw error; }
+    });
+    queue.current = work; return work;
+  }, []);
+  const refreshGovernance = useCallback(() => {
+    const work = queue.current.catch(() => {}).then(async () => {
+      const value = await loadCloudPayrollGovernance();
+      if (value && value.version !== version.current) { blocked.current = true; throw new Error("تعارض: توجد بيانات أحدث على الخادم. احفظ نسخة JSON لتعديلاتك ثم أعد تحميل البيانات."); }
+      setGovernance(value);
+    });
+    queue.current = work; return work;
+  }, []);
+  const setPeriodState = useCallback((month: string, close: boolean, reason: string) => {
+    const work = queue.current.catch(() => {}).then(async () => {
+      if (blocked.current) throw new Error("أعد تحميل البيانات السحابية قبل تغيير حالة الشهر؛ توجد نسخة أحدث.");
+      try {
+        const result = await setCloudPayrollPeriod(month, close, reason, version.current);
+        version.current = result.version; setGovernance(result.governance);
+      } catch (error) { if (error instanceof Error && error.message.includes("تعارض")) blocked.current = true; throw error; }
     });
     queue.current = work; return work;
   }, []);
@@ -48,7 +70,7 @@ export function PayrollCloudGate({ children }: { children: (cloud: PayrollCloud)
     } catch (error) { setMessage(error instanceof Error ? error.message : "تعذر الدخول"); }
     finally { setBusy(false); }
   };
-  if (record) return <>{children({ register: record.register, save, logout })}</>;
+  if (record) return <>{children({ register: record.register, save, logout, governance, refreshGovernance, setPeriodState })}</>;
   return <div dir="rtl" className="payroll-auth-page"><AppHeader />
     <main className="payroll-login-layout">
       <aside className="payroll-login-intro">
