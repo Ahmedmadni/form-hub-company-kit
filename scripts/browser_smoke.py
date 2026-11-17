@@ -201,10 +201,81 @@ def main() -> None:
         mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
         mobile.get_by_text("الرقم الوظيفي موجود بالفعل في مسير هذا الشهر.", exact=True).wait_for()
         mobile.get_by_role("button", name="إلغاء التعديل", exact=True).click()
-        assert mobile.locator(".payroll-grid thead th").count() == 29
+        assert mobile.locator(".payroll-grid .payroll-column-labels th").count() == 29
+        assert mobile.locator(".payroll-grid .payroll-column-groups th[scope=colgroup]").count() == 7
         assert mobile.locator(".payroll-grid-scroll").evaluate("(node) => node.scrollWidth > node.clientWidth")
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
         print("PASS horizontal payroll rows, add, edit, cancel, search, delete, undo and duplicate protection", flush=True)
+        # Employer costs remain distinct from employee deductions across editing, residency and exports.
+        mobile.get_by_role("button", name="تعديل الموظف TEST-01", exact=True).click()
+        mobile.get_by_label("تأمينات الشركة", exact=True).fill("120")
+        mobile.get_by_label("تأمينات الموظف", exact=True).fill("50")
+        mobile.get_by_label("مخصص نهاية الخدمة", exact=True).fill("25")
+        mobile.get_by_label("مخصص الإجازة", exact=True).fill("35")
+        mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
+        mobile.get_by_role("button", name="الإقامات", exact=True).click()
+        mobile.get_by_role("button", name="+ إضافة مصروف", exact=True).click()
+        mobile.get_by_label("الرقم الوظيفي", exact=True).fill("TEST-01")
+        mobile.get_by_label("مرجع السداد", exact=True).fill("SYNTHETIC-RES-01")
+        mobile.get_by_label("المبلغ الفعلي", exact=True).fill("31")
+        mobile.get_by_label("بداية التغطية", exact=True).fill("2027-01-01")
+        mobile.get_by_label("نهاية التغطية", exact=True).fill("2027-01-31")
+        assert mobile.locator(".payroll-residency-share strong").inner_text() == "31.00"
+        mobile.get_by_role("button", name="المسير", exact=True).click()
+        expected_costs = {"residency": "31.00", "medical": "80.00", "employerInsurance": "120.00",
+                          "airfare": "150.00", "eosAccrual": "25.00", "leaveAccrual": "35.00"}
+        assert mobile.locator(".payroll-cost-card").count() == 6
+        for key, expected in expected_costs.items():
+            assert mobile.locator(f'.payroll-cost-card[data-cost-key="{key}"] > strong').inner_text() == expected
+        cost_row = mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"]')
+        assert cost_row.locator('[data-payroll-key="employerExtras"]').inner_text() == "441.00"
+        assert cost_row.locator('[data-payroll-key="net"]').inner_text() == "3,950.00"
+        assert cost_row.locator('[data-payroll-key="companyCost"]').inner_text() == "4,441.00"
+        assert mobile.locator('.payroll-grid tfoot [data-payroll-key="companyCost"]').inner_text() == "6,441.00"
+        medical_color = cost_row.locator(".payroll-cost-medical").evaluate("(node) => getComputedStyle(node).backgroundColor")
+        residency_color = cost_row.locator(".payroll-cost-residency").evaluate("(node) => getComputedStyle(node).backgroundColor")
+        assert medical_color != residency_color
+        mobile.get_by_role("button", name="عرض عمود التأمين الطبي", exact=True).click()
+        mobile.wait_for_function("() => { const c = document.querySelector('thead [data-payroll-key=medical]').getBoundingClientRect(); const r = document.querySelector('.payroll-grid-scroll').getBoundingClientRect(); return c.left >= r.left && c.right <= r.right; }")
+        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
+        mobile.screenshot(path=str(OUT / "mobile_payroll_cost_details.png"), full_page=True)
+        mobile.get_by_role("button", name="الملخصات", exact=True).click()
+        assert mobile.locator(".payroll-cost-grand strong").inner_text() == "441.00"
+        with mobile.expect_download(timeout=15000) as cost_csv:
+            mobile.get_by_role("button", name="تصدير المسير CSV", exact=True).click()
+        cost_csv_path = OUT / "payroll_cost_details.csv"
+        cost_csv.value.save_as(cost_csv_path)
+        import csv as csv_reader
+        with cost_csv_path.open(encoding="utf-8-sig", newline="") as handle:
+            exported = list(csv_reader.DictReader(handle))
+        exported_employee = next(row for row in exported if row["الرقم الوظيفي"] == "TEST-01")
+        assert float(exported_employee["الإقامة للفترة"]) == 31
+        assert float(exported_employee["التأمين الطبي لهذا الشهر"]) == 80
+        assert float(exported_employee["تأمينات الشركة"]) == 120
+        assert float(exported_employee["تكاليف ومخصصات إضافية"]) == 441
+        assert float(exported_employee["التكلفة بعد الغياب"]) == 4441
+        for scope_index in range(3):
+            with mobile.expect_download(timeout=15000) as summary_csv:
+                mobile.locator(".payroll-summary-section").nth(scope_index).get_by_role("button", name="تصدير CSV", exact=True).click()
+            summary_path = OUT / f"payroll_cost_summary_{scope_index}.csv"
+            summary_csv.value.save_as(summary_path)
+            with summary_path.open(encoding="utf-8-sig", newline="") as handle:
+                summary_rows = list(csv_reader.DictReader(handle))
+            assert sum(float(row["إجمالي التكاليف الأخرى"]) for row in summary_rows) == 441
+            assert sum(float(row["التكلفة بعد الغياب"]) for row in summary_rows) == 6441
+        mobile.emulate_media(media="print")
+        assert mobile.locator(".payroll-cost-breakdown").is_visible()
+        mobile.emulate_media(media="screen")
+        mobile.screenshot(path=str(OUT / "mobile_payroll_cost_summary.png"), full_page=True)
+        mobile.set_viewport_size({"width": 1440, "height": 1000})
+        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
+        mobile.screenshot(path=str(OUT / "desktop_payroll_cost_summary.png"), full_page=True)
+        mobile.get_by_role("button", name="المسير", exact=True).click()
+        mobile.get_by_role("button", name="عرض عمود التأمين الطبي", exact=True).click()
+        mobile.wait_for_timeout(450)
+        mobile.screenshot(path=str(OUT / "desktop_payroll_cost_details.png"), full_page=True)
+        mobile.set_viewport_size({"width": 390, "height": 844})
+        print("PASS distinct shaded monthly cost details, residency share, company vs employee insurance and CSV reconciliation", flush=True)
         mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
         mobile.get_by_label("حالة TEST-01", exact=True).select_option("inactive")
         mobile.get_by_label("شهر المسير", exact=True).fill("2027-02")

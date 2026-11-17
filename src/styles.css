@@ -1178,3 +1178,38 @@
 .payroll-login-mode{display:block;margin:19px auto;color:#8c651f;text-decoration:underline;font-size:14px}
 .payroll-login-admin{border-top:1px solid #e4e0d5;padding-top:17px;margin-top:20px;color:#817b6f;font-size:12px;line-height:1.9;overflow-wrap:anywhere}
 @media(max-width:750px){.payroll-login-layout{grid-template-columns:1fr;gap:15px;margin-top:20px;padding-inline:14px}.payroll-login-intro{padding:22px}.payroll-login-intro h2{font-size:27px;margin:12px 0}.payroll-login-intro ul{display:none}.payroll-login-card{padding:23px}.payroll-login-card h1{font-size:22px}}
+
+/* Distinct payroll earnings, deductions and monthly employer cost categories. */
+.payroll-cost-residency{--cost-bg:#fff4d9;--cost-edge:#ae7718}
+.payroll-cost-medical{--cost-bg:#e4f4ee;--cost-edge:#287358}
+.payroll-cost-employerInsurance{--cost-bg:#e8f0fd;--cost-edge:#3c66a1}
+.payroll-cost-airfare{--cost-bg:#f0eafd;--cost-edge:#7654a7}
+.payroll-cost-eosAccrual{--cost-bg:#fbe9e6;--cost-edge:#a75a49}
+.payroll-cost-leaveAccrual{--cost-bg:#e5f4f7;--cost-edge:#307383}
+.payroll-cost-breakdown{border:1px solid #d5ddda;border-radius:10px;padding:16px;background:#fbfcfb;margin:18px 0}
+.payroll-cost-breakdown h3{font-size:16px;font-weight:750}.payroll-cost-breakdown .payroll-summary-heading p{font-size:12px;line-height:1.8;color:#555d58;max-width:700px;margin-top:6px}
+.payroll-cost-grand{background:#254f45;color:#fff;padding:10px 16px;border-radius:7px;font-size:12px;white-space:nowrap}.payroll-cost-grand strong{display:block;font-size:21px;direction:ltr;text-align:right;margin-top:4px;font-variant-numeric:tabular-nums}
+.payroll-cost-cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.payroll-cost-card{background:var(--cost-bg);border:1px solid var(--cost-edge);border-block-start:4px solid var(--cost-edge);padding:12px;border-radius:7px;min-width:0}
+.payroll-cost-card h4{font-size:13px;font-weight:750;line-height:1.6}.payroll-cost-card>strong{display:block;direction:ltr;text-align:right;font-size:20px;font-weight:750;font-variant-numeric:tabular-nums;margin:9px 0}
+.payroll-cost-card p{font-size:11px;line-height:1.8;min-height:40px;color:#454d48}.payroll-cost-card button{margin-top:10px;font-size:11px;background:#ffffffb8;border-color:var(--cost-edge)}
+.payroll-cost-equation{font-size:12px;line-height:1.9;color:#44564c;margin-top:14px;padding-top:12px;border-top:1px solid #dce4df}
+.payroll-default-cost{background:var(--cost-bg);border-inline-start:3px solid var(--cost-edge);padding:10px;border-radius:5px}
+.payroll-residency-share{font-size:13px;line-height:1.9;margin:12px 0;color:#634a1c}.payroll-residency-share strong{font-size:17px;font-variant-numeric:tabular-nums}
+.payroll-item.payroll-cost-residency{background:var(--cost-bg);border-inline-start:4px solid var(--cost-edge)}
+.payroll-grid .payroll-column-groups th{height:38px;padding:7px 12px;top:0;z-index:5;font-size:13px;letter-spacing:0}
+.payroll-grid .payroll-column-labels th{top:38px;height:64px}
+.payroll-grid .payroll-group-earnings{background:#f0f7ef}.payroll-grid .payroll-group-deductions{background:#fff1ed}
+.payroll-grid .payroll-group-company{background:#f0f5f3}.payroll-grid .payroll-group-net,.payroll-grid .payroll-group-total{background:#e0eee5;font-weight:750}
+.payroll-grid .payroll-column-groups .payroll-group-identity{background:#ddd7c7}.payroll-grid .payroll-column-groups .payroll-group-earnings{background:#dcebd8}
+.payroll-grid .payroll-column-groups .payroll-group-deductions{background:#f0d7ce}.payroll-grid .payroll-column-groups .payroll-group-company{background:#254f45;color:#fff}
+.payroll-grid .payroll-column-groups .payroll-group-net,.payroll-grid .payroll-column-groups .payroll-group-total{background:#355d42;color:#fff}
+:is(.payroll-grid,.payroll-table-wrap) :is(th,td)[class*="payroll-cost-"]{background:var(--cost-bg);border-inline-start:2px solid var(--cost-edge)}
+.payroll-grid .payroll-group-start{border-inline-start:3px solid #9d9b8c}
+.payroll-grid .is-editing td{box-shadow:inset 0 2px #c99e43,inset 0 -2px #c99e43}
+.payroll-grid tfoot td{font-weight:750;border-block-start:2px solid #6f7f70;font-variant-numeric:tabular-nums}
+.payroll-table-wrap .payroll-group-company{background:#e1eee6;font-weight:750}
+.payroll-cost-card button:focus-visible,.payroll-grid-scroll:focus-visible{outline:3px solid #2c6472;outline-offset:3px}
+@media(max-width:1100px){.payroll-cost-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.payroll-cost-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.payroll-cost-breakdown{padding:11px}.payroll-cost-card>strong{font-size:18px}.payroll-cost-grand{width:100%}}
+@media print{.payroll-cost-breakdown{padding:9px;break-inside:avoid}.payroll-cost-cards{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.payroll-cost-card{padding:6px}.payroll-cost-card h4,.payroll-cost-card p,.payroll-cost-equation{font-size:8px}.payroll-cost-card>strong{font-size:13px}.payroll-cost-grand strong{font-size:16px}.payroll-cost-card p{min-height:0}.payroll-cost-card,.payroll-table-wrap th,.payroll-table-wrap td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
