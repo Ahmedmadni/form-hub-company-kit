@@ -1246,3 +1246,9 @@
 .advances-manual-review input{width:20px;min-height:20px;margin-top:4px;flex:none}
 @media(max-width:650px){.advances-workspace .payroll-head{flex-direction:column;gap:10px}.advances-workspace .payroll-fields{grid-template-columns:1fr}.advances-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.advances-workspace .payroll-row-actions{flex-wrap:wrap}}
 @media print{.advances-table table{min-width:0;width:100%;font-size:9px}.advances-table th,.advances-table td{padding:4px;white-space:normal}.advances-table input{border:0;padding:0;width:70px;min-height:0;font-size:9px}.advances-metrics{grid-template-columns:repeat(4,1fr)}}
+
+/* Server-owned payroll closure leaves reports readable and defaults independent. */
+.payroll-edit-controls{border:0;padding:0;margin:0;min-inline-size:0;width:100%}
+.payroll-edit-controls:disabled input,.payroll-edit-controls:disabled select{background:#f1f0eb;color:#514e46;opacity:1}
+.payroll-governance-history{margin-top:18px}.payroll-governance-history summary{cursor:pointer;font-weight:750;padding:12px;background:#f2e7cc;border:1px solid #d8c391}
+[data-period-status]{border:1px solid #a48940;background:#fff4d9;padding:8px 15px;border-radius:5px}
