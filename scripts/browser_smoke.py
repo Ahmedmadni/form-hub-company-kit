@@ -127,7 +127,7 @@ def main() -> None:
         with zipfile.ZipFile(workbook_bytes, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             archive.writestr("xl/workbook.xml", '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="مسير الرواتب" sheetId="1" r:id="rId1"/></sheets></workbook>')
             archive.writestr("xl/_rels/workbook.xml.rels", '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>')
-            archive.writestr("xl/worksheets/sheet1.xml", '<worksheet><sheetData><row r="10"><c r="B10" t="inlineStr"><is><t>الرقم الوظيفي</t></is></c></row><row r="11"><c r="B11" t="inlineStr"><is><t>TEST-01</t></is></c><c r="C11" t="inlineStr"><is><t>موظف تجريبي</t></is></c><c r="E11" t="inlineStr"><is><t>التشغيل</t></is></c><c r="I11"><v>3000</v></c><c r="J11"><v>1000</v></c></row></sheetData></worksheet>')
+            archive.writestr("xl/worksheets/sheet1.xml", '<worksheet><sheetData><row r="10"><c r="B10" t="inlineStr"><is><t>الرقم الوظيفي</t></is></c><c r="G10" t="inlineStr"><is><t>الجنسية / التأمينات</t></is></c></row><row r="11"><c r="B11" t="inlineStr"><is><t>TEST-01</t></is></c><c r="C11" t="inlineStr"><is><t>موظف تجريبي</t></is></c><c r="E11" t="inlineStr"><is><t>التشغيل</t></is></c><c r="G11" t="inlineStr"><is><t>سعودي - خاضع</t></is></c><c r="I11"><v>3000</v></c><c r="J11"><v>1000</v></c></row></sheetData></worksheet>')
         response = mobile.goto(BASE + "/payroll", wait_until="domcontentloaded", timeout=45000)
         assert response is not None and response.status < 400
         mobile.get_by_role("heading", name="مسير الرواتب ومراكز التكلفة").wait_for(timeout=20000)
@@ -187,6 +187,7 @@ def main() -> None:
         mobile.get_by_label("اسم الموظف", exact=True).fill("موظف إضافي تجريبي")
         mobile.get_by_label("الإدارة", exact=True).fill("المالية")
         mobile.get_by_label("الأساسي", exact=True).fill("2000")
+        mobile.get_by_label("الجنسية", exact=True).select_option("saudi")
         mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
         assert mobile.locator(".payroll-grid-row").count() == 2
         mobile.get_by_label("البحث في موظفي المسير", exact=True).fill("TEST-02")
@@ -201,13 +202,26 @@ def main() -> None:
         mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
         mobile.get_by_text("الرقم الوظيفي موجود بالفعل في مسير هذا الشهر.", exact=True).wait_for()
         mobile.get_by_role("button", name="إلغاء التعديل", exact=True).click()
-        assert mobile.locator(".payroll-grid .payroll-column-labels th").count() == 29
+        assert mobile.locator(".payroll-grid .payroll-column-labels th").count() == 30
         assert mobile.locator(".payroll-grid .payroll-column-groups th[scope=colgroup]").count() == 7
         assert mobile.locator(".payroll-grid-scroll").evaluate("(node) => node.scrollWidth > node.clientWidth")
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
         print("PASS horizontal payroll rows, add, edit, cancel, search, delete, undo and duplicate protection", flush=True)
+        # Import only explicit nationality, not the different salary present in the source workbook.
+        nationality_bytes = io.BytesIO()
+        with zipfile.ZipFile(workbook_bytes) as original, zipfile.ZipFile(nationality_bytes, "w", compression=zipfile.ZIP_DEFLATED) as updated:
+            for name in original.namelist():
+                content = original.read(name)
+                if name == "xl/worksheets/sheet1.xml":
+                    content = content.decode("utf-8").replace("سعودي - خاضع", "مقيم - غير خاضع").replace("<v>3000</v>", "<v>99999</v>").encode("utf-8")
+                updated.writestr(name, content)
+        mobile.get_by_label("ملف استيراد الجنسيات فقط", exact=True).set_input_files(
+            {"name": "nationalities.xlsx", "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "buffer": nationality_bytes.getvalue()})
+        mobile.get_by_text("طابقت جنسية 1 موظف", exact=False).wait_for()
         # Employer costs remain distinct from employee deductions across editing, residency and exports.
         mobile.get_by_role("button", name="تعديل الموظف TEST-01", exact=True).click()
+        assert mobile.get_by_label("الجنسية", exact=True).input_value() == "non-saudi"
+        assert mobile.get_by_label("الأساسي", exact=True).input_value() == "3000"
         mobile.get_by_label("تأمينات الشركة", exact=True).fill("120")
         mobile.get_by_label("تأمينات الموظف", exact=True).fill("50")
         mobile.get_by_label("مخصص نهاية الخدمة", exact=True).fill("25")
@@ -222,16 +236,17 @@ def main() -> None:
         mobile.get_by_label("نهاية التغطية", exact=True).fill("2027-01-31")
         assert mobile.locator(".payroll-residency-share strong").inner_text() == "31.00"
         mobile.get_by_role("button", name="المسير", exact=True).click()
-        expected_costs = {"residency": "31.00", "medical": "80.00", "employerInsurance": "120.00",
+        expected_costs = {"residency": "862.50", "medical": "80.00", "employerInsurance": "120.00",
                           "airfare": "150.00", "eosAccrual": "25.00", "leaveAccrual": "35.00"}
         assert mobile.locator(".payroll-cost-card").count() == 6
         for key, expected in expected_costs.items():
             assert mobile.locator(f'.payroll-cost-card[data-cost-key="{key}"] > strong').inner_text() == expected
         cost_row = mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"]')
-        assert cost_row.locator('[data-payroll-key="employerExtras"]').inner_text() == "441.00"
+        assert cost_row.locator('[data-payroll-key="employerExtras"]').inner_text() == "1,272.50"
         assert cost_row.locator('[data-payroll-key="net"]').inner_text() == "3,950.00"
-        assert cost_row.locator('[data-payroll-key="companyCost"]').inner_text() == "4,441.00"
-        assert mobile.locator('.payroll-grid tfoot [data-payroll-key="companyCost"]').inner_text() == "6,441.00"
+        assert cost_row.locator('[data-payroll-key="companyCost"]').inner_text() == "5,272.50"
+        assert mobile.locator('.payroll-grid tfoot [data-payroll-key="companyCost"]').inner_text() == "7,272.50"
+        assert mobile.locator('.payroll-grid-row[data-employee-id="TEST-02"] [data-payroll-key="residency"]').inner_text() == "0.00"
         medical_color = cost_row.locator(".payroll-cost-medical").evaluate("(node) => getComputedStyle(node).backgroundColor")
         residency_color = cost_row.locator(".payroll-cost-residency").evaluate("(node) => getComputedStyle(node).backgroundColor")
         assert medical_color != residency_color
@@ -240,7 +255,7 @@ def main() -> None:
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
         mobile.screenshot(path=str(OUT / "mobile_payroll_cost_details.png"), full_page=True)
         mobile.get_by_role("button", name="الملخصات", exact=True).click()
-        assert mobile.locator(".payroll-cost-grand strong").inner_text() == "441.00"
+        assert mobile.locator(".payroll-cost-grand strong").inner_text() == "1,272.50"
         with mobile.expect_download(timeout=15000) as cost_csv:
             mobile.get_by_role("button", name="تصدير المسير CSV", exact=True).click()
         cost_csv_path = OUT / "payroll_cost_details.csv"
@@ -249,11 +264,11 @@ def main() -> None:
         with cost_csv_path.open(encoding="utf-8-sig", newline="") as handle:
             exported = list(csv_reader.DictReader(handle))
         exported_employee = next(row for row in exported if row["الرقم الوظيفي"] == "TEST-01")
-        assert float(exported_employee["الإقامة للفترة"]) == 31
+        assert float(exported_employee["الإقامة ورخص العمل للفترة"]) == 862.5
         assert float(exported_employee["التأمين الطبي لهذا الشهر"]) == 80
         assert float(exported_employee["تأمينات الشركة"]) == 120
-        assert float(exported_employee["تكاليف ومخصصات إضافية"]) == 441
-        assert float(exported_employee["التكلفة بعد الغياب"]) == 4441
+        assert float(exported_employee["تكاليف ومخصصات إضافية"]) == 1272.5
+        assert float(exported_employee["التكلفة بعد الغياب"]) == 5272.5
         for scope_index in range(3):
             with mobile.expect_download(timeout=15000) as summary_csv:
                 mobile.locator(".payroll-summary-section").nth(scope_index).get_by_role("button", name="تصدير CSV", exact=True).click()
@@ -261,8 +276,8 @@ def main() -> None:
             summary_csv.value.save_as(summary_path)
             with summary_path.open(encoding="utf-8-sig", newline="") as handle:
                 summary_rows = list(csv_reader.DictReader(handle))
-            assert sum(float(row["إجمالي التكاليف الأخرى"]) for row in summary_rows) == 441
-            assert sum(float(row["التكلفة بعد الغياب"]) for row in summary_rows) == 6441
+            assert sum(float(row["إجمالي التكاليف الأخرى"]) for row in summary_rows) == 1272.5
+            assert sum(float(row["التكلفة بعد الغياب"]) for row in summary_rows) == 7272.5
         mobile.emulate_media(media="print")
         assert mobile.locator(".payroll-cost-breakdown").is_visible()
         mobile.emulate_media(media="screen")
