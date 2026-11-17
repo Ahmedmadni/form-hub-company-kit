@@ -1,5 +1,5 @@
 import type { PayrollInput, ResidencyExpense, CostAllocation } from "./payroll-costs";
-export type PayrollMonth = { month: string; daysInPeriod: string; employees: PayrollInput[]; residencyExpenses: ResidencyExpense[]; allocations: CostAllocation[] };
+export type PayrollMonth = { residencyPolicy?: "nationality-monthly"; month: string; daysInPeriod: string; employees: PayrollInput[]; residencyExpenses: ResidencyExpense[]; allocations: CostAllocation[] };
 export type RegisteredEmployee = { employee: PayrollInput; active: boolean };
 export type PayrollRegister = { version: 2; roster: RegisteredEmployee[]; months: Record<string, PayrollMonth>; lastMonth: string };
 export const registerKey = "form-hub-payroll-register-v2";
@@ -11,7 +11,7 @@ export function prepareMonth(month: string, roster: RegisteredEmployee[], previo
     return row;
   });
   const ids = new Set(employees.map(row => row.id.trim()));
-  return { month, daysInPeriod: previous.daysInPeriod, employees,
+  return { month, residencyPolicy: "nationality-monthly", daysInPeriod: previous.daysInPeriod, employees,
     residencyExpenses: previous.residencyExpenses.filter(row => ids.has(row.employeeId.trim())).map(row => ({ ...row })),
     allocations: previous.allocations.filter(row => ids.has(row.employeeId.trim())).map(row => ({ ...row })) };
 }
@@ -33,12 +33,36 @@ function fields(value: unknown, keys: string[]): boolean {
   return !!value && typeof value === "object" && !Array.isArray(value) &&
     keys.every(key => typeof (value as Record<string, unknown>)[key] === "string" && String((value as Record<string, unknown>)[key]).length < 500);
 }
+
+export function isPayrollEmployee(value: unknown): value is PayrollInput {
+  if (!fields(value, employeeKeys)) return false;
+  const nationality = (value as Record<string, unknown>)["nationality"];
+  return nationality === undefined || ["unknown", "saudi", "non-saudi"].includes(String(nationality)) && typeof nationality === "string";
+}
+/** Only nationality is copied, after an explicit employee ID AND name match. */
+export function applyNationalities(employees: PayrollInput[], source: PayrollInput[]) {
+  const candidates = source.filter((row): row is PayrollInput & { nationality: "saudi" | "non-saudi" } => row.id.trim() !== "" && row.name.trim() !== "" && (row.nationality === "saudi" || row.nationality === "non-saudi"));
+  const byId = new Map(candidates.map(row => [row.id.trim(), row]));
+  if (byId.size !== candidates.length) throw new Error("ملف الجنسيات يحتوي أرقامًا وظيفية مكررة؛ لم تُطبّق بيانات");
+  if (!candidates.length) throw new Error("لا توجد جنسيات صريحة صالحة في عمود الجنسية؛ لم تُطبّق بيانات");
+  const nameKey = (name: string) => name.trim().replace(/\s+/g, " ");
+  let matched = 0;
+  const updated = employees.map(row => {
+    const match = byId.get(row.id.trim());
+    if (!match || nameKey(match.name) !== nameKey(row.name)) return row;
+    matched++;
+    return { ...row, nationality: match.nationality };
+  });
+  return { employees: updated, matched, missing: employees.length - matched };
+}
+
 export function isPayrollMonth(value: unknown): value is PayrollMonth {
   if (!value || typeof value !== "object") return false;
   const row = value as PayrollMonth;
   return typeof row.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(row.month) &&
     typeof row.daysInPeriod === "string" && Array.isArray(row.employees) && row.employees.length <= 3000 &&
-    row.employees.every(item => fields(item, employeeKeys)) && Array.isArray(row.residencyExpenses) && row.residencyExpenses.length <= 10000 &&
+    (row.residencyPolicy === undefined || row.residencyPolicy === "nationality-monthly") &&
+    row.employees.every(isPayrollEmployee) && Array.isArray(row.residencyExpenses) && row.residencyExpenses.length <= 10000 &&
     row.residencyExpenses.every(item => fields(item, ["employeeId", "reference", "amount", "coverageStart", "coverageEnd"])) &&
     Array.isArray(row.allocations) && row.allocations.length <= 10000 &&
     row.allocations.every(item => fields(item, ["employeeId", "department", "project", "percent"]));
@@ -47,7 +71,7 @@ export function parseRegister(text: string): PayrollRegister {
   if (text.length > 30_000_000) throw new Error("نسخة السجل كبيرة جدًا");
   const value = JSON.parse(text) as PayrollRegister;
   if (!value || value.version !== 2 || !Array.isArray(value.roster) || value.roster.length > 3000 ||
-    !value.roster.every(item => item && typeof item.active === "boolean" && fields(item.employee, employeeKeys)) ||
+    !value.roster.every(item => item && typeof item.active === "boolean" && isPayrollEmployee(item.employee)) ||
     !value.months || typeof value.months !== "object" || Array.isArray(value.months) ||
     Object.keys(value.months).length > 240 || !Object.entries(value.months).every(([key, month]) => isPayrollMonth(month) && key === month.month) ||
     typeof value.lastMonth !== "string" || !isPayrollMonth(value.months[value.lastMonth]))

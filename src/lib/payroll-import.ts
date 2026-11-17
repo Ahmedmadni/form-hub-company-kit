@@ -1,4 +1,4 @@
-import type { PayrollInput } from "./payroll-costs";
+import { normalizePayrollNationality, type PayrollInput } from "./payroll-costs";
 
 /** Reads the value cells of the supplied FIN-PY-01 layout in memory. Identity and bank cells are ignored. */
 async function unzipEntry(bytes: Uint8Array, path: string): Promise<string> {
@@ -67,6 +67,7 @@ export async function importPayrollXlsx(file: File): Promise<PayrollInput[]> {
   const header = Array.from(rows).find(row => row.getAttribute("r") === "10");
   if (!header || !Array.from(header.getElementsByTagName("c")).some(cell => cell.getAttribute("r") === "B10" && valueOf(cell, shared).includes("الرقم الوظيفي")))
     throw new Error("تنسيق مسير الرواتب لا يطابق FIN-PY-01؛ لم تُستورد بيانات");
+  const hasNationalityHeader = Array.from(header.getElementsByTagName("c")).some(cell => cell.getAttribute("r") === "G10" && valueOf(cell, shared).includes("الجنسية"));
   const output: PayrollInput[] = [];
   for (const row of Array.from(rows)) {
     if (Number(row.getAttribute("r")) <= 10) continue;
@@ -75,7 +76,7 @@ export async function importPayrollXlsx(file: File): Promise<PayrollInput[]> {
     if (!cells[1] && !cells[2]) continue;
     if (!cells[1] || !cells[2]) continue;
     const get = (column: number) => cells[column] || "0";
-    output.push({ id: cells[1], name: cells[2], jobTitle: cells[3] ?? "", department: cells[4] ?? "", project: "",
+    output.push({ id: cells[1], name: cells[2], nationality: hasNationalityHeader ? normalizePayrollNationality(cells[6] ?? "") : "unknown", jobTitle: cells[3] ?? "", department: cells[4] ?? "", project: "",
       absenceDays: get(7), basic: get(8), housing: get(9), transport: get(10), otherAllowance: get(11), overtime: get(12),
       employeeInsurance: get(14), advances: get(16), penalties: get(17), otherDeduction: get(18),
       eosAccrual: get(27), leaveAccrual: get(28), medical: get(29), employerInsurance: get(30), airfare: get(31) });

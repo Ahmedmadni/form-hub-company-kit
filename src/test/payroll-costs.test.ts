@@ -55,3 +55,30 @@ describe("payroll and project costs", () => {
     expect(result.issues.map(issue => issue.code)).toContain("residency-date:0");
   });
 });
+
+describe("user-defined monthly residency and work permit policy", () => {
+ const expense = { employeeId: "E1", reference: "DOC-1", amount: "300", coverageStart: "2026-11-01", coverageEnd: "2026-11-30" };
+ it("charges a non-Saudi 862.50 once, including when a documented payment exists", () => {
+  const result = calculatePayroll(input({ residencyPolicy: "nationality-monthly", employees: [employee({ nationality: "non-saudi" })], residencyExpenses: [expense] }));
+  expect(result.issues).toEqual([]);
+  expect(result.rows[0]).toMatchObject({ residency: 862.5, employerExtras: 1562.5, net: 4150, companyCost: 6012.5 });
+ });
+ it("charges a Saudi zero even when payment references are retained", () => {
+  const result = calculatePayroll(input({ residencyPolicy: "nationality-monthly", employees: [employee({ nationality: "saudi" })], residencyExpenses: [expense] }));
+  expect(result.rows[0]).toMatchObject({ residency: 0, employerExtras: 700, companyCost: 5150 });
+ });
+ it("requires explicit nationality for policy months", () => {
+  const result = calculatePayroll(input({ residencyPolicy: "nationality-monthly" }));
+  expect(result.issues.map(issue => issue.code)).toContain("nationality:E1");
+ });
+ it("keeps archived documented calculations until that month's policy is explicitly changed", () => {
+  const result = calculatePayroll(input({ employees: [employee({ nationality: "non-saudi" })], residencyExpenses: [expense] }));
+  expect(result.rows[0]!.residency).toBe(300);
+ });
+ it("preserves 862.50 across split cost centers at cent precision", () => {
+  const result = calculatePayroll(input({ residencyPolicy: "nationality-monthly", employees: [employee({ nationality: "non-saudi" })],
+   allocations: [{ employeeId: "E1", department: "التشغيل", project: "أ", percent: "33.33" }, { employeeId: "E1", department: "التشغيل", project: "ب", percent: "66.67" }] }));
+  expect(result.summaries.reduce((sum, row) => sum + row.residency, 0)).toBe(862.5);
+  expect(result.summaries.reduce((sum, row) => sum + row.companyCost, 0)).toBe(result.rows[0]!.companyCost);
+ });
+});

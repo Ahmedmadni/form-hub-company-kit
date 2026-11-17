@@ -1213,3 +1213,8 @@
 @media(max-width:1100px){.payroll-cost-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.payroll-cost-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.payroll-cost-breakdown{padding:11px}.payroll-cost-card>strong{font-size:18px}.payroll-cost-grand{width:100%}}
 @media print{.payroll-cost-breakdown{padding:9px;break-inside:avoid}.payroll-cost-cards{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.payroll-cost-card{padding:6px}.payroll-cost-card h4,.payroll-cost-card p,.payroll-cost-equation{font-size:8px}.payroll-cost-card>strong{font-size:13px}.payroll-cost-grand strong{font-size:16px}.payroll-cost-card p{min-height:0}.payroll-cost-card,.payroll-table-wrap th,.payroll-table-wrap td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+.payroll-residency-policy{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;background:#fff4d9;border:1px solid #d8ba71;border-inline-start:5px solid #ae7718;padding:16px;margin-top:16px;border-radius:7px}
+.payroll-residency-policy h2{font-weight:750;font-size:16px}.payroll-residency-policy p{font-size:13px;line-height:1.9;margin-top:7px}
+.payroll-nationality-warning{font-weight:650;color:#8b4127}.payroll-grid select{width:165px;min-width:140px;min-height:34px;border:1px solid #b9ad94;border-radius:4px;background:#fff;padding:4px;font:inherit}
+.payroll-fields select{min-height:40px;border:1px solid #b9ad94;border-radius:4px;background:#fff;padding:6px;font:inherit}
