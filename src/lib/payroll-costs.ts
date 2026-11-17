@@ -1,3 +1,4 @@
+import type { AdvanceDeduction } from "./payroll-advances";
 /** Browser-only payroll and cost allocation calculations. No employee data is stored here. */
 export type PayrollNationality = "unknown" | "saudi" | "non-saudi";
 export const monthlyNonSaudiResidencyCost = 862.5;
@@ -23,7 +24,7 @@ export type PayrollIssue = { code: string; message: string; employeeId?: string 
 export type PayrollResult = {
   id: string; name: string; jobTitle: string; department: string; project: string;
   basic: number; housing: number; transport: number; otherAllowance: number; overtime: number;
-  gross: number; employeeInsurance: number; absenceDeduction: number; advances: number;
+  gross: number; employeeInsurance: number; absenceDeduction: number; advances: number; managedAdvances: number;
   penalties: number; otherDeduction: number; deductions: number; net: number;
   residency: number; eosAccrual: number; leaveAccrual: number; medical: number;
   employerInsurance: number; airfare: number; employerExtras: number; nominalCompanyCost: number; companyCost: number;
@@ -103,7 +104,7 @@ function distribute(value: number, percentages: number[]): number[] {
 }
 
 export function calculatePayroll(input: { month: string; daysInPeriod: string; employees: PayrollInput[];
-  residencyExpenses: ResidencyExpense[]; allocations: CostAllocation[]; residencyPolicy?: "nationality-monthly" }) {
+  residencyExpenses: ResidencyExpense[]; allocations: CostAllocation[]; residencyPolicy?: "nationality-monthly"; advanceDeductions?: AdvanceDeduction[] }) {
   const issues: PayrollIssue[] = [];
   const rows: PayrollResult[] = [];
   const summaries = new Map<string, CostSummary>();
@@ -124,6 +125,20 @@ export function calculatePayroll(input: { month: string; daysInPeriod: string; e
     if (!bounds || residencyForMonth(expense, input.month) === undefined)
       issues.push({ code: `residency-date:${index}`, message: "مبلغ الإقامة أو فترة تغطيته غير صالح", employeeId: expense.employeeId });
   });
+  const managedByEmployee = new Map<string, number>();
+  const managedIds = new Set<string>();
+  for (const [index, deduction] of (input.advanceDeductions ?? []).entries()) {
+    const value = amount(deduction.amount);
+    if (!deduction.advanceId.trim() || value === undefined || value <= 0 ||
+      !input.employees.some(row => row.id.trim() === deduction.employeeId.trim())) {
+      issues.push({ code: "advance-link:" + index, message: "راجع ربط قسط السلفة ومبلغه والموظف" }); continue;
+    }
+    if (managedIds.has(deduction.advanceId)) {
+      issues.push({ code: "advance-duplicate:" + index, message: "تكرر قسط السلفة في هذا الشهر" }); continue;
+    }
+    managedIds.add(deduction.advanceId);
+    managedByEmployee.set(deduction.employeeId.trim(), money((managedByEmployee.get(deduction.employeeId.trim()) ?? 0) + value));
+  }
   input.employees.forEach((employee, index) => {
     const id = employee.id.trim();
     if (!id || !employee.name.trim()) { issues.push({ code: `employee:${index}`, message: "الرقم الوظيفي والاسم مطلوبان" }); return; }
@@ -141,7 +156,9 @@ export function calculatePayroll(input: { month: string; daysInPeriod: string; e
     }
     const gross = money(values.basic + values.housing + values.transport + values.otherAllowance + values.overtime);
     const absenceDeduction = money((values.basic + values.housing + values.transport + values.otherAllowance) * values.absenceDays / daysInPeriod);
-    const deductions = money(values.employeeInsurance + absenceDeduction + values.advances + values.penalties + values.otherDeduction);
+    const managedAdvances = managedByEmployee.get(id) ?? 0;
+    const advances = money(values.advances + managedAdvances);
+    const deductions = money(values.employeeInsurance + absenceDeduction + advances + values.penalties + values.otherDeduction);
     const net = money(gross - deductions);
     if (net < 0) issues.push({ code: `negative-net:${id}`, message: "صافي الراتب سالب؛ راجع الاستقطاعات", employeeId: id });
     if (input.residencyPolicy === "nationality-monthly" && !["saudi", "non-saudi"].includes(employee.nationality ?? ""))
@@ -157,7 +174,7 @@ export function calculatePayroll(input: { month: string; daysInPeriod: string; e
       department: employee.department.trim(), project: employee.project.trim(),
       basic: values.basic, housing: values.housing, transport: values.transport, otherAllowance: values.otherAllowance,
       overtime: values.overtime, gross, employeeInsurance: values.employeeInsurance, absenceDeduction,
-      advances: values.advances, penalties: values.penalties, otherDeduction: values.otherDeduction,
+      advances, managedAdvances, penalties: values.penalties, otherDeduction: values.otherDeduction,
       deductions, net, residency, eosAccrual: values.eosAccrual, leaveAccrual: values.leaveAccrual,
       medical: values.medical, employerInsurance: values.employerInsurance, airfare: values.airfare,
       employerExtras, nominalCompanyCost, companyCost };
