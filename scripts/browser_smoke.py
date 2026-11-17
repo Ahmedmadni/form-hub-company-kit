@@ -254,10 +254,27 @@ def main() -> None:
         assert float(exported_employee["تأمينات الشركة"]) == 120
         assert float(exported_employee["تكاليف ومخصصات إضافية"]) == 441
         assert float(exported_employee["التكلفة بعد الغياب"]) == 4441
+        for scope_index in range(3):
+            with mobile.expect_download(timeout=15000) as summary_csv:
+                mobile.locator(".payroll-summary-section").nth(scope_index).get_by_role("button", name="تصدير CSV", exact=True).click()
+            summary_path = OUT / f"payroll_cost_summary_{scope_index}.csv"
+            summary_csv.value.save_as(summary_path)
+            with summary_path.open(encoding="utf-8-sig", newline="") as handle:
+                summary_rows = list(csv_reader.DictReader(handle))
+            assert sum(float(row["إجمالي التكاليف الأخرى"]) for row in summary_rows) == 441
+            assert sum(float(row["التكلفة بعد الغياب"]) for row in summary_rows) == 6441
         mobile.emulate_media(media="print")
         assert mobile.locator(".payroll-cost-breakdown").is_visible()
         mobile.emulate_media(media="screen")
         mobile.screenshot(path=str(OUT / "mobile_payroll_cost_summary.png"), full_page=True)
+        mobile.set_viewport_size({"width": 1440, "height": 1000})
+        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
+        mobile.screenshot(path=str(OUT / "desktop_payroll_cost_summary.png"), full_page=True)
+        mobile.get_by_role("button", name="المسير", exact=True).click()
+        mobile.get_by_role("button", name="عرض عمود التأمين الطبي", exact=True).click()
+        mobile.wait_for_timeout(450)
+        mobile.screenshot(path=str(OUT / "desktop_payroll_cost_details.png"), full_page=True)
+        mobile.set_viewport_size({"width": 390, "height": 844})
         print("PASS distinct shaded monthly cost details, residency share, company vs employee insurance and CSV reconciliation", flush=True)
         mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
         mobile.get_by_label("حالة TEST-01", exact=True).select_option("inactive")
