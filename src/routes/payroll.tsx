@@ -1,3 +1,5 @@
+import { PayrollGovernancePanel } from "@/components/PayrollGovernancePanel";
+import { payrollPeriodClosed } from "@/lib/payroll-governance";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppHeader } from "@/components/Brand";
@@ -138,6 +140,8 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
     const empty = initial();
     return cloud.register.months[cloud.register.lastMonth] ?? prepareMonth(empty.month, cloud.register.roster, empty);
   });
+  const periodClosed = payrollPeriodClosed(cloud.governance, data.month);
+  const [periodBusy, setPeriodBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("payroll");
   const [notice, setNotice] = useState("");
   const [searchEmployee, setSearchEmployee] = useState("");
@@ -252,6 +256,21 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
   const nationalityUploadRef = useRef<HTMLInputElement>(null);
   const result = useMemo(() => calculatePayroll(data), [data]);
   const valid = data.employees.length > 0 && result.issues.length === 0;
+  const transitionPeriod = async (close: boolean, reason: string) => {
+    if (draftEmployee) throw new Error("احفظ بند الموظف أو ألغِ التعديل قبل تغيير حالة المسير.");
+    if (periodBusy) return;
+    if (autosaveTimer.current) { clearTimeout(autosaveTimer.current); autosaveTimer.current = null; }
+    ++saveSequence.current; setPeriodBusy(true); setSaveState("جارٍ تأكيد الحفظ وحالة الشهر…");
+    try {
+      await cloud.save(snapshot);
+      savedSignature.current = JSON.stringify(snapshot);
+      await cloud.setPeriodState(data.month, close, reason);
+      setSaveState("محفوظ في قاعدة البيانات");
+    } catch (error) {
+      setSaveState(error instanceof Error ? error.message : "تعذر تأكيد حالة الشهر");
+      throw error;
+    } finally { setPeriodBusy(false); }
+  };
   const updateList = <K extends "employees" | "residencyExpenses" | "allocations">(key: K, index: number, patch: Partial<State[K][number]>) => {
     setData(previous => ({ ...previous, [key]: previous[key].map((item, at) => at === index ? { ...item, ...patch } : item) }));
   };
@@ -358,7 +377,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
 
   return <div className="min-h-screen bg-background" dir="rtl">
     <AppHeader />
-    <main className="payroll-workspace" id="main-content" inert={leavingForAdvances} aria-busy={leavingForAdvances}>
+    <main className="payroll-workspace" id="main-content" inert={leavingForAdvances || periodBusy} aria-busy={leavingForAdvances || periodBusy}>
       <div className="payroll-head no-print">
         <div><Link to="/">مكتبة النماذج</Link><span> / المالية والموارد البشرية</span><h1>مسير الرواتب ومراكز التكلفة</h1>
           <p>مسير شهري، مصروفات إقامة مؤيدة بالمراجع، وتوزيع تكلفة العاملين على الإدارات والمشاريع.</p></div>
@@ -366,10 +385,10 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
       </div>
       <div className="payroll-toolbar no-print">
         <label>شهر المسير<input aria-label="شهر المسير" type="month" value={data.month} onChange={event => switchMonth(event.target.value)} /></label>
-        <label>أيام احتساب الغياب<input aria-label="أيام احتساب الغياب" type="number" min="1" max="31" value={data.daysInPeriod}
+        <label>أيام احتساب الغياب<input aria-label="أيام احتساب الغياب" disabled={periodClosed} type="number" min="1" max="31" value={data.daysInPeriod}
           onChange={event => setData(previous => ({ ...previous, daysInPeriod: event.target.value }))} /></label>
-        <input ref={uploadRef} className="sr-only" type="file" accept=".xlsx,.json" aria-label="استيراد مسير أو نسخة احتياط" onChange={event => void importFile(event.target.files?.[0])} />
-        <button type="button" onClick={() => uploadRef.current?.click()}>استيراد Excel / JSON</button>
+        <input ref={uploadRef} className="sr-only" type="file" accept=".xlsx,.json" disabled={periodClosed} aria-label="استيراد مسير أو نسخة احتياط" onChange={event => void importFile(event.target.files?.[0])} />
+        <button type="button" disabled={periodClosed} onClick={() => uploadRef.current?.click()}>استيراد Excel / JSON</button>
         <button type="button" onClick={() => download(`FIN-PY-01-backup-${data.month}.json`, "application/json;charset=utf-8",
           JSON.stringify(backup(), null, 2))}>حفظ نسخة السجل والمسيرات JSON</button>
       </div>
@@ -394,11 +413,12 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         }}>تنزيل النسخة المحلية السابقة</button>
       </div>
       {notice && <p className="payroll-notice no-print" role="status">{notice}</p>}
+      <PayrollGovernancePanel cloud={cloud} month={data.month} canClose={valid && !draftEmployee} transition={transitionPeriod} />
       <nav className="payroll-tabs no-print" aria-label="أقسام مسير الرواتب">
         {([['employees', 'سجل الموظفين'], ['payroll', 'المسير'], ['residency', 'الإقامات'], ['allocation', 'التوزيع'], ['summary', 'الملخصات']] as const).map(([id, label]) =>
           <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>{label}</button>)}
       </nav>
-      <section className="payroll-residency-policy no-print" aria-label="سياسة الإقامة ورخص العمل">
+      <fieldset disabled={periodClosed} className="payroll-edit-controls"><section className="payroll-residency-policy no-print" aria-label="سياسة الإقامة ورخص العمل">
         <div><h2>الإقامة ورخص العمل حسب الجنسية</h2>
           <p>سعودي: 0.00 · غير سعودي: {display(monthlyNonSaudiResidencyCost)} ريال شهريًا إجمالًا للبندين، وفق السياسة التي حددتها. لا يُخفض هذا المبلغ بسبب أيام الغياب.</p>
           <p>{data.residencyPolicy === "nationality-monthly" ? "السياسة مفعّلة لهذا الشهر. مصروفات السداد الموثقة لا تُضاف مرة ثانية فوق الرسم الشهري." :
@@ -415,7 +435,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
             setNotice("فُعّلت سياسة 862.50 لغير السعودي و0 للسعودي في الشهر المعروض. حدد الجنسيات الناقصة قبل التصدير.");
           }}>تطبيق السياسة على هذا الشهر</button>}
         </div>
-      </section>
+      </section></fieldset>
       {tab === "employees" && <section className="payroll-panel no-print">
         <div className="payroll-section-heading"><div><h2>سجل الموظفين النشطين</h2>
           <p>استورد المسير مرة واحدة أو أضف الموظفين في مسير الشهر ثم احفظهم في السجل. راجع حالة النشاط؛ ملف المسير لا يثبت أن جميع الموظفين ما زالوا نشطين.</p></div>
@@ -448,7 +468,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         <ul>{result.issues.slice(0, 20).map(issue => <li key={issue.code}>{issue.employeeId && `${issue.employeeId}: `}{issue.message}</li>)}</ul>
         {result.issues.length > 20 && <p>هناك تنبيهات إضافية. راجع البيانات والمراكز قبل التصدير.</p>}
       </section>}
-      {tab === "payroll" && <section className="payroll-panel no-print">
+      {tab === "payroll" && <fieldset className="payroll-edit-controls" disabled={periodClosed}><section className="payroll-panel no-print">
         <div className="payroll-section-heading"><div><h2>إدارة مسير الرواتب</h2>
           <p>أضف موظفًا أو عدّل بنوده أو احذفه من مسير الشهر. اختر الإدارة أو القسم من المسميات المحفوظة، أو أضف اسمًا جديدًا. الحذف والتعديل هنا يخصان الشهر المعروض؛ سجل الموظفين الافتراضي والأشهر السابقة محفوظة.</p></div>
           <div className="payroll-row-actions"><button type="button" onClick={() => editEmployee(-1)}>+ إضافة موظف للمسير</button>
@@ -509,8 +529,8 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
               display(sum(result.rows.map(row => Number(row[column.key as keyof PayrollResult]))))}
           </td>)}<td className="payroll-sticky-actions">{result.rows.length} موظف</td></tr></tfoot></table>
         </div>
-      </section>}
-      {tab === "residency" && <section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>الإقامات ورخص العمل ومراجع السداد</h2>
+      </section></fieldset>}
+      {tab === "residency" && <fieldset className="payroll-edit-controls" disabled={periodClosed}><section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>الإقامات ورخص العمل ومراجع السداد</h2>
         <p>عند تفعيل السياسة تُحمّل 862.50 ريال شهريًا لغير السعودي و0 للسعودي. يمكنك الاحتفاظ بمراجع السداد الفعلي وفترة تغطيتها للمراجعة.</p></div>
         <button type="button" onClick={() => setData(previous => ({ ...previous, residencyExpenses: [...previous.residencyExpenses, blankExpense()] }))}>+ إضافة مصروف</button></div>
         <p className="payroll-info">عند تفعيل السياسة لا تُجمع حصة المستند مع الرسم الشهري، منعًا لتكرار التكلفة. الأشهر السابقة التي لم تُفعّل لها السياسة تحتفظ بطريقة توزيع المصروف على فترة التغطية.</p>
@@ -522,8 +542,8 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         </div><p className="payroll-residency-share">الموظف: {data.employees.find(employee => employee.id.trim() === expense.employeeId.trim())?.name || "اختر رقمًا وظيفيًا صحيحًا"} · حصة المستند في {data.month}{data.residencyPolicy === "nationality-monthly" ? " (للمراجعة فقط)" : ""}: <strong>{residencyForMonth(expense, data.month) === undefined ? "تحتاج مراجعة" : display(residencyForMonth(expense, data.month)!)}</strong></p>
           <button type="button" className="payroll-remove" onClick={() => remove("residencyExpenses", index)}>حذف المصروف</button></div>)}
         {data.residencyExpenses.length === 0 && <p className="payroll-empty">لم تُدخل مصروفات إقامات موثقة لهذه النسخة.</p>}
-      </section>}
-      {tab === "allocation" && <section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>توزيع تكاليف العاملين</h2>
+      </section></fieldset>}
+      {tab === "allocation" && <fieldset className="payroll-edit-controls" disabled={periodClosed}><section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>توزيع تكاليف العاملين</h2>
         <p>اختر الإدارة / القسم من القائمة. إذا لم تضف نسبًا لموظف، تُحمّل 100% على إدارته ومشروعه في المسير. عند إضافة أكثر من مركز يجب أن يبلغ مجموع النسب 100%.</p></div>
         <button type="button" onClick={() => setData(previous => ({ ...previous, allocations: [...previous.allocations, blankAllocation()] }))}>+ إضافة نسبة توزيع</button></div>
         {data.allocations.map((allocation, index) => <div className="payroll-item" key={index}><div className="payroll-fields">
@@ -534,7 +554,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
             </div> : <label key={key}>{label}<input value={allocation[key]} onChange={event => updateList("allocations", index, { [key]: event.target.value })} /></label>)}
         </div><button type="button" className="payroll-remove" onClick={() => remove("allocations", index)}>حذف النسبة</button></div>)}
         {data.allocations.length === 0 && <p className="payroll-empty">يستخدم المسير مركز الموظف الافتراضي؛ أضف نسبًا إذا كان يعمل لأكثر من إدارة أو مشروع.</p>}
-      </section>}
+      </section></fieldset>}
       {tab === "summary" && <section className="payroll-panel"><div className="payroll-section-heading no-print"><div><h2>ملخص الرواتب والتكلفة</h2>
         <p>العمالة المكافئة تعكس نسب التحميل، وقد تكون أقل من عدد الموظفين الفعلي للمركز.</p></div>
         <button type="button" disabled={!valid} onClick={() => window.print()}>طباعة / PDF</button></div>
