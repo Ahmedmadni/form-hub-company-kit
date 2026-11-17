@@ -1133,3 +1133,19 @@
 .payroll-employee-editor{border:2px solid #c59c42;background:#fffcf4;padding:1.2rem;margin:1rem 0;scroll-margin-top:20px}
 .payroll-employee-editor h3{font-weight:700;font-size:1.15rem}
 @media(max-width:650px){.payroll-person-row{align-items:start;flex-direction:column}.payroll-person-row .payroll-row-actions{width:100%}.payroll-person-row button{flex:1}}
+
+/* Full payroll rows: keep horizontal scrolling even on mobile. */
+.payroll-grid-scroll{position:relative;max-height:68vh;overflow:auto;border:1px solid #d8d3c6;isolation:isolate;overscroll-behavior:contain;scrollbar-gutter:stable}
+.payroll-grid{border-collapse:separate;border-spacing:0;min-width:4100px;width:max-content;font-size:13px;direction:rtl}
+.payroll-grid th,.payroll-grid td{border-inline-end:1px solid #ded9cc;border-bottom:1px solid #ded9cc;min-width:130px;height:48px;padding:8px 10px;white-space:nowrap;text-align:right;background:#fff;vertical-align:middle}
+.payroll-grid th{position:sticky;top:0;z-index:3;background:#eee9db;font-weight:700;height:58px}
+.payroll-grid .payroll-sticky-id{position:sticky;right:0;z-index:2;width:110px;min-width:110px;max-width:110px;background:#f8f6ef}
+.payroll-grid .payroll-sticky-name{position:sticky;right:110px;z-index:2;width:220px;min-width:220px;max-width:220px;background:#f8f6ef}
+.payroll-grid .payroll-sticky-actions{position:sticky;left:0;z-index:2;min-width:180px;background:#f8f6ef;box-shadow:2px 0 5px #0000000a}
+.payroll-grid th.payroll-sticky-id,.payroll-grid th.payroll-sticky-name,.payroll-grid th.payroll-sticky-actions{z-index:4;background:#e9e2d1}
+.payroll-grid input{width:120px;min-width:100px;height:34px;min-height:34px;font:inherit;padding:3px 6px}
+.payroll-grid .payroll-sticky-id input{width:90px;min-width:0}.payroll-grid .payroll-sticky-name input{width:200px;min-width:0}
+.payroll-grid .payroll-row-actions{flex-wrap:nowrap}.payroll-grid button{font-size:12px;padding:6px 8px}
+.payroll-grid .payroll-calculated-cell{background:#f2f7f0;font-variant-numeric:tabular-nums}
+.payroll-grid .is-editing td{background:#fff8df}
+@media(max-width:650px){.payroll-grid .payroll-sticky-name{position:static;min-width:200px}.payroll-grid .payroll-sticky-actions{position:static}.payroll-grid-scroll{max-height:70vh}}
