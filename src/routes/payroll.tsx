@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppHeader } from "@/components/Brand";
-import { calculatePayroll, type PayrollInput, type ResidencyExpense, type CostAllocation, type CostSummary } from "@/lib/payroll-costs";
+import { calculatePayroll, type PayrollInput, type ResidencyExpense, type CostAllocation, type CostSummary, type PayrollResult, residencyForMonth } from "@/lib/payroll-costs";
 import { importPayrollXlsx } from "@/lib/payroll-import";
 import { PayrollCloudGate, type PayrollCloud } from "@/components/PayrollCloudGate";
 import { registerKey, prepareMonth, mergeRoster, parseRegister, type RegisteredEmployee, type PayrollRegister } from "@/lib/payroll-register";
@@ -21,7 +21,7 @@ type State = { month: string; daysInPeriod: string; employees: PayrollInput[]; r
 type RemovedEmployee = { month: string; index: number; employee: PayrollInput; allocations: CostAllocation[]; expenses: ResidencyExpense[] };
 type Tab = "employees" | "payroll" | "residency" | "allocation" | "summary";
 const initial = (): State => ({ month: new Date().toISOString().slice(0, 7), daysInPeriod: "30", employees: [], residencyExpenses: [], allocations: [] });
-const display = (value: number) => value.toLocaleString("ar-SA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const display = (value: number) => value.toLocaleString("ar-SA-u-nu-latn", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const download = (filename: string, mime: string, content: string) => {
   const url = URL.createObjectURL(new Blob([content], { type: mime }));
   const anchor = document.createElement("a"); anchor.href = url; anchor.download = filename; anchor.click();
@@ -35,6 +35,44 @@ const fields = [
   ["eosAccrual", "مخصص نهاية الخدمة"], ["leaveAccrual", "مخصص الإجازة"], ["medical", "التأمين الطبي لهذا الشهر"],
   ["employerInsurance", "تأمينات الشركة"], ["airfare", "تذاكر الطيران لهذا الشهر"],
 ] as const satisfies readonly (readonly [keyof PayrollInput, string])[];
+
+const companyCostColumns = [
+  { key: "residency", label: "الإقامة", note: "نصيب الشهر من الرسوم الموثقة وفترة تغطيتها" },
+  { key: "medical", label: "التأمين الطبي", note: "تكلفة شهرية على الشركة" },
+  { key: "employerInsurance", label: "التأمينات الاجتماعية", note: "حصة الشركة فقط؛ حصة الموظف ضمن الخصومات" },
+  { key: "airfare", label: "تذاكر الطيران", note: "تكلفة أو مخصص هذا الشهر" },
+  { key: "eosAccrual", label: "مخصص نهاية الخدمة", note: "مخصص شهري" },
+  { key: "leaveAccrual", label: "مخصص الإجازة", note: "مخصص شهري" },
+] as const;
+const gridGroups = [
+  ["identity", "بيانات الموظف"], ["earnings", "الاستحقاقات"], ["deductions", "الخصومات"],
+  ["net", "صافي الراتب"], ["company", "تكاليف الشركة الأخرى"], ["total", "إجمالي تكلفة الموظف"],
+] as const;
+type GridGroup = typeof gridGroups[number][0];
+type CalculatedKey = "gross" | "absenceDeduction" | "deductions" | "net" | "residency" | "employerExtras" | "nominalCompanyCost" | "companyCost";
+type GridColumn = { label: string; group: GridGroup } & (
+  { key: keyof PayrollInput; calculated: false } | { key: CalculatedKey; calculated: true });
+const inputColumns = (items: readonly (readonly [keyof PayrollInput, string])[], group: GridGroup): GridColumn[] =>
+  items.map(([key, label]) => ({ key, label, group, calculated: false }));
+const calculatedColumn = (key: CalculatedKey, label: string, group: GridGroup): GridColumn => ({ key, label, group, calculated: true });
+const gridColumns: GridColumn[] = [
+  ...inputColumns([["id", "الرقم الوظيفي"], ["name", "اسم الموظف"], ["jobTitle", "المسمى الوظيفي"], ["department", "الإدارة"], ["project", "المشروع"]], "identity"),
+  ...inputColumns(fields.slice(0, 5), "earnings"), calculatedColumn("gross", "إجمالي الاستحقاقات", "earnings"),
+  ...inputColumns(fields.slice(5, 10), "deductions"), calculatedColumn("absenceDeduction", "خصم الغياب", "deductions"),
+  calculatedColumn("deductions", "إجمالي الخصومات", "deductions"), calculatedColumn("net", "صافي الراتب", "net"),
+  calculatedColumn("residency", "الإقامة للفترة", "company"),
+  ...inputColumns([fields[12], fields[13], fields[14], fields[10], fields[11]], "company"),
+  calculatedColumn("employerExtras", "إجمالي التكاليف الأخرى", "company"),
+  calculatedColumn("nominalCompanyCost", "التكلفة الاسمية", "total"), calculatedColumn("companyCost", "التكلفة بعد الغياب", "total"),
+];
+const columnClass = (column: GridColumn) => [
+  "payroll-group-" + column.group,
+  companyCostColumns.some(item => item.key === column.key) ? "payroll-cost-" + column.key : "",
+  column.calculated ? "payroll-calculated-cell" : "",
+  column.key === "id" ? "payroll-sticky-id" : column.key === "name" ? "payroll-sticky-name" : "",
+  gridColumns.find(item => item.group === column.group)?.key === column.key ? "payroll-group-start" : "",
+].filter(Boolean).join(" ");
+
 const sum = (values: number[]) => Math.round(values.reduce((total, value) => total + value, 0) * 100) / 100;
 const grouped = (items: CostSummary[], key: "department" | "project"): CostSummary[] => {
   const map = new Map<string, CostSummary>();
@@ -211,13 +249,28 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
           return [row.id, row.name, row.jobTitle, row.department, row.project, ...fields.map(([key]) => source?.[key] ?? ""),
             row.gross, row.absenceDeduction, row.deductions, row.net, row.residency, row.employerExtras, row.nominalCompanyCost, row.companyCost];
         })]
-      : [["الإدارة", "المشروع", "العمالة المكافئة", "الاستحقاقات", "الخصومات", "صافي الرواتب", "خصم الغياب", "الإقامة", "نهاية الخدمة", "الإجازات", "التأمين الطبي", "تأمينات الشركة", "التذاكر", "التكلفة الاسمية", "التكلفة بعد الغياب"],
+      : [["الإدارة", "المشروع", "العمالة المكافئة", "الاستحقاقات", "الخصومات", "صافي الرواتب", "خصم الغياب", "الإقامة", "نهاية الخدمة", "الإجازات", "التأمين الطبي", "تأمينات الشركة", "التذاكر", "إجمالي التكاليف الأخرى", "التكلفة الاسمية", "التكلفة بعد الغياب"],
         ...summary.map(row => [row.department, row.project, row.employees, row.gross, row.deductions, row.net, row.absenceDeduction, row.residency,
-          row.eosAccrual, row.leaveAccrual, row.medical, row.employerInsurance, row.airfare, row.nominalCompanyCost, row.companyCost])];
+          row.eosAccrual, row.leaveAccrual, row.medical, row.employerInsurance, row.airfare, row.employerExtras, row.nominalCompanyCost, row.companyCost])];
     download(`FIN-PY-01-${scope}-${data.month}.csv`, "text/csv;charset=utf-8", csv(rows));
   };
   const total = { gross: sum(result.rows.map(row => row.gross)), net: sum(result.rows.map(row => row.net)),
     extras: sum(result.rows.map(row => row.employerExtras)), nominal: sum(result.rows.map(row => row.nominalCompanyCost)), cost: sum(result.rows.map(row => row.companyCost)) };
+
+  const costTotals = Object.fromEntries(companyCostColumns.map(({ key }) => [key, sum(result.rows.map(row => row[key]))])) as Record<typeof companyCostColumns[number]["key"], number>;
+  const showCostColumn = (key: string) => {
+    editorRef.current?.querySelector<HTMLElement>(`thead [data-payroll-key="${key}"]`)?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  };
+  const costBreakdown = (navigation = false) => <section className="payroll-cost-breakdown" aria-label="تفاصيل التكاليف الأخرى">
+    <div className="payroll-summary-heading"><div><h3>تفاصيل تكاليف الشركة الأخرى — {data.month}</h3>
+      <p>إجماليات مسير الشهر كاملًا، وتُحدّث بعد حفظ بند الموظف. تشمل المصروفات والمخصصات ولا تمثل إجمالي المدفوعات النقدية.</p></div>
+      <div className="payroll-cost-grand">إجمالي التكاليف الأخرى<strong>{display(total.extras)}</strong></div></div>
+    <div className="payroll-cost-cards">{companyCostColumns.map(({ key, label, note }) => <article className={`payroll-cost-card payroll-cost-${key}`} key={key} data-cost-key={key}>
+      <h4>{label}</h4><strong>{display(costTotals[key])}</strong><p>{note}</p>
+      {navigation && <button type="button" onClick={() => showCostColumn(key)} aria-label={`عرض عمود ${label}`}>عرض العمود</button>}
+    </article>)}</div>
+    <p className="payroll-cost-equation">تكلفة الشركة بعد الغياب = الاستحقاقات − خصم الغياب + التكاليف الأخرى. حصة الموظف في التأمينات والسلف والجزاءات تؤثر على صافي الراتب، ولا تُضاف كتكلفة جديدة.</p>
+  </section>;
 
   return <div className="min-h-screen bg-background" dir="rtl">
     <AppHeader />
@@ -257,7 +310,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         <div className="payroll-section-heading"><div><h2>سجل الموظفين النشطين</h2>
           <p>استورد المسير مرة واحدة أو أضف الموظفين في مسير الشهر ثم احفظهم في السجل. راجع حالة النشاط؛ ملف المسير لا يثبت أن جميع الموظفين ما زالوا نشطين.</p></div>
           <button type="button" onClick={saveDefaults}>حفظ موظفي المسير كقيم افتراضية</button></div>
-        <p className="payroll-info">تعديلات السجل تُستخدم عند إنشاء شهر جديد. المسيرات المحفوظة تحتفظ ببياناتها السابقة. إلغاء النشاط يستبعد الموظف من الأشهر الجديدة.</p>
+        <p className="payroll-info">تعديلات السجل تُستخدم عند إنشاء شهر جديد. يمكن تعديل الطبي وتأمينات الشركة والتذاكر والمخصصات الافتراضية هنا. المسيرات المحفوظة تحتفظ ببياناتها السابقة. إلغاء النشاط يستبعد الموظف من الأشهر الجديدة.</p>
         {!roster.length && <p className="payroll-empty">لم تُحفظ قائمة الموظفين بعد. استورد ملفك أو أضف الموظفين ثم احفظ القائمة.</p>}
         {roster.map((item, index) => <div className="payroll-item" key={item.employee.id}>
           <strong>{item.employee.id} — {item.employee.name}</strong>
@@ -265,9 +318,11 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
             <label>حالة الموظف<select aria-label={`حالة ${item.employee.id}`} value={item.active ? "active" : "inactive"}
               onChange={event => setRoster(previous => previous.map((row, at) => at === index ? { ...row, active: event.target.value === "active" } : row))}>
               <option value="active">نشط</option><option value="inactive">غير نشط</option></select></label>
-            {([["medical", "التأمين الطبي الافتراضي شهريًا"], ["airfare", "تذاكر الطيران الافتراضية شهريًا"]] as const).map(([key, label]) =>
-              <label key={key}>{label}<input aria-label={`${label} ${item.employee.id}`} inputMode="decimal" value={item.employee[key]}
-                onChange={event => setRoster(previous => previous.map((row, at) => at === index ? { ...row, employee: { ...row.employee, [key]: event.target.value } } : row))} /></label>)}
+            {fields.slice(10).map(([key, fieldLabel]) => {
+              const label = key === "medical" ? "التأمين الطبي الافتراضي شهريًا" : key === "airfare" ? "تذاكر الطيران الافتراضية شهريًا" : fieldLabel + " الافتراضي شهريًا";
+              return <label key={key} className={`payroll-default-cost payroll-cost-${key}`}>{label}<input aria-label={`${label} ${item.employee.id}`} inputMode="decimal" value={item.employee[key]}
+                onChange={event => setRoster(previous => previous.map((row, at) => at === index ? { ...row, employee: { ...row.employee, [key]: event.target.value } } : row))} /></label>;
+            })}
           </div>
         </div>)}
       </section>}
@@ -280,6 +335,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
           <p>أضف موظفًا أو عدّل بنوده أو احذفه من مسير الشهر. الحذف والتعديل هنا يخصان الشهر المعروض؛ سجل الموظفين الافتراضي والأشهر السابقة محفوظة.</p></div>
           <div className="payroll-row-actions"><button type="button" onClick={() => editEmployee(-1)}>+ إضافة موظف للمسير</button>
             <button type="button" onClick={saveDefaults}>حفظ موظفي المسير كقيم افتراضية</button></div></div>
+        {costBreakdown(true)}
         <div className="payroll-list-tools"><label>البحث في موظفي المسير<input type="search" aria-label="البحث في موظفي المسير" value={searchEmployee}
           placeholder="اسم الموظف أو الرقم الوظيفي أو الإدارة" onChange={event => setSearchEmployee(event.target.value)} /></label>
           <strong>{data.employees.length} موظفًا في مسير {data.month}</strong>
@@ -287,11 +343,11 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         <p className="payroll-info">كل موظف في صف أفقي واحد. حرّك الشريط أسفل الجدول لعرض جميع البنود؛ الرقم والاسم وأزرار الإجراءات ثابتة أثناء التمرير. الصف المفتوح للتعديل مسودة حتى تضغط «حفظ بند الموظف».</p>
         {data.employees.length === 0 && draftEmployee?.index !== -1 && <p className="payroll-empty">ابدأ بإضافة موظف أو استيراد ملف المسير.</p>}
         <div className="payroll-grid-scroll" role="region" aria-label="جدول مسير الرواتب الأفقي" tabIndex={0} ref={editorRef}>
-          <table className="payroll-grid"><thead><tr>
-            {([['id', 'الرقم الوظيفي'], ['name', 'اسم الموظف'], ['jobTitle', 'المسمى الوظيفي'], ['department', 'الإدارة'], ['project', 'المشروع']] as const)
-              .map(([key, label]) => <th key={key} scope="col" className={key === "id" ? "payroll-sticky-id" : key === "name" ? "payroll-sticky-name" : ""}>{label}</th>)}
-            {fields.map(([key, label]) => <th key={key} scope="col">{label}</th>)}
-            {["إجمالي الاستحقاقات", "خصم الغياب", "إجمالي الخصومات", "صافي الراتب", "الإقامة للفترة", "تكاليف ومخصصات إضافية", "التكلفة الاسمية", "التكلفة بعد الغياب"].map(label => <th key={label} scope="col">{label}</th>)}
+          <table className="payroll-grid"><thead><tr className="payroll-column-groups">
+            {gridGroups.map(([group, label]) => <th scope="colgroup" key={group} className={`payroll-group-${group}`} colSpan={gridColumns.filter(column => column.group === group).length}>{label}</th>)}
+            <th scope="colgroup" colSpan={1}>الإجراءات</th>
+          </tr><tr className="payroll-column-labels">
+            {gridColumns.map(column => <th key={column.key} scope="col" data-payroll-key={column.key} className={columnClass(column)}>{column.label}</th>)}
             <th scope="col" className="payroll-sticky-actions">الإجراءات</th>
           </tr></thead><tbody>
             {[...data.employees.map((employee, index) => ({ employee, index })), ...(draftEmployee?.month === data.month && draftEmployee.index === -1 ? [{ employee: draftEmployee.employee, index: -1 }] : [])].map(({ employee, index }) => {
@@ -301,15 +357,13 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
               const calculated = editing ? calculatePayroll({ ...data, employees: [shown], allocations: [],
                 residencyExpenses: data.residencyExpenses.filter(row => row.employeeId.trim() === employee.id.trim()).map(row => ({ ...row, employeeId: shown.id.trim() })) }).rows[0]
                 : result.rows.find(row => row.id === employee.id && employee.id);
-              return <tr className={`payroll-grid-row ${editing ? "is-editing" : ""}`} key={index}>
-                {([['id', 'الرقم الوظيفي'], ['name', 'اسم الموظف'], ['jobTitle', 'المسمى الوظيفي'], ['department', 'الإدارة'], ['project', 'المشروع'], ...fields] as const).map(([key, label]) =>
-                  <td key={key} className={key === "id" ? "payroll-sticky-id" : key === "name" ? "payroll-sticky-name" : ""}>
-                    {editing ? <input aria-label={label} inputMode={fields.some(([field]) => field === key) ? "decimal" : "text"} value={shown[key]}
-                      onChange={event => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, [key]: event.target.value } }))} />
-                      : <span>{shown[key] || "—"}</span>}
-                  </td>)}
-                {(["gross", "absenceDeduction", "deductions", "net", "residency", "employerExtras", "nominalCompanyCost", "companyCost"] as const).map(key =>
-                  <td className="payroll-calculated-cell" key={key}>{calculated ? display(calculated[key]) : "—"}</td>)}
+              return <tr className={`payroll-grid-row ${editing ? "is-editing" : ""}`} key={index} data-employee-id={shown.id}>
+                {gridColumns.map(column => <td key={column.key} data-payroll-key={column.key} className={columnClass(column)}>
+                  {column.calculated ? calculated ? display(calculated[column.key]) : "—" :
+                    editing ? <input aria-label={column.label} inputMode={fields.some(([field]) => field === column.key) ? "decimal" : "text"} value={shown[column.key]}
+                      onChange={event => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, [column.key]: event.target.value } }))} />
+                      : <span>{shown[column.key] || "—"}</span>}
+                </td>)}
                 <td className="payroll-sticky-actions"><div className="payroll-row-actions">
                   {editing ? <><button type="button" onClick={saveEmployee}>حفظ بند الموظف</button>
                     <button type="button" onClick={() => setDraftEmployee(null)}>إلغاء التعديل</button></> :
@@ -318,19 +372,23 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
                 </div></td>
               </tr>;
             })}
-          </tbody></table>
+          </tbody><tfoot><tr>{gridColumns.map(column => <td key={column.key} className={columnClass(column)} data-payroll-key={column.key}>
+            {column.key === "name" ? "إجمالي المسير كاملًا" : column.group === "identity" || column.key === "absenceDays" ? "—" :
+              display(sum(result.rows.map(row => Number(row[column.key as keyof PayrollResult]))))}
+          </td>)}<td className="payroll-sticky-actions">{result.rows.length} موظف</td></tr></tfoot></table>
         </div>
       </section>}
       {tab === "residency" && <section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>توزيع مصاريف الإقامات</h2>
         <p>أدخل الرسم الفعلي المدفوع ومرجعه وتاريخ بدء وانتهاء تغطيته. يوزع على أيام التغطية؛ يظهر نصيب شهر المسير في تكلفة الموظف.</p></div>
         <button type="button" onClick={() => setData(previous => ({ ...previous, residencyExpenses: [...previous.residencyExpenses, blankExpense()] }))}>+ إضافة مصروف</button></div>
         <p className="payroll-info">الرسم المدفوع نقديًا لا يعني تحميله كاملًا على هذا الشهر. لا تستورد قيمة الإقامة الشهرية المحسوبة من المصنف بوصفها دفعة جديدة.</p>
-        {data.residencyExpenses.map((expense, index) => <div className="payroll-item" key={index}><div className="payroll-fields">
+        {data.residencyExpenses.map((expense, index) => <div className="payroll-item payroll-cost-residency" key={index}><div className="payroll-fields">
           {([['employeeId', 'الرقم الوظيفي'], ['reference', 'مرجع السداد'], ['amount', 'المبلغ الفعلي']] as const).map(([key, label]) =>
             <label key={key}>{label}<input value={expense[key]} onChange={event => updateList("residencyExpenses", index, { [key]: event.target.value })} /></label>)}
           {([['coverageStart', 'بداية التغطية'], ['coverageEnd', 'نهاية التغطية']] as const).map(([key, label]) =>
             <label key={key}>{label}<input type="date" value={expense[key]} onChange={event => updateList("residencyExpenses", index, { [key]: event.target.value })} /></label>)}
-        </div><button type="button" className="payroll-remove" onClick={() => remove("residencyExpenses", index)}>حذف المصروف</button></div>)}
+        </div><p className="payroll-residency-share">الموظف: {data.employees.find(employee => employee.id.trim() === expense.employeeId.trim())?.name || "اختر رقمًا وظيفيًا صحيحًا"} · نصيب {data.month}: <strong>{residencyForMonth(expense, data.month) === undefined ? "تحتاج مراجعة" : display(residencyForMonth(expense, data.month)!)}</strong></p>
+          <button type="button" className="payroll-remove" onClick={() => remove("residencyExpenses", index)}>حذف المصروف</button></div>)}
         {data.residencyExpenses.length === 0 && <p className="payroll-empty">لم تُدخل مصروفات إقامات موثقة لهذه النسخة.</p>}
       </section>}
       {tab === "allocation" && <section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>توزيع تكاليف العاملين</h2>
@@ -349,15 +407,16 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         <div className="payroll-metrics"><div>الموظفون<strong>{result.rows.length}</strong></div><div>إجمالي الاستحقاقات<strong>{display(total.gross)}</strong></div>
           <div>صافي الرواتب<strong>{display(total.net)}</strong></div><div>مصاريف ومخصصات الشركة<strong>{display(total.extras)}</strong></div>
           <div>التكلفة الاسمية<strong>{display(total.nominal)}</strong></div><div>التكلفة بعد الغياب<strong>{display(total.cost)}</strong></div></div>
+        {costBreakdown()}
         {!valid && <p className="payroll-info">الملخص مسودة حتى اكتمال جميع البيانات ومعالجة التنبيهات. التصدير والطباعة غير متاحين قبل المراجعة.</p>}
         {([['centers', 'الإدارات والمشاريع', result.summaries], ['departments', 'الإدارات', grouped(result.summaries, 'department')],
           ['projects', 'المشاريع', grouped(result.summaries, 'project')]] as const).map(([scope, title, rows]) => <section key={scope} className="payroll-summary-section">
           <div className="payroll-summary-heading"><h3>{title}</h3><button className="no-print" type="button" disabled={!valid} onClick={() => exportCsv(scope)}>تصدير CSV</button></div>
           <div className="payroll-table-wrap"><table><thead><tr><th>الإدارة</th><th>المشروع</th><th>عمالة مكافئة</th><th>الاستحقاقات</th><th>الخصومات</th><th>الصافي</th>
-            <th>خصم الغياب</th><th>الإقامة</th><th>نهاية الخدمة</th><th>الإجازات</th><th>الطبي</th><th>تأمينات الشركة</th><th>التذاكر</th><th>التكلفة الاسمية</th><th>بعد الغياب</th></tr></thead><tbody>
-            {rows.map((row, index) => <tr key={index}><td>{row.department || '—'}</td><td>{row.project || '—'}</td><td>{row.employees.toLocaleString('ar-SA', { maximumFractionDigits: 3 })}</td>
-              {(['gross', 'deductions', 'net', 'absenceDeduction', 'residency', 'eosAccrual', 'leaveAccrual', 'medical', 'employerInsurance', 'airfare', 'nominalCompanyCost', 'companyCost'] as const)
-                .map(key => <td key={key}>{display(row[key])}</td>)}</tr>)}
+            <th>خصم الغياب</th><th className="payroll-cost-residency">الإقامة</th><th className="payroll-cost-eosAccrual">نهاية الخدمة</th><th className="payroll-cost-leaveAccrual">الإجازات</th><th className="payroll-cost-medical">التأمين الطبي</th><th className="payroll-cost-employerInsurance">التأمينات — حصة الشركة</th><th className="payroll-cost-airfare">التذاكر</th><th className="payroll-group-company">إجمالي التكاليف الأخرى</th><th>التكلفة الاسمية</th><th>بعد الغياب</th></tr></thead><tbody>
+            {rows.map((row, index) => <tr key={index}><td>{row.department || '—'}</td><td>{row.project || '—'}</td><td>{row.employees.toLocaleString('ar-SA-u-nu-latn', { maximumFractionDigits: 3 })}</td>
+              {(['gross', 'deductions', 'net', 'absenceDeduction', 'residency', 'eosAccrual', 'leaveAccrual', 'medical', 'employerInsurance', 'airfare', 'employerExtras', 'nominalCompanyCost', 'companyCost'] as const)
+                .map(key => <td key={key} className={companyCostColumns.some(column => column.key === key) ? "payroll-cost-" + key : key === "employerExtras" ? "payroll-group-company" : ""}>{display(row[key])}</td>)}</tr>)}
           </tbody></table></div></section>)}
         <button className="no-print" type="button" disabled={!valid} onClick={() => exportCsv('payroll')}>تصدير المسير CSV</button>
         <p className="payroll-info">مخصصا نهاية الخدمة والإجازة مدخلات شهرية تحتاج مراجعة الموارد البشرية والمالية؛ لا يحسب هذا القسم استحقاق التسوية النهائي أو نسبة تأمينات نظامية تلقائيًا.</p>
