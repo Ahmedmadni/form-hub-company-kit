@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as WorkflowsRouteImport } from './routes/workflows'
 import { Route as PayrollRouteImport } from './routes/payroll'
+import { Route as AdvancesRouteImport } from './routes/advances'
 import { Route as FormsFormIdRouteImport } from './routes/forms.$formId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +30,11 @@ const PayrollRoute = PayrollRouteImport.update({
   path: '/payroll',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdvancesRoute = AdvancesRouteImport.update({
+  id: '/advances',
+  path: '/advances',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FormsFormIdRoute = FormsFormIdRouteImport.update({
   id: '/forms/$formId',
   path: '/forms/$formId',
@@ -38,12 +44,14 @@ const FormsFormIdRoute = FormsFormIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/payroll': typeof PayrollRoute
+  '/advances': typeof AdvancesRoute
   '/workflows': typeof WorkflowsRoute
   '/forms/$formId': typeof FormsFormIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/payroll': typeof PayrollRoute
+  '/advances': typeof AdvancesRoute
   '/workflows': typeof WorkflowsRoute
   '/forms/$formId': typeof FormsFormIdRoute
 }
@@ -51,20 +59,22 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/payroll': typeof PayrollRoute
+  '/advances': typeof AdvancesRoute
   '/workflows': typeof WorkflowsRoute
   '/forms/$formId': typeof FormsFormIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/payroll' | '/workflows' | '/forms/$formId'
+  fullPaths: '/' | '/advances' | '/payroll' | '/workflows' | '/forms/$formId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/payroll' | '/workflows' | '/forms/$formId'
-  id: '__root__' | '/' | '/payroll' | '/workflows' | '/forms/$formId'
+  to: '/' | '/advances' | '/payroll' | '/workflows' | '/forms/$formId'
+  id: '__root__' | '/' | '/advances' | '/payroll' | '/workflows' | '/forms/$formId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PayrollRoute: typeof PayrollRoute
+  AdvancesRoute: typeof AdvancesRoute
   WorkflowsRoute: typeof WorkflowsRoute
   FormsFormIdRoute: typeof FormsFormIdRoute
 }
@@ -76,6 +86,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/advances': {
+      id: '/advances'
+      path: '/advances'
+      fullPath: '/advances'
+      preLoaderRoute: typeof AdvancesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/payroll': {
@@ -105,6 +122,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PayrollRoute: PayrollRoute,
+  AdvancesRoute: AdvancesRoute,
   WorkflowsRoute: WorkflowsRoute,
   FormsFormIdRoute: FormsFormIdRoute,
 }

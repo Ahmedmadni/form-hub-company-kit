@@ -118,6 +118,10 @@ def main() -> None:
         mobile.get_by_role("button", name="لدي حساب بالفعل — تسجيل الدخول", exact=True).click()
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
 
+        mobile.goto(BASE + "/advances", wait_until="domcontentloaded")
+        mobile.get_by_role("heading", name="الدخول إلى بيانات الموظفين والرواتب").wait_for()
+        assert mobile.locator(".advances-workspace").count() == 0
+        mobile.goto(BASE + "/payroll", wait_until="domcontentloaded")
         mobile.evaluate("""() => localStorage.setItem('form-hub-payroll-auth', JSON.stringify({
             access_token: 'synthetic-test-token', refresh_token: 'synthetic-refresh', expires_at: Date.now() + 3600000
         }))""")
@@ -205,8 +209,8 @@ def main() -> None:
         mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
         mobile.get_by_text("الرقم الوظيفي موجود بالفعل في مسير هذا الشهر.", exact=True).wait_for()
         mobile.get_by_role("button", name="إلغاء التعديل", exact=True).click()
-        assert mobile.locator(".payroll-grid .payroll-column-labels th").count() == 30
-        assert mobile.locator(".payroll-grid .payroll-column-groups th[scope=colgroup]").count() == 7
+        assert mobile.locator(".payroll-grid .payroll-column-labels th").count() == 31
+        assert mobile.locator(".payroll-grid .payroll-column-groups th[scope=colgroup]").count() == 9
         assert mobile.locator(".payroll-grid-scroll").evaluate("(node) => node.scrollWidth > node.clientWidth")
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
         print("PASS horizontal payroll rows, add, edit, cancel, search, delete, undo and duplicate protection", flush=True)
@@ -335,6 +339,74 @@ def main() -> None:
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
         mobile.screenshot(path=str(OUT / "mobile_payroll_department_choices.png"), full_page=True)
         print("PASS department dropdowns, draft cancellation, duplicate prevention, custom persistence and allocation totals", flush=True)
+        # Protected advance page, explicit monthly linking and live absence entry.
+        mobile.get_by_role("link", name="إدارة السلف", exact=True).click()
+        mobile.get_by_role("heading", name="إدارة السلف", exact=True).wait_for()
+        mobile.get_by_label("موظف السلفة", exact=True).select_option("TEST-01")
+        mobile.get_by_label("مرجع السلفة", exact=True).fill("TEST-ADV-01")
+        mobile.get_by_label("تاريخ السلفة", exact=True).fill("2026-12-01")
+        mobile.get_by_label("مبلغ السلفة", exact=True).fill("1000")
+        mobile.get_by_label("قسط السلفة الشهري", exact=True).fill("300")
+        mobile.get_by_label("بداية خصم السلفة", exact=True).fill("2027-01")
+        mobile.get_by_role("button", name="حفظ السلفة", exact=True).click()
+        mobile.get_by_text("سُجلت السلفة؛", exact=False).wait_for()
+        assert mobile.locator('[data-advance-total="remaining"]').inner_text() == "1,000.00"
+        mobile.get_by_role("button", name="تطبيق أقساط الشهر", exact=True).click()
+        mobile.get_by_text("طُبقت أقساط السلف على المسير مرة واحدة.", exact=False).wait_for()
+        assert mobile.locator('[data-advance-total="remaining"]').inner_text() == "700.00"
+        assert not mobile.get_by_role("button", name="تطبيق أقساط الشهر", exact=True).is_enabled()
+        mobile.get_by_role("link", name="عرض مسير الرواتب", exact=True).click()
+        mobile.get_by_role("heading", name="مسير الرواتب ومراكز التكلفة").wait_for()
+        row = mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"]')
+        assert row.locator('[data-payroll-key="managedAdvances"]').inner_text() == "300.00"
+        assert row.locator('[data-payroll-key="net"]').inner_text() == "3,650.00"
+        mobile.get_by_label("أيام الغياب TEST-01", exact=True).fill("2")
+        assert row.locator('[data-payroll-key="absenceDeduction"]').inner_text() == "266.67"
+        assert row.locator('[data-payroll-key="net"]').inner_text() == "3,383.33"
+        assert row.locator('[data-payroll-key="companyCost"]').inner_text() == "5,005.83"
+        mobile.get_by_label("أيام الغياب TEST-01", exact=True).fill("31")
+        mobile.get_by_label("تنبيهات مراجعة المسير", exact=True).get_by_text("أيام الغياب يجب", exact=False).wait_for()
+        mobile.get_by_role("button", name="الملخصات", exact=True).click()
+        assert not mobile.get_by_role("button", name="تصدير المسير CSV", exact=True).is_enabled()
+        mobile.get_by_role("button", name="المسير", exact=True).click()
+        mobile.get_by_label("أيام الغياب TEST-01", exact=True).fill("2")
+        mobile.screenshot(path=str(OUT / "mobile_payroll_absence_days.png"), full_page=True)
+        mobile.get_by_role("link", name="إدارة السلف", exact=True).click()
+        mobile.get_by_role("heading", name="إدارة السلف", exact=True).wait_for()
+        assert mobile.locator('[data-advance-total="remaining"]').inner_text() == "700.00"
+        mobile.get_by_role("button", name="إلغاء ربط أقساط الشهر", exact=True).click()
+        mobile.get_by_text("أُلغي ربط أقساط الشهر", exact=False).wait_for()
+        assert mobile.locator('[data-advance-total="remaining"]').inner_text() == "1,000.00"
+        mobile.get_by_label("سلفة السداد", exact=True).select_option(index=1)
+        mobile.get_by_label("مرجع سداد السلفة", exact=True).fill("TEST-RECEIPT-01")
+        mobile.get_by_label("تاريخ سداد السلفة", exact=True).fill("2027-01-15")
+        mobile.get_by_label("مبلغ سداد السلفة", exact=True).fill("100")
+        mobile.get_by_role("button", name="حفظ سند السداد", exact=True).click()
+        mobile.get_by_text("حُفظ سند السداد", exact=False).wait_for()
+        assert mobile.locator('[data-advance-total="remaining"]').inner_text() == "900.00"
+        mobile.get_by_role("button", name="تطبيق أقساط الشهر", exact=True).click()
+        mobile.get_by_text("طُبقت أقساط السلف على المسير مرة واحدة.", exact=False).wait_for()
+        assert mobile.locator('[data-advance-total="remaining"]').inner_text() == "600.00"
+        with mobile.expect_download(timeout=15000) as advance_csv:
+            mobile.get_by_role("button", name="تصدير السلف CSV", exact=True).click()
+        advance_csv_path = OUT / "advance_ledger_synthetic.csv"
+        advance_csv.value.save_as(advance_csv_path)
+        with advance_csv_path.open(encoding="utf-8-sig", newline="") as handle:
+            loan_rows = list(csv_reader.DictReader(handle))
+        assert float(loan_rows[0]["الرصيد المتبقي"]) == 600
+        assert float(loan_rows[0]["خصومات المسيرات"]) == 300
+        assert float(loan_rows[0]["سداد خارج المسير"]) == 100
+        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
+        mobile.screenshot(path=str(OUT / "mobile_advance_management.png"), full_page=True)
+        mobile.set_viewport_size({"width": 1440, "height": 1000})
+        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
+        mobile.screenshot(path=str(OUT / "desktop_advance_management.png"), full_page=True)
+        mobile.set_viewport_size({"width": 390, "height": 844})
+        mobile.get_by_role("link", name="عرض مسير الرواتب", exact=True).click()
+        mobile.get_by_role("heading", name="مسير الرواتب ومراكز التكلفة").wait_for()
+        assert mobile.get_by_label("أيام الغياب TEST-01", exact=True).input_value() == "2"
+        assert mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"] [data-payroll-key="managedAdvances"]').inner_text() == "300.00"
+        print("PASS protected advance ledger, idempotent monthly posting, reversal, cash repayment, CSV, preserved ledger and automatic absence deductions", flush=True)
         mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
         mobile.get_by_label("حالة TEST-01", exact=True).select_option("inactive")
         mobile.get_by_label("شهر المسير", exact=True).fill("2027-02")
