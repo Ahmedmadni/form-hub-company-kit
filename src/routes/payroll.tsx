@@ -4,6 +4,7 @@ import { AppHeader } from "@/components/Brand";
 import { calculatePayroll, type PayrollInput, type ResidencyExpense, type CostAllocation, type CostSummary, type PayrollResult, residencyForMonth, nationalityLabel, monthlyNonSaudiResidencyCost } from "@/lib/payroll-costs";
 import { importPayrollXlsx } from "@/lib/payroll-import";
 import { PayrollCloudGate, type PayrollCloud } from "@/components/PayrollCloudGate";
+import type { EmployeeAdvance, AdvancePayment } from "@/lib/payroll-advances";
 import { registerKey, prepareMonth, mergeRoster, parseRegister, isPayrollEmployee, applyNationalities, type PayrollMonth, type RegisteredEmployee, type PayrollRegister } from "@/lib/payroll-register";
 
 export const Route = createFileRoute("/payroll")({
@@ -31,7 +32,7 @@ const csv = (rows: (string | number)[][]) => "\uFEFF" + rows.map(row => row.map(
 const fields = [
   ["basic", "الأساسي"], ["housing", "بدل السكن"], ["transport", "بدل النقل"], ["otherAllowance", "بدلات أخرى"],
   ["overtime", "إضافي وحوافز"], ["absenceDays", "أيام الغياب"], ["employeeInsurance", "تأمينات الموظف"],
-  ["advances", "قسط السلفة"], ["penalties", "جزاءات"], ["otherDeduction", "خصومات أخرى"],
+  ["advances", "سلف يدوية خارج السجل"], ["penalties", "جزاءات"], ["otherDeduction", "خصومات أخرى"],
   ["eosAccrual", "مخصص نهاية الخدمة"], ["leaveAccrual", "مخصص الإجازة"], ["medical", "التأمين الطبي لهذا الشهر"],
   ["employerInsurance", "تأمينات الشركة"], ["airfare", "تذاكر الطيران لهذا الشهر"],
 ] as const satisfies readonly (readonly [keyof PayrollInput, string])[];
@@ -45,20 +46,22 @@ const companyCostColumns = [
   { key: "leaveAccrual", label: "مخصص الإجازة", note: "مخصص شهري" },
 ] as const;
 const gridGroups = [
-  ["identity", "بيانات الموظف"], ["earnings", "الاستحقاقات"], ["deductions", "الخصومات"],
+  ["identity", "الموظف"], ["attendance", "الغياب"], ["assignment", "الإدارة والعمل"], ["earnings", "الاستحقاقات"], ["deductions", "الخصومات"],
   ["net", "صافي الراتب"], ["company", "تكاليف الشركة الأخرى"], ["total", "إجمالي تكلفة الموظف"],
 ] as const;
 type GridGroup = typeof gridGroups[number][0];
-type CalculatedKey = "gross" | "absenceDeduction" | "deductions" | "net" | "residency" | "employerExtras" | "nominalCompanyCost" | "companyCost";
+type CalculatedKey = "managedAdvances" | "gross" | "absenceDeduction" | "deductions" | "net" | "residency" | "employerExtras" | "nominalCompanyCost" | "companyCost";
 type GridColumn = { label: string; group: GridGroup } & (
   { key: keyof PayrollInput; calculated: false } | { key: CalculatedKey; calculated: true });
 const inputColumns = (items: readonly (readonly [keyof PayrollInput, string])[], group: GridGroup): GridColumn[] =>
   items.map(([key, label]) => ({ key, label, group, calculated: false }));
 const calculatedColumn = (key: CalculatedKey, label: string, group: GridGroup): GridColumn => ({ key, label, group, calculated: true });
 const gridColumns: GridColumn[] = [
-  ...inputColumns([["id", "الرقم الوظيفي"], ["name", "اسم الموظف"], ["jobTitle", "المسمى الوظيفي"], ["department", "الإدارة / القسم"], ["project", "المشروع"], ["nationality", "الجنسية"]], "identity"),
+  ...inputColumns([["id", "الرقم الوظيفي"], ["name", "اسم الموظف"]], "identity"),
+  ...inputColumns([fields[5]], "attendance"), calculatedColumn("absenceDeduction", "خصم الغياب", "attendance"),
+  ...inputColumns([["jobTitle", "المسمى الوظيفي"], ["department", "الإدارة / القسم"], ["project", "المشروع"], ["nationality", "الجنسية"]], "assignment"),
   ...inputColumns(fields.slice(0, 5), "earnings"), calculatedColumn("gross", "إجمالي الاستحقاقات", "earnings"),
-  ...inputColumns(fields.slice(5, 10), "deductions"), calculatedColumn("absenceDeduction", "خصم الغياب", "deductions"),
+  ...inputColumns(fields.slice(6, 10), "deductions"), calculatedColumn("managedAdvances", "أقساط من سجل السلف", "deductions"),
   calculatedColumn("deductions", "إجمالي الخصومات", "deductions"), calculatedColumn("net", "صافي الراتب", "net"),
   calculatedColumn("residency", "الإقامة ورخص العمل للفترة", "company"),
   ...inputColumns([fields[12], fields[13], fields[14], fields[10], fields[11]], "company"),
@@ -156,6 +159,9 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
       setNotice("الرقم الوظيفي موجود بالفعل في مسير هذا الشهر."); return;
     }
     const oldId = data.employees[draftEmployee.index]?.id.trim();
+    if (oldId && oldId !== employee.id && ledgerAdvances.some(row => row.employeeId.trim() === oldId)) {
+      setNotice("الرقم الوظيفي مرتبط بسجل السلف؛ احتفظ به للحفاظ على مرجع الحركات."); return;
+    }
     setData(previous => ({ ...previous,
       employees: draftEmployee.index < 0 ? [...previous.employees, employee] : previous.employees.map((row, index) => index === draftEmployee.index ? employee : row),
       allocations: previous.allocations.map(row => oldId && row.employeeId.trim() === oldId ? { ...row, employeeId: employee.id } : row),
@@ -166,6 +172,9 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
   const deleteEmployee = (index: number) => {
     const employee = data.employees[index]; if (!employee) return;
     const id = employee.id.trim();
+    if (data.advanceDeductions?.some(row => row.employeeId.trim() === id)) {
+      setNotice("ألغِ ربط أقساط الموظف من صفحة السلف قبل حذفه من مسير هذا الشهر."); return;
+    }
     setRemovedEmployee({ month: data.month, index, employee,
       allocations: data.allocations.filter(row => row.employeeId.trim() === id),
       expenses: data.residencyExpenses.filter(row => row.employeeId.trim() === id) });
@@ -187,6 +196,8 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
   };
   const [roster, setRoster] = useState<RegisteredEmployee[]>(cloud.register.roster);
   const [months, setMonths] = useState<Record<string, State>>(cloud.register.months);
+  const [ledgerAdvances, setLedgerAdvances] = useState<EmployeeAdvance[]>(cloud.register.advances ?? []);
+  const [ledgerPayments, setLedgerPayments] = useState<AdvancePayment[]>(cloud.register.advancePayments ?? []);
   const [departmentCatalog, setDepartmentCatalog] = useState<string[]>(cloud.register.departments ?? []);
   const addDepartment = (name: string) => setDepartmentCatalog(previous => previous.some(value => value.trim() === name) ? previous : [...previous, name]);
   const departmentOptions = useMemo(() => {
@@ -202,7 +213,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
   const [retrySave, setRetrySave] = useState(0);
   const savedSignature = useRef(JSON.stringify(cloud.register));
   const saveSequence = useRef(0);
-  const snapshot = useMemo<PayrollRegister>(() => ({ version: 2, roster, months: { ...months, [data.month]: data }, lastMonth: data.month, ...(departmentCatalog.length ? { departments: departmentCatalog } : {}) }), [data, roster, months, departmentCatalog]);
+  const snapshot = useMemo<PayrollRegister>(() => ({ version: 2, roster, months: { ...months, [data.month]: data }, lastMonth: data.month, ...(departmentCatalog.length ? { departments: departmentCatalog } : {}), ...(ledgerAdvances.length ? { advances: ledgerAdvances } : {}), ...(ledgerPayments.length ? { advancePayments: ledgerPayments } : {}) }), [data, roster, months, departmentCatalog, ledgerAdvances, ledgerPayments]);
   useEffect(() => {
     const signature = JSON.stringify(snapshot);
     if (signature === savedSignature.current) return;
@@ -233,7 +244,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
       setNotice("حُفظت قائمة الموظفين وقيمهم الافتراضية للأشهر الجديدة. حذف موظف من مسير شهر لا يوقفه في السجل.");
     } catch (error) { setNotice(error instanceof Error ? error.message : "تعذر حفظ الموظفين"); }
   };
-  const backup = (): PayrollRegister => ({ version: 2, roster, months: { ...months, [data.month]: data }, lastMonth: data.month, ...(departmentCatalog.length ? { departments: departmentCatalog } : {}) });
+  const backup = (): PayrollRegister => ({ version: 2, roster, months: { ...months, [data.month]: data }, lastMonth: data.month, ...(departmentCatalog.length ? { departments: departmentCatalog } : {}), ...(ledgerAdvances.length ? { advances: ledgerAdvances } : {}), ...(ledgerPayments.length ? { advancePayments: ledgerPayments } : {}) });
   const uploadRef = useRef<HTMLInputElement>(null);
   const nationalityUploadRef = useRef<HTMLInputElement>(null);
   const result = useMemo(() => calculatePayroll(data), [data]);
@@ -254,6 +265,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
     setDraftEmployee(null); setRemovedEmployee(null); setSearchEmployee("");
     try {
       if (file.name.toLowerCase().endsWith(".xlsx")) {
+        if (data.advanceDeductions?.length) throw new Error("ألغِ ربط أقساط الشهر من صفحة السلف قبل استبدال المسير بملف Excel.");
         const employees = await importPayrollXlsx(file);
         
         if (!roster.length) setRoster(mergeRoster([], employees));
@@ -265,7 +277,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         const saved: unknown = JSON.parse(text);
         if (saved && typeof saved === "object" && "version" in saved && saved.version === 2) {
           const register = parseRegister(text);
-          setRoster(register.roster); setMonths(register.months); setDepartmentCatalog(register.departments ?? []); setData(register.months[register.lastMonth]!); 
+          setRoster(register.roster); setMonths(register.months); setDepartmentCatalog(register.departments ?? []); setLedgerAdvances(register.advances ?? []); setLedgerPayments(register.advancePayments ?? []); setData(register.months[register.lastMonth]!); 
           setNotice("استعيد سجل الموظفين والمسيرات الشهرية."); return;
         }
         if (!saved || typeof saved !== "object" || !("version" in saved) || saved.version !== 1 || !("data" in saved) ||
@@ -273,7 +285,9 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
           !("residencyExpenses" in saved.data) || !Array.isArray(saved.data.residencyExpenses) ||
           !("allocations" in saved.data) || !Array.isArray(saved.data.allocations) || saved.data.employees.length > 3000)
           throw new Error("نسخة الاحتياط لا تطابق تنسيق المسير");
+        if (data.advanceDeductions?.length) throw new Error("ألغِ ربط أقساط الشهر قبل استبدال بيانات الشهر بنسخة قديمة.");
         const imported = saved.data as State;
+        if (imported.advanceDeductions !== undefined) throw new Error("استخدم نسخة سجل كاملة بصيغة JSON للإصدار 2 لاستيراد روابط أقساط السلف.");
         const hasStringFields = (value: unknown, keys: string[]) => Boolean(value && typeof value === "object" && !Array.isArray(value) &&
           keys.every(key => typeof (value as Record<string, unknown>)[key] === "string" && String((value as Record<string, unknown>)[key]).length < 500));
         if (typeof imported.month !== "string" || typeof imported.daysInPeriod !== "string" ||
@@ -310,11 +324,11 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
     const summary = scope === "centers" ? result.summaries : grouped(result.summaries, scope === "projects" ? "project" : "department");
     const rows: (string | number)[][] = scope === "payroll"
       ? [["الرقم الوظيفي", "الاسم", "المسمى", "الإدارة", "المشروع", "الجنسية", ...fields.map(([, label]) => label),
-          "إجمالي الاستحقاقات", "خصم الغياب", "إجمالي الخصومات", "صافي الراتب", "الإقامة ورخص العمل للفترة", "تكاليف ومخصصات إضافية", "التكلفة الاسمية", "التكلفة بعد الغياب"],
+          "إجمالي الاستحقاقات", "خصم الغياب", "أقساط من سجل السلف", "إجمالي الخصومات", "صافي الراتب", "الإقامة ورخص العمل للفترة", "تكاليف ومخصصات إضافية", "التكلفة الاسمية", "التكلفة بعد الغياب"],
         ...result.rows.map(row => {
           const source = data.employees.find(employee => employee.id.trim() === row.id);
           return [row.id, row.name, row.jobTitle, row.department, row.project, nationalityLabel(source?.nationality), ...fields.map(([key]) => source?.[key] ?? ""),
-            row.gross, row.absenceDeduction, row.deductions, row.net, row.residency, row.employerExtras, row.nominalCompanyCost, row.companyCost];
+            row.gross, row.absenceDeduction, row.managedAdvances, row.deductions, row.net, row.residency, row.employerExtras, row.nominalCompanyCost, row.companyCost];
         })]
       : [["الإدارة", "المشروع", "العمالة المكافئة", "الاستحقاقات", "الخصومات", "صافي الرواتب", "خصم الغياب", "الإقامة", "نهاية الخدمة", "الإجازات", "التأمين الطبي", "تأمينات الشركة", "التذاكر", "إجمالي التكاليف الأخرى", "التكلفة الاسمية", "التكلفة بعد الغياب"],
         ...summary.map(row => [row.department, row.project, row.employees, row.gross, row.deductions, row.net, row.absenceDeduction, row.residency,
@@ -357,7 +371,13 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
           JSON.stringify(backup(), null, 2))}>حفظ نسخة السجل والمسيرات JSON</button>
       </div>
       <p className="payroll-info no-print">قائمة الموظفين والمسيرات محفوظة في قاعدة بيانات النظام للحسابات المخوّلة. يبدأ الشهر الجديد بالنشطين وقيمهم الافتراضية مع تصفير البنود المتغيرة. تابع حالة الحفظ أدناه قبل إغلاق الصفحة. بيانات الموظفين الأولية مصدرها 31 أغسطس 2026 وتحتاج مراجعة التغيرات اللاحقة.</p>
-      <div className="payroll-toolbar no-print"><p role="status" className="payroll-info">{saveState}</p>
+      <div className="payroll-toolbar no-print"><Link to="/advances" className="payroll-advances-link" onClick={event => {
+        event.preventDefault();
+        if (draftEmployee) { setNotice("احفظ بند الموظف أو ألغِ التعديل قبل الانتقال لإدارة السلف."); return; }
+        setSaveState("جارٍ الحفظ في قاعدة البيانات…");
+        void cloud.save(snapshot).then(() => { savedSignature.current = JSON.stringify(snapshot); window.location.assign("/advances"); })
+          .catch(error => setSaveState(error instanceof Error ? error.message : "تعذر الحفظ قبل الانتقال"));
+      }}>إدارة السلف</Link><p role="status" className="payroll-info">{saveState}</p>
         <button type="button" onClick={() => setRetrySave(value => value + 1)}>إعادة محاولة الحفظ</button>
         <button type="button" onClick={() => window.location.reload()}>إعادة تحميل البيانات السحابية</button>
         <button type="button" disabled={saveState !== "محفوظ في قاعدة البيانات"} onClick={cloud.logout}>تسجيل الخروج</button>
@@ -434,6 +454,8 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
           <strong>{data.employees.length} موظفًا في مسير {data.month}</strong>
           {removedEmployee?.month === data.month && <button type="button" onClick={undoDelete}>تراجع عن آخر حذف</button>}</div>
         <p className="payroll-info">كل موظف في صف أفقي واحد. حرّك الشريط أسفل الجدول لعرض جميع البنود؛ الرقم والاسم وأزرار الإجراءات ثابتة أثناء التمرير. الصف المفتوح للتعديل مسودة حتى تضغط «حفظ بند الموظف».</p>
+        <p className="payroll-absence-help">أدخل أيام الغياب مباشرة في الخلية المظللة؛ الخصم والصافي يتحدثان تلقائيًا. خصم الغياب = (الأساسي + السكن + النقل + البدلات الأخرى) × أيام الغياب ÷ أيام الاحتساب. الصف المفتوح للتعديل يحتاج حفظ بند الموظف.</p>
+        <p className="payroll-info">أقساط سجل السلف تظهر في عمود مستقل. خانة السلف اليدوية للخصومات المستقلة عنها؛ راجع الفصل بينهما لمنع التكرار.</p>
         {data.employees.length === 0 && draftEmployee?.index !== -1 && <p className="payroll-empty">ابدأ بإضافة موظف أو استيراد ملف المسير.</p>}
         <div className="payroll-grid-scroll" role="region" aria-label="جدول مسير الرواتب الأفقي" tabIndex={0} ref={editorRef}>
           <table className="payroll-grid"><thead><tr className="payroll-column-groups">
@@ -452,7 +474,13 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
                 : result.rows.find(row => row.id === employee.id && employee.id);
               return <tr className={`payroll-grid-row ${editing ? "is-editing" : ""}`} key={index} data-employee-id={shown.id}>
                 {gridColumns.map(column => <td key={column.key} data-payroll-key={column.key} className={columnClass(column)}>
-                  {column.calculated ? column.key === "residency" && data.residencyPolicy === "nationality-monthly" && !["saudi", "non-saudi"].includes(shown.nationality ?? "") ? "حدد الجنسية" : calculated ? display(calculated[column.key]) : "—" :
+                  {!column.calculated && column.key === "absenceDays" ? <input className="payroll-absence-input" type="number" min="0" max={Number(data.daysInPeriod) || 31} step="1"
+                    aria-label={editing ? "أيام الغياب" : `أيام الغياب ${employee.id}`} value={shown.absenceDays}
+                    onChange={event => {
+                      const value = event.target.value;
+                      if (editing) setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, absenceDays: value } }));
+                      else updateList("employees", index, { absenceDays: value });
+                    }} /> : column.calculated ? column.key === "residency" && data.residencyPolicy === "nationality-monthly" && !["saudi", "non-saudi"].includes(shown.nationality ?? "") ? "حدد الجنسية" : calculated ? display(calculated[column.key]) : "—" :
                     column.key === "nationality" ? editing ? <select aria-label="الجنسية" value={shown.nationality ?? "unknown"}
                       onChange={event => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, nationality: event.target.value as NonNullable<PayrollInput["nationality"]> } }))}>
                       <option value="unknown">غير محدد — يحتاج مراجعة</option><option value="saudi">سعودي</option><option value="non-saudi">غير سعودي</option>
@@ -472,7 +500,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
               </tr>;
             })}
           </tbody><tfoot><tr>{gridColumns.map(column => <td key={column.key} className={columnClass(column)} data-payroll-key={column.key}>
-            {column.key === "name" ? "إجمالي المسير كاملًا" : column.group === "identity" || column.key === "absenceDays" ? "—" :
+            {column.key === "name" ? "إجمالي المسير كاملًا" : column.group === "identity" || column.group === "assignment" || column.key === "absenceDays" ? "—" :
               display(sum(result.rows.map(row => Number(row[column.key as keyof PayrollResult]))))}
           </td>)}<td className="payroll-sticky-actions">{result.rows.length} موظف</td></tr></tfoot></table>
         </div>
