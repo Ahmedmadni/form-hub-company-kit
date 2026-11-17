@@ -14,17 +14,47 @@ const storeSession = (value: Record<string, unknown>) => {
 export function clearPayrollSession() { session = null; localStorage.removeItem(sessionKey); }
 async function authRequest(path: string, body: unknown) {
   if (!cloudConfigured) throw new Error("اتصال قاعدة البيانات يحتاج استكمال الإعداد من إدارة المشروع");
-  const response = await fetch(endpoint + "/auth/v1/" + path, { method: "POST", headers: { apikey: publicKey, "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const value = await response.json();
-  if (!response.ok) throw new Error("تعذر إكمال الدخول. تحقق من بيانات الحساب وتأكيد البريد الإلكتروني.");
+  let response: Response;
+  try {
+    response = await fetch(endpoint + "/auth/v1/" + path, { method: "POST", headers: { apikey: publicKey, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch { throw new Error("تعذر الاتصال بخدمة الحسابات. تحقق من الإنترنت ثم أعد المحاولة؛ لم يصل تأكيد نجاح العملية."); }
+  const value: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const payload = value && typeof value === "object" ? value as Record<string, unknown> : {};
+    const rawCode = payload["code"] ?? payload["error_code"];
+    const code = typeof rawCode === "string" && /^[a-z][a-z0-9_]{0,63}$/.test(rawCode) ? rawCode : "";
+    const messages: Record<string, string> = {
+      signup_disabled: "إنشاء الحسابات الجديدة معطّل من إعدادات المصادقة. يحتاج مسؤول المشروع إلى تفعيل التسجيل.",
+      email_provider_disabled: "التسجيل بالبريد وكلمة المرور معطّل من إعدادات المصادقة.",
+      email_address_not_authorized: "خدمة البريد الحالية لا تسمح بإرسال التأكيد لهذا العنوان. يحتاج مسؤول المشروع إلى إعداد SMTP يسمح ببريد الشركة.",
+      over_email_send_rate_limit: "تم تجاوز حد إرسال رسائل التأكيد. انتظر قبل إعادة المحاولة أو اطلب مراجعة إعدادات إرسال البريد.",
+      over_request_rate_limit: "طلبات كثيرة خلال فترة قصيرة. انتظر قليلًا ثم أعد المحاولة.",
+      weak_password: "كلمة المرور لا تستوفي شروط الخدمة. استخدم كلمة مرور أقوى وفق إعدادات المشروع.",
+      email_address_invalid: "صيغة البريد الإلكتروني غير مقبولة. راجع العنوان ثم أعد المحاولة.",
+      validation_failed: "خدمة الحسابات رفضت البيانات. راجع البريد وشروط كلمة المرور.",
+      email_not_confirmed: "لم يتم تأكيد البريد بعد. افتح رسالة التحقق ثم سجل الدخول.",
+      invalid_credentials: "تعذر تسجيل الدخول بهذه البيانات. راجع البريد وكلمة المرور.",
+      user_already_exists: "تعذر إنشاء الحساب بهذه البيانات. جرّب تسجيل الدخول إن كنت قد سجلت سابقًا.",
+      email_exists: "تعذر إنشاء الحساب بهذه البيانات. جرّب تسجيل الدخول إن كنت قد سجلت سابقًا.",
+      unexpected_failure: "حدث خطأ داخلي في خدمة الحسابات. يحتاج مسؤول المشروع إلى مراجعة سجلات المصادقة وإرسال البريد.",
+      captcha_failed: "تتطلب خدمة الحسابات تحققًا أمنيًا لم يكتمل. يحتاج مسؤول المشروع إلى مراجعة إعدادات CAPTCHA.",
+    };
+    const message = messages[code] ?? (response.status === 429 ? "طلبات كثيرة. انتظر قبل إعادة المحاولة." :
+      response.status >= 500 ? "خدمة الحسابات لم تتمكن من إكمال العملية. يحتاج مسؤول المشروع إلى مراجعة سجلات المصادقة." :
+      "لم تقبل خدمة الحسابات الطلب. أرسل رمز التشخيص لمسؤول المشروع.");
+    throw new Error(message + " (HTTP " + response.status + (code ? " / " + code : "") + ")");
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("وصل رد غير صالح من خدمة الحسابات؛ لم يصل تأكيد نجاح العملية.");
   return value as Record<string, unknown>;
 }
 export async function signInPayroll(email: string, password: string) {
   storeSession(await authRequest("token?grant_type=password", { email, password }));
 }
 export async function signUpPayroll(email: string, password: string) {
-  const value = await authRequest("signup", { email, password });
-  if (value["access_token"]) storeSession(value);
+  const redirect = new URL("/payroll", window.location.origin).href;
+  const value = await authRequest("signup?redirect_to=" + encodeURIComponent(redirect), { email, password });
+  if (value["access_token"]) { storeSession(value); return "signed_in" as const; }
+  return "confirmation_required" as const;
 }
 async function ensureSession() {
   if (!session) {
