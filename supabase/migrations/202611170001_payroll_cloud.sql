@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS public.payroll_access (
  created_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.payroll_access ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS payroll_access_self ON public.payroll_access;
 CREATE POLICY payroll_access_self ON public.payroll_access FOR SELECT TO authenticated USING (user_id = auth.uid());
 CREATE OR REPLACE FUNCTION public.has_payroll_access() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
 AS $$ SELECT EXISTS (SELECT 1 FROM public.payroll_access WHERE user_id = auth.uid() AND role = 'payroll_admin'); $$;
@@ -29,8 +30,11 @@ CREATE TABLE IF NOT EXISTS public.payroll_store (
 ALTER TABLE public.payroll_employees ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payroll_months ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payroll_store ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS payroll_employees_admin ON public.payroll_employees;
 CREATE POLICY payroll_employees_admin ON public.payroll_employees FOR ALL TO authenticated USING (public.has_payroll_access()) WITH CHECK (public.has_payroll_access());
+DROP POLICY IF EXISTS payroll_months_admin ON public.payroll_months;
 CREATE POLICY payroll_months_admin ON public.payroll_months FOR ALL TO authenticated USING (public.has_payroll_access()) WITH CHECK (public.has_payroll_access());
+DROP POLICY IF EXISTS payroll_store_admin ON public.payroll_store;
 CREATE POLICY payroll_store_admin ON public.payroll_store FOR SELECT TO authenticated USING (public.has_payroll_access());
 GRANT SELECT ON public.payroll_access, public.payroll_store TO authenticated;
 GRANT SELECT ON public.payroll_employees, public.payroll_months TO authenticated;
