@@ -208,7 +208,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         
         if (!roster.length) setRoster(mergeRoster([], employees));
         setData(previous => ({ ...previous, employees, residencyPolicy: "nationality-monthly", allocations: [], residencyExpenses: [] }));
-        setNotice(`استوردت ${employees.length} موظفًا. راجع المبالغ ومراكز التكلفة، ثم أضف مصروفات الإقامة الموثقة. لم تُستورد الهوية أو الآيبان أو رسوم الإقامة الشهرية المحسوبة في الملف.`);
+        setNotice(`استوردت ${employees.length} موظفًا. راجع الجنسيات والمبالغ ومراكز التكلفة. تُحسب الإقامة ورخص العمل وفق سياسة 862.50 لغير السعودي و0 للسعودي. لم تُستورد الهوية أو الآيبان أو قيمة الإقامة المحسوبة من الملف كدفعة إضافية.`);
       } else if (file.name.toLowerCase().endsWith(".json")) {
         if (file.size > 15_000_000) throw new Error("الملف كبير جدًا");
         const text = await file.text();
