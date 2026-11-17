@@ -55,7 +55,7 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Run site on localhost
         run: |
-          bun run dev --host 127.0.0.1 --port 4173 > /tmp/form-hub-vite.log 2>&1 &
+          VITE_SUPABASE_URL=http://127.0.0.1:4173/test-supabase VITE_SUPABASE_PUBLISHABLE_KEY=synthetic-public-key bun run dev --host 127.0.0.1 --port 4173 > /tmp/form-hub-vite.log 2>&1 &
           echo $! > /tmp/form-hub-vite.pid
       - name: Browser smoke – mobile, desktop, real Excel and fillable A4 PDF
         run: python scripts/browser_smoke.py

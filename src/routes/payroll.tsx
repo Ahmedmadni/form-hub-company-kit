@@ -3,12 +3,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AppHeader } from "@/components/Brand";
 import { calculatePayroll, type PayrollInput, type ResidencyExpense, type CostAllocation, type CostSummary } from "@/lib/payroll-costs";
 import { importPayrollXlsx } from "@/lib/payroll-import";
-import { unlockCompanyEmployees } from "@/lib/company-employees";
+import { PayrollCloudGate, type PayrollCloud } from "@/components/PayrollCloudGate";
 import { registerKey, prepareMonth, mergeRoster, parseRegister, type RegisteredEmployee, type PayrollRegister } from "@/lib/payroll-register";
 
 export const Route = createFileRoute("/payroll")({
   head: () => ({ meta: [{ title: "مسير الرواتب وتوزيع التكاليف | الأسطول الآلي" }] }),
-  component: PayrollWorkspace,
+  component: PayrollCloudPage,
 });
 
 const blankEmployee = (): PayrollInput => ({ id: "", name: "", jobTitle: "", department: "", project: "",
@@ -50,8 +50,14 @@ const grouped = (items: CostSummary[], key: "department" | "project"): CostSumma
   return [...map.values()];
 };
 
-function PayrollWorkspace() {
-  const [data, setData] = useState<State>(initial);
+function PayrollCloudPage() {
+  return <PayrollCloudGate>{cloud => <PayrollWorkspace cloud={cloud} />}</PayrollCloudGate>;
+}
+function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
+  const [data, setData] = useState<State>(() => {
+    const empty = initial();
+    return cloud.register.months[cloud.register.lastMonth] ?? prepareMonth(empty.month, cloud.register.roster, empty);
+  });
   const [tab, setTab] = useState<Tab>("payroll");
   const [notice, setNotice] = useState("");
   const [searchEmployee, setSearchEmployee] = useState("");
@@ -60,7 +66,10 @@ function PayrollWorkspace() {
   const editorRef = useRef<HTMLDivElement>(null);
   const editEmployee = (index: number) => {
     setDraftEmployee({ month: data.month, index, employee: index < 0 ? blankEmployee() : { ...data.employees[index]! } });
-    setTimeout(() => editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+    setTimeout(() => {
+      editorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      editorRef.current?.querySelector(".is-editing")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }, 0);
   };
   const saveEmployee = () => {
     if (!draftEmployee || draftEmployee.month !== data.month) return;
@@ -75,7 +84,7 @@ function PayrollWorkspace() {
       allocations: previous.allocations.map(row => oldId && row.employeeId.trim() === oldId ? { ...row, employeeId: employee.id } : row),
       residencyExpenses: previous.residencyExpenses.map(row => oldId && row.employeeId.trim() === oldId ? { ...row, employeeId: employee.id } : row) }));
     setDraftEmployee(null); setSearchEmployee("");
-    setNotice("حُفظ بند الموظف في مسير " + data.month + ". يمكنك حفظه كقيمة افتراضية للأشهر القادمة من الزر المخصص.");
+    setNotice("طُبق بند الموظف في مسير " + data.month + ". يمكنك حفظه كقيمة افتراضية للأشهر القادمة من الزر المخصص.");
   };
   const deleteEmployee = (index: number) => {
     const employee = data.employees[index]; if (!employee) return;
@@ -99,45 +108,29 @@ function PayrollWorkspace() {
         residencyExpenses: [...previous.residencyExpenses, ...removedEmployee.expenses] }; });
     setRemovedEmployee(null); setNotice("استعيد الموظف وتوزيعاته ومصاريف إقامته في مسير الشهر.");
   };
-  const [setupCode, setSetupCode] = useState("");
-  const [settingUp, setSettingUp] = useState(false);
-  const initializeCompany = async () => {
-    if (settingUp) return;
-    setSettingUp(true);
-    try {
-      const response = await fetch("/data/company-employees.encrypted.json", { cache: "no-store" });
-      if (!response.ok) throw new Error("تعذر تحميل بيانات الشركة. أعد المحاولة بعد تحديث الصفحة.");
-      const register = await unlockCompanyEmployees(await response.json(), setupCode);
-      const existing = new Set(roster.map(item => item.employee.id.trim()));
-      const merged = [...roster, ...register.roster.filter(item => !existing.has(item.employee.id.trim()))];
-      setRoster(merged);
-      if (data.employees.length === 0) setData(prepareMonth(data.month, merged, data));
-      setLoaded(true); setSetupCode(""); setTab("payroll");
-      setNotice("حُمّلت قائمة النشطين من قاعدة 31 أغسطس 2026: 57 موظفًا. راجع تغيرات التوظيف والرواتب منذ تاريخ المصدر. الإقامات تحتاج مستندات سداد وفترة تغطية قبل إدراجها.");
-    } catch (error) { setNotice(error instanceof Error ? error.message : "تعذر تحميل بيانات الشركة"); }
-    finally { setSettingUp(false); }
-  };
-  const [roster, setRoster] = useState<RegisteredEmployee[]>([]);
-  const [months, setMonths] = useState<Record<string, State>>({});
-  const [loaded, setLoaded] = useState(false);
+  const [roster, setRoster] = useState<RegisteredEmployee[]>(cloud.register.roster);
+  const [months, setMonths] = useState<Record<string, State>>(cloud.register.months);
+  const [saveState, setSaveState] = useState("محفوظ في قاعدة البيانات");
+  const [retrySave, setRetrySave] = useState(0);
+  const savedSignature = useRef(JSON.stringify(cloud.register));
+  const saveSequence = useRef(0);
+  const snapshot = useMemo<PayrollRegister>(() => ({ version: 2, roster, months: { ...months, [data.month]: data }, lastMonth: data.month }), [data, roster, months]);
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(registerKey);
-      if (raw) {
-        const saved = parseRegister(raw);
-        setRoster(saved.roster);
-        setMonths(saved.months);
-        setData(saved.months[saved.lastMonth]!);
-      }
-    } catch { setNotice("تعذر قراءة السجل المحفوظ؛ استورد نسخة JSON سليمة قبل حفظ بيانات جديدة."); return; }
-    setLoaded(true);
-  }, []);
-  useEffect(() => {
-    if (!loaded) return;
-    try {
-      localStorage.setItem(registerKey, JSON.stringify({ version: 2, roster, months: { ...months, [data.month]: data }, lastMonth: data.month }));
-    } catch { setNotice("تعذر الحفظ على الجهاز. حمّل نسخة JSON حتى لا تفقد التعديلات."); }
-  }, [data, roster, months, loaded]);
+    const signature = JSON.stringify(snapshot);
+    if (signature === savedSignature.current) return;
+    const sequence = ++saveSequence.current;
+    setSaveState("تعديلات بانتظار الحفظ");
+    const timer = setTimeout(() => {
+      setSaveState("جارٍ الحفظ في قاعدة البيانات…");
+      void cloud.save(snapshot).then(() => {
+        savedSignature.current = signature;
+        if (saveSequence.current === sequence) setSaveState("محفوظ في قاعدة البيانات");
+      }).catch(error => {
+        if (saveSequence.current === sequence) setSaveState(error instanceof Error ? error.message : "تعذر الحفظ السحابي");
+      });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [snapshot, cloud.save, retrySave]);
   const switchMonth = (month: string) => {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return;
     setDraftEmployee(null); setRemovedEmployee(null); setSearchEmployee("");
@@ -173,7 +166,7 @@ function PayrollWorkspace() {
     try {
       if (file.name.toLowerCase().endsWith(".xlsx")) {
         const employees = await importPayrollXlsx(file);
-        setLoaded(true);
+        
         if (!roster.length) setRoster(mergeRoster([], employees));
         setData(previous => ({ ...previous, employees, allocations: [], residencyExpenses: [] }));
         setNotice(`استوردت ${employees.length} موظفًا. راجع المبالغ ومراكز التكلفة، ثم أضف مصروفات الإقامة الموثقة. لم تُستورد الهوية أو الآيبان أو رسوم الإقامة الشهرية المحسوبة في الملف.`);
@@ -183,7 +176,7 @@ function PayrollWorkspace() {
         const saved: unknown = JSON.parse(text);
         if (saved && typeof saved === "object" && "version" in saved && saved.version === 2) {
           const register = parseRegister(text);
-          setRoster(register.roster); setMonths(register.months); setData(register.months[register.lastMonth]!); setLoaded(true);
+          setRoster(register.roster); setMonths(register.months); setData(register.months[register.lastMonth]!); 
           setNotice("استعيد سجل الموظفين والمسيرات الشهرية."); return;
         }
         if (!saved || typeof saved !== "object" || !("version" in saved) || saved.version !== 1 || !("data" in saved) ||
@@ -200,7 +193,7 @@ function PayrollWorkspace() {
           !imported.residencyExpenses.every(value => hasStringFields(value, Object.keys(blankExpense()))) ||
           !imported.allocations.every(value => hasStringFields(value, Object.keys(blankAllocation()))))
           throw new Error("حقول نسخة الاحتياط غير صالحة");
-        setData(imported); setLoaded(true);
+        setData(imported); 
         if (!roster.length) setRoster(mergeRoster([], imported.employees));
         setNotice("تم استيراد نسخة العمل. راجع التنبيهات قبل تصدير التقارير.");
       } else throw new Error("اختر ملف FIN-PY-01.xlsx أو نسخة JSON من هذا القسم");
@@ -211,9 +204,13 @@ function PayrollWorkspace() {
     if (!valid) { setNotice("أكمل البيانات وعالج التنبيهات قبل تصدير المسير والملخص."); return; }
     const summary = scope === "centers" ? result.summaries : grouped(result.summaries, scope === "projects" ? "project" : "department");
     const rows: (string | number)[][] = scope === "payroll"
-      ? [["الرقم الوظيفي", "الاسم", "المسمى", "الإدارة", "المشروع", "الاستحقاقات", "الخصومات", "صافي الراتب", "خصم الغياب", "مصروف الإقامة للفترة", "مخصص نهاية الخدمة", "مخصص الإجازة", "التأمين الطبي", "تأمينات الشركة", "التذاكر", "التكلفة الاسمية", "التكلفة بعد الغياب"],
-        ...result.rows.map(row => [row.id, row.name, row.jobTitle, row.department, row.project, row.gross, row.deductions, row.net,
-          row.absenceDeduction, row.residency, row.eosAccrual, row.leaveAccrual, row.medical, row.employerInsurance, row.airfare, row.nominalCompanyCost, row.companyCost])]
+      ? [["الرقم الوظيفي", "الاسم", "المسمى", "الإدارة", "المشروع", ...fields.map(([, label]) => label),
+          "إجمالي الاستحقاقات", "خصم الغياب", "إجمالي الخصومات", "صافي الراتب", "الإقامة للفترة", "تكاليف ومخصصات إضافية", "التكلفة الاسمية", "التكلفة بعد الغياب"],
+        ...result.rows.map(row => {
+          const source = data.employees.find(employee => employee.id.trim() === row.id);
+          return [row.id, row.name, row.jobTitle, row.department, row.project, ...fields.map(([key]) => source?.[key] ?? ""),
+            row.gross, row.absenceDeduction, row.deductions, row.net, row.residency, row.employerExtras, row.nominalCompanyCost, row.companyCost];
+        })]
       : [["الإدارة", "المشروع", "العمالة المكافئة", "الاستحقاقات", "الخصومات", "صافي الرواتب", "خصم الغياب", "الإقامة", "نهاية الخدمة", "الإجازات", "التأمين الطبي", "تأمينات الشركة", "التذاكر", "التكلفة الاسمية", "التكلفة بعد الغياب"],
         ...summary.map(row => [row.department, row.project, row.employees, row.gross, row.deductions, row.net, row.absenceDeduction, row.residency,
           row.eosAccrual, row.leaveAccrual, row.medical, row.employerInsurance, row.airfare, row.nominalCompanyCost, row.companyCost])];
@@ -239,18 +236,18 @@ function PayrollWorkspace() {
         <button type="button" onClick={() => download(`FIN-PY-01-backup-${data.month}.json`, "application/json;charset=utf-8",
           JSON.stringify(backup(), null, 2))}>حفظ نسخة السجل والمسيرات JSON</button>
       </div>
-      <p className="payroll-info no-print">تُحفظ قائمة الموظفين والمسيرات تلقائيًا في هذا المتصفح على هذا الجهاز. الأشهر الجديدة تبدأ بالموظفين النشطين وقيمهم الافتراضية، مع تصفير الغياب والسلف والجزاءات والإضافي والخصومات المتغيرة. حمّل نسخة JSON للنسخ الاحتياطي أو الانتقال لجهاز آخر؛ مسح بيانات المتصفح يحذف الحفظ المحلي.</p>
-      {roster.length === 0 && <section className="payroll-panel no-print" aria-label="تهيئة بيانات موظفي الشركة">
-        <div className="payroll-section-heading"><div><h2>تحميل الموظفين النشطين من بيانات الشركة</h2>
-          <p>قائمة مجهزة تضم 57 موظفًا بحالة نشط في قاعدة التكاليف بتاريخ 31 أغسطس 2026. أدخل رمز التهيئة المرسل لك لتحميلها مرة واحدة على هذا الجهاز.</p></div></div>
-        <div className="payroll-toolbar">
-          <label>رمز تهيئة بيانات الشركة<input aria-label="رمز تهيئة بيانات الشركة" type="password" autoComplete="off"
-            value={setupCode} onChange={event => setSetupCode(event.target.value)} /></label>
-          <button type="button" disabled={settingUp || !setupCode.trim()} onClick={() => void initializeCompany()}>
-            {settingUp ? "جارٍ تحميل بيانات الموظفين…" : "تحميل الموظفين النشطين"}</button>
-        </div>
-        <p className="payroll-info">راجع حالة النشاط وقيم الرواتب والطبي والتذاكر قبل اعتماد المسير؛ هذه نسخة من بيانات أغسطس وليست تحديثًا تلقائيًا لحالة الموظفين اليوم.</p>
-      </section>}
+      <p className="payroll-info no-print">قائمة الموظفين والمسيرات محفوظة في قاعدة بيانات النظام للحسابات المخوّلة. يبدأ الشهر الجديد بالنشطين وقيمهم الافتراضية مع تصفير البنود المتغيرة. تابع حالة الحفظ أدناه قبل إغلاق الصفحة. بيانات الموظفين الأولية مصدرها 31 أغسطس 2026 وتحتاج مراجعة التغيرات اللاحقة.</p>
+      <div className="payroll-toolbar no-print"><p role="status" className="payroll-info">{saveState}</p>
+        <button type="button" onClick={() => setRetrySave(value => value + 1)}>إعادة محاولة الحفظ</button>
+        <button type="button" onClick={() => window.location.reload()}>إعادة تحميل البيانات السحابية</button>
+        <button type="button" disabled={saveState !== "محفوظ في قاعدة البيانات"} onClick={cloud.logout}>تسجيل الخروج</button>
+        <button type="button" onClick={() => {
+          const raw = localStorage.getItem(registerKey);
+          if (!raw) { setNotice("لا توجد نسخة محلية سابقة في هذا المتصفح."); return; }
+          download("payroll-previous-local.json", "application/json;charset=utf-8", raw);
+          setNotice("نُزلت النسخة المحلية السابقة. استوردها من زر JSON فقط إذا أردت نقل بياناتها إلى القاعدة، بعد مقارنة الأشهر الحالية.");
+        }}>تنزيل النسخة المحلية السابقة</button>
+      </div>
       {notice && <p className="payroll-notice no-print" role="status">{notice}</p>}
       <nav className="payroll-tabs no-print" aria-label="أقسام مسير الرواتب">
         {([['employees', 'سجل الموظفين'], ['payroll', 'المسير'], ['residency', 'الإقامات'], ['allocation', 'التوزيع'], ['summary', 'الملخصات']] as const).map(([id, label]) =>
@@ -287,31 +284,42 @@ function PayrollWorkspace() {
           placeholder="اسم الموظف أو الرقم الوظيفي أو الإدارة" onChange={event => setSearchEmployee(event.target.value)} /></label>
           <strong>{data.employees.length} موظفًا في مسير {data.month}</strong>
           {removedEmployee?.month === data.month && <button type="button" onClick={undoDelete}>تراجع عن آخر حذف</button>}</div>
-        {draftEmployee?.month === data.month && <div className="payroll-employee-editor" ref={editorRef} role="region" aria-label="تحرير بند الموظف">
-          <h3>{draftEmployee.index < 0 ? "إضافة موظف إلى المسير" : "تعديل بيانات الموظف وبنود راتبه"}</h3>
-          <div className="payroll-fields">
+        <p className="payroll-info">كل موظف في صف أفقي واحد. حرّك الشريط أسفل الجدول لعرض جميع البنود؛ الرقم والاسم وأزرار الإجراءات ثابتة أثناء التمرير. الصف المفتوح للتعديل مسودة حتى تضغط «حفظ بند الموظف».</p>
+        {data.employees.length === 0 && draftEmployee?.index !== -1 && <p className="payroll-empty">ابدأ بإضافة موظف أو استيراد ملف المسير.</p>}
+        <div className="payroll-grid-scroll" role="region" aria-label="جدول مسير الرواتب الأفقي" tabIndex={0} ref={editorRef}>
+          <table className="payroll-grid"><thead><tr>
             {([['id', 'الرقم الوظيفي'], ['name', 'اسم الموظف'], ['jobTitle', 'المسمى الوظيفي'], ['department', 'الإدارة'], ['project', 'المشروع']] as const)
-              .map(([key, label]) => <label key={key}>{label}<input value={draftEmployee.employee[key]}
-                onChange={event => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, [key]: event.target.value } }))} /></label>)}
-            {fields.map(([key, label]) => <label key={key}>{label}<input inputMode="decimal" value={draftEmployee.employee[key]}
-              onChange={event => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, [key]: event.target.value } }))} /></label>)}
-          </div>
-          <div className="payroll-row-actions"><button type="button" onClick={saveEmployee}>حفظ بند الموظف</button>
-            <button type="button" onClick={() => setDraftEmployee(null)}>إلغاء التعديل</button></div>
-        </div>}
-        {data.employees.length === 0 && <p className="payroll-empty">ابدأ بإضافة موظف أو تحميل بيانات الشركة أو استيراد ملف المسير.</p>}
-        {data.employees.length > 0 && !data.employees.some(employee => [employee.id, employee.name, employee.department, employee.project].join(" ").toLocaleLowerCase().includes(searchEmployee.trim().toLocaleLowerCase())) &&
-          <p className="payroll-empty">لا يوجد موظف يطابق البحث.</p>}
-        {data.employees.map((employee, index) => {
-          if (![employee.id, employee.name, employee.department, employee.project].join(" ").toLocaleLowerCase().includes(searchEmployee.trim().toLocaleLowerCase())) return null;
-          const calculated = result.rows.find(row => row.id === employee.id && employee.id);
-          return <article className="payroll-person payroll-person-row" key={index}>
-            <div><h3>{employee.name || `موظف ${index + 1}`}</h3><p>{employee.id} · {employee.department || "إدارة غير محددة"} · {employee.project || "مشروع غير محدد"}</p>
-              {calculated && <p className="payroll-person-total">صافي الراتب: {display(calculated.net)} ر.س · تكلفة الشركة: {display(calculated.companyCost)} ر.س</p>}</div>
-            <div className="payroll-row-actions"><button type="button" aria-label={`تعديل الموظف ${employee.id || index + 1}`} onClick={() => editEmployee(index)}>تعديل</button>
-              <button type="button" className="payroll-remove" aria-label={`حذف الموظف ${employee.id || index + 1} من المسير`} onClick={() => deleteEmployee(index)}>حذف من المسير</button></div>
-          </article>;
-        })}
+              .map(([key, label]) => <th key={key} scope="col" className={key === "id" ? "payroll-sticky-id" : key === "name" ? "payroll-sticky-name" : ""}>{label}</th>)}
+            {fields.map(([key, label]) => <th key={key} scope="col">{label}</th>)}
+            {["إجمالي الاستحقاقات", "خصم الغياب", "إجمالي الخصومات", "صافي الراتب", "الإقامة للفترة", "تكاليف ومخصصات إضافية", "التكلفة الاسمية", "التكلفة بعد الغياب"].map(label => <th key={label} scope="col">{label}</th>)}
+            <th scope="col" className="payroll-sticky-actions">الإجراءات</th>
+          </tr></thead><tbody>
+            {[...data.employees.map((employee, index) => ({ employee, index })), ...(draftEmployee?.month === data.month && draftEmployee.index === -1 ? [{ employee: draftEmployee.employee, index: -1 }] : [])].map(({ employee, index }) => {
+              const editing = draftEmployee?.month === data.month && draftEmployee.index === index;
+              if (!editing && ![employee.id, employee.name, employee.department, employee.project].join(" ").toLocaleLowerCase().includes(searchEmployee.trim().toLocaleLowerCase())) return null;
+              const shown = editing ? draftEmployee.employee : employee;
+              const calculated = editing ? calculatePayroll({ ...data, employees: [shown], allocations: [],
+                residencyExpenses: data.residencyExpenses.filter(row => row.employeeId.trim() === employee.id.trim()).map(row => ({ ...row, employeeId: shown.id.trim() })) }).rows[0]
+                : result.rows.find(row => row.id === employee.id && employee.id);
+              return <tr className={`payroll-grid-row ${editing ? "is-editing" : ""}`} key={index}>
+                {([['id', 'الرقم الوظيفي'], ['name', 'اسم الموظف'], ['jobTitle', 'المسمى الوظيفي'], ['department', 'الإدارة'], ['project', 'المشروع'], ...fields] as const).map(([key, label]) =>
+                  <td key={key} className={key === "id" ? "payroll-sticky-id" : key === "name" ? "payroll-sticky-name" : ""}>
+                    {editing ? <input aria-label={label} inputMode={fields.some(([field]) => field === key) ? "decimal" : "text"} value={shown[key]}
+                      onChange={event => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, [key]: event.target.value } }))} />
+                      : <span>{shown[key] || "—"}</span>}
+                  </td>)}
+                {(["gross", "absenceDeduction", "deductions", "net", "residency", "employerExtras", "nominalCompanyCost", "companyCost"] as const).map(key =>
+                  <td className="payroll-calculated-cell" key={key}>{calculated ? display(calculated[key]) : "—"}</td>)}
+                <td className="payroll-sticky-actions"><div className="payroll-row-actions">
+                  {editing ? <><button type="button" onClick={saveEmployee}>حفظ بند الموظف</button>
+                    <button type="button" onClick={() => setDraftEmployee(null)}>إلغاء التعديل</button></> :
+                    <><button type="button" aria-label={`تعديل الموظف ${employee.id || index + 1}`} onClick={() => editEmployee(index)}>تعديل</button>
+                      <button type="button" className="payroll-remove" aria-label={`حذف الموظف ${employee.id || index + 1} من المسير`} onClick={() => deleteEmployee(index)}>حذف</button></>}
+                </div></td>
+              </tr>;
+            })}
+          </tbody></table>
+        </div>
       </section>}
       {tab === "residency" && <section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>توزيع مصاريف الإقامات</h2>
         <p>أدخل الرسم الفعلي المدفوع ومرجعه وتاريخ بدء وانتهاء تغطيته. يوزع على أيام التغطية؛ يظهر نصيب شهر المسير في تكلفة الموظف.</p></div>

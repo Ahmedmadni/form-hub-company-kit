@@ -84,6 +84,33 @@ def main() -> None:
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
         mobile.screenshot(path=str(OUT / "mobile_professional_catalog.png"), full_page=True)
         print("PASS mobile professional workspace overview", flush=True)
+        # Test-only Supabase HTTP fixtures: no production credentials or HR data.
+        import datetime
+        fixture_month = datetime.date.today().strftime("%Y-%m")
+        cloud_register = {"version": 2, "roster": [], "months": {fixture_month: {"month": fixture_month, "daysInPeriod": "30", "employees": [], "residencyExpenses": [], "allocations": []}}, "lastMonth": fixture_month}
+        cloud_record = {"state": cloud_register, "version": 1}
+        def cloud_http(route):
+            import json
+            if route.request.url.endswith("/rpc/save_payroll_register"):
+                incoming = route.request.post_data_json
+                if incoming["p_expected_version"] != cloud_record["version"]:
+                    route.fulfill(status=409, json={"code": "40001"})
+                    return
+                cloud_record["state"] = incoming["p_state"]
+                cloud_record["version"] += 1
+                route.fulfill(status=200, json=cloud_record["version"])
+            elif "/rest/v1/payroll_store" in route.request.url:
+                route.fulfill(status=200, json=[cloud_record])
+            else:
+                route.fulfill(status=200, json={})
+        mobile.route("**/test-supabase/**", cloud_http)
+        mobile.goto(BASE + "/payroll", wait_until="domcontentloaded", timeout=45000)
+        mobile.get_by_role("heading", name="الدخول إلى بيانات الموظفين والرواتب").wait_for(timeout=20000)
+        assert mobile.get_by_label("رمز تهيئة بيانات الشركة", exact=True).count() == 0
+        mobile.evaluate("""() => localStorage.setItem('form-hub-payroll-auth', JSON.stringify({
+            access_token: 'synthetic-test-token', refresh_token: 'synthetic-refresh', expires_at: Date.now() + 3600000
+        }))""")
+
         # Payroll workspace: import a synthetic FIN-PY-01 XLSX entirely in the browser.
         workbook_bytes = io.BytesIO()
         with zipfile.ZipFile(workbook_bytes, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -126,10 +153,14 @@ def main() -> None:
         assert mobile.get_by_label("تذاكر الطيران لهذا الشهر", exact=True).input_value() == "150"
         mobile.get_by_label("التأمين الطبي لهذا الشهر", exact=True).fill("80")
         mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
-        mobile.wait_for_function("""() => {
-            const saved = JSON.parse(localStorage.getItem('form-hub-payroll-register-v2'));
-            return saved?.lastMonth === '2027-01' && saved.months['2027-01'].employees[0]?.medical === '80';
-        }""")
+        for _ in range(100):
+            saved = cloud_record["state"]
+            if saved["lastMonth"] == "2027-01" and saved["months"]["2027-01"]["employees"][0]["medical"] == "80":
+                break
+            mobile.wait_for_timeout(100)
+        else:
+            raise AssertionError("Edited medical cost not persisted to cloud API")
+
         mobile.reload(wait_until="domcontentloaded")
         mobile.get_by_role("heading", name="مسير الرواتب ومراكز التكلفة").wait_for()
         mobile.wait_for_function("() => document.querySelector('input[aria-label=\"شهر المسير\"]')?.value === '2027-01'")
@@ -146,25 +177,28 @@ def main() -> None:
         mobile.get_by_label("الإدارة", exact=True).fill("المالية")
         mobile.get_by_label("الأساسي", exact=True).fill("2000")
         mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
-        assert mobile.locator(".payroll-person").count() == 2
+        assert mobile.locator(".payroll-grid-row").count() == 2
         mobile.get_by_label("البحث في موظفي المسير", exact=True).fill("TEST-02")
-        assert mobile.locator(".payroll-person").count() == 1
+        assert mobile.locator(".payroll-grid-row").count() == 1
         mobile.get_by_role("button", name="حذف الموظف TEST-02 من المسير", exact=True).click()
         mobile.get_by_label("البحث في موظفي المسير", exact=True).fill("")
-        assert mobile.locator(".payroll-person").count() == 1
+        assert mobile.locator(".payroll-grid-row").count() == 1
         mobile.get_by_role("button", name="تراجع عن آخر حذف", exact=True).click()
-        assert mobile.locator(".payroll-person").count() == 2
+        assert mobile.locator(".payroll-grid-row").count() == 2
         mobile.get_by_role("button", name="تعديل الموظف TEST-02", exact=True).click()
         mobile.get_by_label("الرقم الوظيفي", exact=True).fill("TEST-01")
         mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
         mobile.get_by_text("الرقم الوظيفي موجود بالفعل في مسير هذا الشهر.", exact=True).wait_for()
         mobile.get_by_role("button", name="إلغاء التعديل", exact=True).click()
-        print("PASS payroll add, edit, cancel, search, delete, undo and duplicate protection", flush=True)
+        assert mobile.locator(".payroll-grid thead th").count() == 29
+        assert mobile.locator(".payroll-grid-scroll").evaluate("(node) => node.scrollWidth > node.clientWidth")
+        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
+        print("PASS horizontal payroll rows, add, edit, cancel, search, delete, undo and duplicate protection", flush=True)
         mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
         mobile.get_by_label("حالة TEST-01", exact=True).select_option("inactive")
         mobile.get_by_label("شهر المسير", exact=True).fill("2027-02")
         mobile.get_by_role("button", name="المسير", exact=True).click()
-        assert mobile.locator(".payroll-person").count() == 0
+        assert mobile.locator(".payroll-grid-row").count() == 0
         print("PASS active defaults, employee costs, month history and reload", flush=True)
 
         response = mobile.goto(BASE + "/workflows", wait_until="domcontentloaded", timeout=45000)
