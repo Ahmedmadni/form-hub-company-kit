@@ -75,8 +75,8 @@ export function PayrollCloudGate({ children }: { children: (cloud: PayrollCloud)
         </p>}
         <div className="payroll-login-divider"><span>أو بالبريد الإلكتروني</span></div>
         <form onSubmit={event => { event.preventDefault(); void authenticate(signupMode); }}>
-          <label>البريد الإلكتروني<input type="email" autoComplete="username" required dir="ltr" value={email} onChange={event => setEmail(event.target.value)} /></label>
-          <label>كلمة المرور<span className="payroll-password-field"><input type={showPassword ? "text" : "password"} autoComplete={signupMode ? "new-password" : "current-password"} required minLength={8} dir="ltr"
+          <label>البريد الإلكتروني<input aria-label="البريد الإلكتروني" type="email" autoComplete="username" required dir="ltr" value={email} onChange={event => setEmail(event.target.value)} /></label>
+          <label>كلمة المرور<span className="payroll-password-field"><input aria-label="كلمة المرور" type={showPassword ? "text" : "password"} autoComplete={signupMode ? "new-password" : "current-password"} required minLength={8} dir="ltr"
             value={password} onChange={event => setPassword(event.target.value)} /><button type="button" aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"} onClick={() => setShowPassword(value => !value)}>{showPassword ? "إخفاء" : "إظهار"}</button></span></label>
           {signupMode && <p className="payroll-login-provider-note">استخدم 8 أحرف على الأقل، وأكّد البريد من رسالة التحقق.</p>}
           <button className="payroll-login-submit" type="submit" disabled={busy || !cloudConfigured}>{signupMode ? "إنشاء حساب" : "تسجيل الدخول"}</button>
