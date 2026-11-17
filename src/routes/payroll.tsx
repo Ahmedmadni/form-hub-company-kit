@@ -474,7 +474,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         <div className="payroll-section-heading"><div><h2>إدارة مسير الرواتب</h2>
           <p>أضف موظفًا أو عدّل بنوده أو احذفه من مسير الشهر. اختر الإدارة أو القسم من المسميات المحفوظة، أو أضف اسمًا جديدًا. الحذف والتعديل هنا يخصان الشهر المعروض؛ سجل الموظفين الافتراضي والأشهر السابقة محفوظة.</p></div>
           <div className="payroll-row-actions"><button type="button" onClick={() => editEmployee(-1)}>+ إضافة موظف للمسير</button>
-            <button type="button" onClick={saveDefaults}>حفظ موظفي المسير كقيم افتراضية</button></div></div>
+            <button type="button" onClick={saveDefaults}>إضافة موظفي المسير الجدد إلى السجل</button></div></div>
         {costBreakdown(true)}
         <div className="payroll-list-tools"><label>البحث في موظفي المسير<input type="search" aria-label="البحث في موظفي المسير" value={searchEmployee}
           placeholder="اسم الموظف أو الرقم الوظيفي أو الإدارة" onChange={event => setSearchEmployee(event.target.value)} /></label>
