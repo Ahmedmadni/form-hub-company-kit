@@ -69,3 +69,38 @@ describe("Microsoft payroll PKCE", () => {
   expect(localStorage.getItem("form-hub-payroll-auth")).toBeNull();
  });
 });
+
+describe("payroll signup failure diagnostics", () => {
+ it.each([
+  ["signup_disabled", 422, "معطّل"],
+  ["email_address_not_authorized", 400, "SMTP"],
+  ["over_email_send_rate_limit", 429, "حد إرسال"],
+  ["weak_password", 422, "شروط الخدمة"],
+  ["unexpected_failure", 500, "سجلات المصادقة"],
+ ])("explains %s without storing a session or echoing server details", async (code, status, explanation) => {
+  const api = await client();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply({ code, message: "private-sentinel@example.invalid secret-sentinel" }, status)));
+  const error = await api.signUpPayroll("fixture@example.invalid", "fixture-password").catch(value => value as Error);
+  expect(error).toBeInstanceOf(Error);
+  expect((error as Error).message).toContain(explanation);
+  expect((error as Error).message).toContain(code);
+  expect((error as Error).message).not.toContain("sentinel");
+  expect(localStorage.getItem("form-hub-payroll-auth")).toBeNull();
+ });
+ it("keeps network and non-JSON failures actionable without claiming success", async () => {
+  const api = await client();
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new TypeError("private-sentinel"))
+   .mockResolvedValueOnce(new Response("private-sentinel", { status: 502 })));
+  await expect(api.signUpPayroll("fixture@example.invalid", "fixture-password")).rejects.toThrow("تعذر الاتصال");
+  await expect(api.signUpPayroll("fixture@example.invalid", "fixture-password")).rejects.toThrow("HTTP 502");
+  expect(localStorage.getItem("form-hub-payroll-auth")).toBeNull();
+ });
+ it("returns pending confirmation with a same-origin payroll redirect", async () => {
+  const api = await client(); const fetcher = vi.fn().mockResolvedValue(reply({ user: { id: "fixture" }, session: null }));
+  vi.stubGlobal("fetch", fetcher);
+  await expect(api.signUpPayroll("fixture@example.invalid", "fixture-password")).resolves.toBe("confirmation_required");
+  const url = new URL(String(fetcher.mock.calls[0]?.[0]));
+  expect(url.searchParams.get("redirect_to")).toBe(window.location.origin + "/payroll");
+  expect(localStorage.getItem("form-hub-payroll-auth")).toBeNull();
+ });
+});
