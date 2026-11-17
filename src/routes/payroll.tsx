@@ -210,6 +210,8 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
     return [...new Set(recorded.filter(value => value.trim()))].sort((a, b) => a.localeCompare(b, "ar"));
   }, [departmentCatalog, roster, months, data.employees, data.allocations, draftEmployee]);
   const [saveState, setSaveState] = useState("محفوظ في قاعدة البيانات");
+  const [leavingForAdvances, setLeavingForAdvances] = useState(false);
+  const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [retrySave, setRetrySave] = useState(0);
   const savedSignature = useRef(JSON.stringify(cloud.register));
   const saveSequence = useRef(0);
@@ -228,7 +230,8 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         if (saveSequence.current === sequence) setSaveState(error instanceof Error ? error.message : "تعذر الحفظ السحابي");
       });
     }, 800);
-    return () => clearTimeout(timer);
+    autosaveTimer.current = timer;
+    return () => { clearTimeout(timer); if (autosaveTimer.current === timer) autosaveTimer.current = null; };
   }, [snapshot, cloud.save, retrySave]);
   const switchMonth = (month: string) => {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return;
@@ -355,7 +358,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
 
   return <div className="min-h-screen bg-background" dir="rtl">
     <AppHeader />
-    <main className="payroll-workspace" id="main-content">
+    <main className="payroll-workspace" id="main-content" inert={leavingForAdvances} aria-busy={leavingForAdvances}>
       <div className="payroll-head no-print">
         <div><Link to="/">مكتبة النماذج</Link><span> / المالية والموارد البشرية</span><h1>مسير الرواتب ومراكز التكلفة</h1>
           <p>مسير شهري، مصروفات إقامة مؤيدة بالمراجع، وتوزيع تكلفة العاملين على الإدارات والمشاريع.</p></div>
@@ -374,9 +377,11 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
       <div className="payroll-toolbar no-print"><Link to="/advances" className="payroll-advances-link" onClick={event => {
         event.preventDefault();
         if (draftEmployee) { setNotice("احفظ بند الموظف أو ألغِ التعديل قبل الانتقال لإدارة السلف."); return; }
+        if (autosaveTimer.current) { clearTimeout(autosaveTimer.current); autosaveTimer.current = null; }
+        ++saveSequence.current; setLeavingForAdvances(true);
         setSaveState("جارٍ الحفظ في قاعدة البيانات…");
         void cloud.save(snapshot).then(() => { savedSignature.current = JSON.stringify(snapshot); window.location.assign("/advances"); })
-          .catch(error => setSaveState(error instanceof Error ? error.message : "تعذر الحفظ قبل الانتقال"));
+          .catch(error => { setLeavingForAdvances(false); setSaveState(error instanceof Error ? error.message : "تعذر الحفظ قبل الانتقال"); });
       }}>إدارة السلف</Link><p role="status" className="payroll-info">{saveState}</p>
         <button type="button" onClick={() => setRetrySave(value => value + 1)}>إعادة محاولة الحفظ</button>
         <button type="button" onClick={() => window.location.reload()}>إعادة تحميل البيانات السحابية</button>
