@@ -215,6 +215,16 @@ def main() -> None:
         mobile.get_by_label("تذاكر الطيران لهذا الشهر", exact=True).fill("150")
         mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
         mobile.get_by_role("button", name="إضافة موظفي المسير الجدد إلى السجل").click()
+        # Existing defaults require an explicit dated revision, rather than an overwrite.
+        mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
+        mobile.get_by_text("بيانات مؤرخة — TEST-01", exact=True).click()
+        mobile.get_by_label("سريان بيانات TEST-01", exact=True).fill("2027-01")
+        mobile.get_by_label("التأمين الطبي المؤرخ TEST-01", exact=True).fill("95")
+        mobile.get_by_label("تذاكر الطيران المؤرخ TEST-01", exact=True).fill("150")
+        mobile.get_by_label("سبب تغيير TEST-01", exact=True).fill("تحديث التكاليف للأشهر الجديدة")
+        mobile.get_by_label("حفظ بيانات مؤرخة TEST-01", exact=True).click()
+        mobile.get_by_text("حُفظ التغيير المؤرخ لإنشاء الأشهر الجديدة.", exact=False).wait_for()
+        mobile.get_by_role("button", name="المسير", exact=True).click()
         mobile.get_by_label("شهر المسير", exact=True).fill("2027-01")
         mobile.get_by_role("button", name="تعديل الموظف TEST-01", exact=True).click()
         assert mobile.get_by_label("التأمين الطبي لهذا الشهر", exact=True).input_value() == "95"
@@ -601,6 +611,18 @@ def main() -> None:
         assert mobile.locator(".payroll-grid-row").count() == 0
         mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
         mobile.get_by_text("بيانات مؤرخة — TEST-01", exact=True).click()
+        for _ in range(100):
+            if cloud_record["state"]["lastMonth"] == "2027-02":
+                break
+            mobile.wait_for_timeout(100)
+        else:
+            raise AssertionError("Dated employee history was not saved before reload")
+        mobile.reload(wait_until="domcontentloaded")
+        mobile.get_by_role("heading", name="مسير الرواتب ومراكز التكلفة").wait_for()
+        mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
+        mobile.get_by_text("بيانات مؤرخة — TEST-01", exact=True).click()
+        assert mobile.get_by_label("مباشرة TEST-01", exact=True).input_value() == "2027-02-15"
+        assert mobile.get_by_label("انتهاء TEST-01", exact=True).input_value() == "2027-04-10"
         mobile.screenshot(path=str(OUT / "mobile_employee_effective_history.png"), full_page=True)
         mobile.set_viewport_size({"width":1440,"height":1000})
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
