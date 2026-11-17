@@ -41,7 +41,7 @@ export function isPayrollEmployee(value: unknown): value is PayrollInput {
 }
 /** Only nationality is copied, after an explicit employee ID AND name match. */
 export function applyNationalities(employees: PayrollInput[], source: PayrollInput[]) {
-  const candidates = source.filter(row => row.id.trim() && row.name.trim() && ["saudi", "non-saudi"].includes(row.nationality ?? ""));
+  const candidates = source.filter((row): row is PayrollInput & { nationality: "saudi" | "non-saudi" } => row.id.trim() !== "" && row.name.trim() !== "" && (row.nationality === "saudi" || row.nationality === "non-saudi"));
   const byId = new Map(candidates.map(row => [row.id.trim(), row]));
   if (byId.size !== candidates.length) throw new Error("ملف الجنسيات يحتوي أرقامًا وظيفية مكررة؛ لم تُطبّق بيانات");
   if (!candidates.length) throw new Error("لا توجد جنسيات صريحة صالحة في عمود الجنسية؛ لم تُطبّق بيانات");
