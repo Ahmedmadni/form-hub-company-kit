@@ -1,7 +1,8 @@
+import { validateAdvanceRegister, type EmployeeAdvance, type AdvancePayment, type AdvanceDeduction } from "./payroll-advances";
 import type { PayrollInput, ResidencyExpense, CostAllocation } from "./payroll-costs";
-export type PayrollMonth = { residencyPolicy?: "nationality-monthly"; month: string; daysInPeriod: string; employees: PayrollInput[]; residencyExpenses: ResidencyExpense[]; allocations: CostAllocation[] };
+export type PayrollMonth = { advanceDeductions?: AdvanceDeduction[]; residencyPolicy?: "nationality-monthly"; month: string; daysInPeriod: string; employees: PayrollInput[]; residencyExpenses: ResidencyExpense[]; allocations: CostAllocation[] };
 export type RegisteredEmployee = { employee: PayrollInput; active: boolean };
-export type PayrollRegister = { departments?: string[]; version: 2; roster: RegisteredEmployee[]; months: Record<string, PayrollMonth>; lastMonth: string };
+export type PayrollRegister = { advances?: EmployeeAdvance[]; advancePayments?: AdvancePayment[]; departments?: string[]; version: 2; roster: RegisteredEmployee[]; months: Record<string, PayrollMonth>; lastMonth: string };
 export const registerKey = "form-hub-payroll-register-v2";
 const transient = ["absenceDays", "advances", "penalties", "otherDeduction", "overtime"] as const;
 export function prepareMonth(month: string, roster: RegisteredEmployee[], previous: PayrollMonth): PayrollMonth {
@@ -62,6 +63,8 @@ export function isPayrollMonth(value: unknown): value is PayrollMonth {
   return typeof row.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(row.month) &&
     typeof row.daysInPeriod === "string" && Array.isArray(row.employees) && row.employees.length <= 3000 &&
     (row.residencyPolicy === undefined || row.residencyPolicy === "nationality-monthly") &&
+    (row.advanceDeductions === undefined || Array.isArray(row.advanceDeductions) && row.advanceDeductions.length <= 10000 &&
+      row.advanceDeductions.every(item => fields(item, ["advanceId", "employeeId", "amount"]))) &&
     row.employees.every(isPayrollEmployee) && Array.isArray(row.residencyExpenses) && row.residencyExpenses.length <= 10000 &&
     row.residencyExpenses.every(item => fields(item, ["employeeId", "reference", "amount", "coverageStart", "coverageEnd"])) &&
     Array.isArray(row.allocations) && row.allocations.length <= 10000 &&
@@ -82,5 +85,6 @@ export function parseRegister(text: string): PayrollRegister {
     throw new Error("قائمة الإدارات والأقسام في النسخة غير صالحة");
   const ids = value.roster.map(item => item.employee.id.trim());
   if (ids.some(id => !id) || new Set(ids).size !== ids.length) throw new Error("قائمة الموظفين تحتوي أرقامًا مكررة أو فارغة");
+  validateAdvanceRegister(value);
   return value;
 }
