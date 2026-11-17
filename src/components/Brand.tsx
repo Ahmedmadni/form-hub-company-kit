@@ -33,6 +33,8 @@ export function AppHeader() {
             <Layers3 size={17} aria-hidden="true" />
             <span>مكتبة النماذج</span>
           </Link>
+          <Link to="/payroll" className="app-nav-link"><span>الرواتب</span></Link>
+          <Link to="/advances" className="app-nav-link"><span>السلف</span></Link>
         </nav>
       </div>
     </header>
