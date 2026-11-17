@@ -1,26 +1,26 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppHeader } from "@/components/Brand";
-import { calculatePayroll, type PayrollInput, type ResidencyExpense, type CostAllocation, type CostSummary, type PayrollResult, residencyForMonth } from "@/lib/payroll-costs";
+import { calculatePayroll, type PayrollInput, type ResidencyExpense, type CostAllocation, type CostSummary, type PayrollResult, residencyForMonth, nationalityLabel, monthlyNonSaudiResidencyCost } from "@/lib/payroll-costs";
 import { importPayrollXlsx } from "@/lib/payroll-import";
 import { PayrollCloudGate, type PayrollCloud } from "@/components/PayrollCloudGate";
-import { registerKey, prepareMonth, mergeRoster, parseRegister, type RegisteredEmployee, type PayrollRegister } from "@/lib/payroll-register";
+import { registerKey, prepareMonth, mergeRoster, parseRegister, isPayrollEmployee, applyNationalities, type PayrollMonth, type RegisteredEmployee, type PayrollRegister } from "@/lib/payroll-register";
 
 export const Route = createFileRoute("/payroll")({
   head: () => ({ meta: [{ title: "مسير الرواتب وتوزيع التكاليف | الأسطول الآلي" }] }),
   component: PayrollCloudPage,
 });
 
-const blankEmployee = (): PayrollInput => ({ id: "", name: "", jobTitle: "", department: "", project: "",
+const blankEmployee = (): PayrollInput => ({ id: "", name: "", jobTitle: "", department: "", project: "", nationality: "unknown",
   basic: "0", housing: "0", transport: "0", otherAllowance: "0", overtime: "0", employeeInsurance: "0",
   absenceDays: "0", advances: "0", penalties: "0", otherDeduction: "0", eosAccrual: "0",
   leaveAccrual: "0", medical: "0", employerInsurance: "0", airfare: "0" });
 const blankExpense = (): ResidencyExpense => ({ employeeId: "", reference: "", amount: "0", coverageStart: "", coverageEnd: "" });
 const blankAllocation = (): CostAllocation => ({ employeeId: "", department: "", project: "", percent: "100" });
-type State = { month: string; daysInPeriod: string; employees: PayrollInput[]; residencyExpenses: ResidencyExpense[]; allocations: CostAllocation[] };
+type State = PayrollMonth;
 type RemovedEmployee = { month: string; index: number; employee: PayrollInput; allocations: CostAllocation[]; expenses: ResidencyExpense[] };
 type Tab = "employees" | "payroll" | "residency" | "allocation" | "summary";
-const initial = (): State => ({ month: new Date().toISOString().slice(0, 7), daysInPeriod: "30", employees: [], residencyExpenses: [], allocations: [] });
+const initial = (): State => ({ month: new Date().toISOString().slice(0, 7), residencyPolicy: "nationality-monthly", daysInPeriod: "30", employees: [], residencyExpenses: [], allocations: [] });
 const display = (value: number) => value.toLocaleString("ar-SA-u-nu-latn", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const download = (filename: string, mime: string, content: string) => {
   const url = URL.createObjectURL(new Blob([content], { type: mime }));
@@ -37,7 +37,7 @@ const fields = [
 ] as const satisfies readonly (readonly [keyof PayrollInput, string])[];
 
 const companyCostColumns = [
-  { key: "residency", label: "الإقامة", note: "نصيب الشهر من الرسوم الموثقة وفترة تغطيتها" },
+  { key: "residency", label: "الإقامة ورخص العمل", note: "862.50 لغير السعودي و0 للسعودي عند تفعيل السياسة" },
   { key: "medical", label: "التأمين الطبي", note: "تكلفة شهرية على الشركة" },
   { key: "employerInsurance", label: "التأمينات الاجتماعية", note: "حصة الشركة فقط؛ حصة الموظف ضمن الخصومات" },
   { key: "airfare", label: "تذاكر الطيران", note: "تكلفة أو مخصص هذا الشهر" },
@@ -56,11 +56,11 @@ const inputColumns = (items: readonly (readonly [keyof PayrollInput, string])[],
   items.map(([key, label]) => ({ key, label, group, calculated: false }));
 const calculatedColumn = (key: CalculatedKey, label: string, group: GridGroup): GridColumn => ({ key, label, group, calculated: true });
 const gridColumns: GridColumn[] = [
-  ...inputColumns([["id", "الرقم الوظيفي"], ["name", "اسم الموظف"], ["jobTitle", "المسمى الوظيفي"], ["department", "الإدارة"], ["project", "المشروع"]], "identity"),
+  ...inputColumns([["id", "الرقم الوظيفي"], ["name", "اسم الموظف"], ["jobTitle", "المسمى الوظيفي"], ["department", "الإدارة"], ["project", "المشروع"], ["nationality", "الجنسية"]], "identity"),
   ...inputColumns(fields.slice(0, 5), "earnings"), calculatedColumn("gross", "إجمالي الاستحقاقات", "earnings"),
   ...inputColumns(fields.slice(5, 10), "deductions"), calculatedColumn("absenceDeduction", "خصم الغياب", "deductions"),
   calculatedColumn("deductions", "إجمالي الخصومات", "deductions"), calculatedColumn("net", "صافي الراتب", "net"),
-  calculatedColumn("residency", "الإقامة للفترة", "company"),
+  calculatedColumn("residency", "الإقامة ورخص العمل للفترة", "company"),
   ...inputColumns([fields[12], fields[13], fields[14], fields[10], fields[11]], "company"),
   calculatedColumn("employerExtras", "إجمالي التكاليف الأخرى", "company"),
   calculatedColumn("nominalCompanyCost", "التكلفة الاسمية", "total"), calculatedColumn("companyCost", "التكلفة بعد الغياب", "total"),
@@ -185,6 +185,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
   };
   const backup = (): PayrollRegister => ({ version: 2, roster, months: { ...months, [data.month]: data }, lastMonth: data.month });
   const uploadRef = useRef<HTMLInputElement>(null);
+  const nationalityUploadRef = useRef<HTMLInputElement>(null);
   const result = useMemo(() => calculatePayroll(data), [data]);
   const valid = data.employees.length > 0 && result.issues.length === 0;
   const updateList = <K extends "employees" | "residencyExpenses" | "allocations">(key: K, index: number, patch: Partial<State[K][number]>) => {
@@ -206,7 +207,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         const employees = await importPayrollXlsx(file);
         
         if (!roster.length) setRoster(mergeRoster([], employees));
-        setData(previous => ({ ...previous, employees, allocations: [], residencyExpenses: [] }));
+        setData(previous => ({ ...previous, employees, residencyPolicy: "nationality-monthly", allocations: [], residencyExpenses: [] }));
         setNotice(`استوردت ${employees.length} موظفًا. راجع المبالغ ومراكز التكلفة، ثم أضف مصروفات الإقامة الموثقة. لم تُستورد الهوية أو الآيبان أو رسوم الإقامة الشهرية المحسوبة في الملف.`);
       } else if (file.name.toLowerCase().endsWith(".json")) {
         if (file.size > 15_000_000) throw new Error("الملف كبير جدًا");
@@ -227,7 +228,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
           keys.every(key => typeof (value as Record<string, unknown>)[key] === "string" && String((value as Record<string, unknown>)[key]).length < 500));
         if (typeof imported.month !== "string" || typeof imported.daysInPeriod !== "string" ||
           imported.residencyExpenses.length > 10000 || imported.allocations.length > 10000 ||
-          !imported.employees.every(value => hasStringFields(value, Object.keys(blankEmployee()))) ||
+          !imported.employees.every(isPayrollEmployee) ||
           !imported.residencyExpenses.every(value => hasStringFields(value, Object.keys(blankExpense()))) ||
           !imported.allocations.every(value => hasStringFields(value, Object.keys(blankAllocation()))))
           throw new Error("حقول نسخة الاحتياط غير صالحة");
@@ -238,15 +239,31 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
     } catch (error) { setNotice(error instanceof Error ? error.message : "تعذر استيراد الملف"); }
     if (uploadRef.current) uploadRef.current.value = "";
   };
+  const importNationalities = async (file?: File) => {
+    if (!file) return;
+    try {
+      const source = await importPayrollXlsx(file);
+      const applied = applyNationalities(data.employees, source);
+      if (!applied.matched) throw new Error("لم تتطابق جنسيات مع الرقم الوظيفي واسم موظف في المسير؛ لم تُغيّر بيانات");
+      setDraftEmployee(null);
+      setData(previous => ({ ...previous, residencyPolicy: "nationality-monthly", employees: applyNationalities(previous.employees, source).employees }));
+      setRoster(previous => {
+        const defaults = applyNationalities(previous.map(item => item.employee), source);
+        return previous.map((item, index) => ({ ...item, employee: defaults.employees[index]! }));
+      });
+      setNotice(`طابقت جنسية ${applied.matched} موظف وطبقت سياسة الإقامة ورخص العمل لهذا الشهر وللموظفين المطابقين في السجل. ${applied.missing} موظف يحتاج مراجعة الجنسية. مبالغ الرواتب والأشهر الأخرى محفوظة.`);
+    } catch (error) { setNotice(error instanceof Error ? error.message : "تعذر استيراد الجنسيات"); }
+    if (nationalityUploadRef.current) nationalityUploadRef.current.value = "";
+  };
   const exportCsv = (scope: "payroll" | "centers" | "departments" | "projects") => {
     if (!valid) { setNotice("أكمل البيانات وعالج التنبيهات قبل تصدير المسير والملخص."); return; }
     const summary = scope === "centers" ? result.summaries : grouped(result.summaries, scope === "projects" ? "project" : "department");
     const rows: (string | number)[][] = scope === "payroll"
-      ? [["الرقم الوظيفي", "الاسم", "المسمى", "الإدارة", "المشروع", ...fields.map(([, label]) => label),
-          "إجمالي الاستحقاقات", "خصم الغياب", "إجمالي الخصومات", "صافي الراتب", "الإقامة للفترة", "تكاليف ومخصصات إضافية", "التكلفة الاسمية", "التكلفة بعد الغياب"],
+      ? [["الرقم الوظيفي", "الاسم", "المسمى", "الإدارة", "المشروع", "الجنسية", ...fields.map(([, label]) => label),
+          "إجمالي الاستحقاقات", "خصم الغياب", "إجمالي الخصومات", "صافي الراتب", "الإقامة ورخص العمل للفترة", "تكاليف ومخصصات إضافية", "التكلفة الاسمية", "التكلفة بعد الغياب"],
         ...result.rows.map(row => {
           const source = data.employees.find(employee => employee.id.trim() === row.id);
-          return [row.id, row.name, row.jobTitle, row.department, row.project, ...fields.map(([key]) => source?.[key] ?? ""),
+          return [row.id, row.name, row.jobTitle, row.department, row.project, nationalityLabel(source?.nationality), ...fields.map(([key]) => source?.[key] ?? ""),
             row.gross, row.absenceDeduction, row.deductions, row.net, row.residency, row.employerExtras, row.nominalCompanyCost, row.companyCost];
         })]
       : [["الإدارة", "المشروع", "العمالة المكافئة", "الاستحقاقات", "الخصومات", "صافي الرواتب", "خصم الغياب", "الإقامة", "نهاية الخدمة", "الإجازات", "التأمين الطبي", "تأمينات الشركة", "التذاكر", "إجمالي التكاليف الأخرى", "التكلفة الاسمية", "التكلفة بعد الغياب"],
@@ -306,6 +323,24 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         {([['employees', 'سجل الموظفين'], ['payroll', 'المسير'], ['residency', 'الإقامات'], ['allocation', 'التوزيع'], ['summary', 'الملخصات']] as const).map(([id, label]) =>
           <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>{label}</button>)}
       </nav>
+      <section className="payroll-residency-policy no-print" aria-label="سياسة الإقامة ورخص العمل">
+        <div><h2>الإقامة ورخص العمل حسب الجنسية</h2>
+          <p>سعودي: 0.00 · غير سعودي: {display(monthlyNonSaudiResidencyCost)} ريال شهريًا إجمالًا للبندين، وفق السياسة التي حددتها. لا يُخفض هذا المبلغ بسبب أيام الغياب.</p>
+          <p>{data.residencyPolicy === "nationality-monthly" ? "السياسة مفعّلة لهذا الشهر. مصروفات السداد الموثقة لا تُضاف مرة ثانية فوق الرسم الشهري." :
+            "هذا الشهر محفوظ بطريقة توزيع المصروفات الموثقة السابقة؛ تفعيل السياسة يغيّر حساب هذا الشهر فقط."}</p>
+          {data.employees.some(employee => !["saudi", "non-saudi"].includes(employee.nationality ?? "")) &&
+            <p className="payroll-nationality-warning">الجنسية غير محددة لبعض الموظفين. استوردها من ملف المسير أو عدّلها في صف الموظف؛ لا تُستنتج من الاسم أو قيمة التأمينات.</p>}
+        </div>
+        <div className="payroll-row-actions">
+          <input type="file" accept=".xlsx" className="sr-only" ref={nationalityUploadRef} aria-label="ملف استيراد الجنسيات فقط"
+            onChange={event => void importNationalities(event.target.files?.[0])} />
+          <button type="button" onClick={() => nationalityUploadRef.current?.click()}>استيراد الجنسيات فقط وتطبيق السياسة</button>
+          {data.residencyPolicy !== "nationality-monthly" && <button type="button" onClick={() => {
+            setData(previous => ({ ...previous, residencyPolicy: "nationality-monthly" }));
+            setNotice("فُعّلت سياسة 862.50 لغير السعودي و0 للسعودي في الشهر المعروض. حدد الجنسيات الناقصة قبل التصدير.");
+          }}>تطبيق السياسة على هذا الشهر</button>}
+        </div>
+      </section>
       {tab === "employees" && <section className="payroll-panel no-print">
         <div className="payroll-section-heading"><div><h2>سجل الموظفين النشطين</h2>
           <p>استورد المسير مرة واحدة أو أضف الموظفين في مسير الشهر ثم احفظهم في السجل. راجع حالة النشاط؛ ملف المسير لا يثبت أن جميع الموظفين ما زالوا نشطين.</p></div>
@@ -318,6 +353,10 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
             <label>حالة الموظف<select aria-label={`حالة ${item.employee.id}`} value={item.active ? "active" : "inactive"}
               onChange={event => setRoster(previous => previous.map((row, at) => at === index ? { ...row, active: event.target.value === "active" } : row))}>
               <option value="active">نشط</option><option value="inactive">غير نشط</option></select></label>
+            <label>الجنسية لتكلفة الإقامة<select aria-label={`الجنسية الافتراضية ${item.employee.id}`} value={item.employee.nationality ?? "unknown"}
+              onChange={event => setRoster(previous => previous.map((row, at) => at === index ? { ...row, employee: { ...row.employee, nationality: event.target.value as PayrollInput["nationality"] } } : row))}>
+              <option value="unknown">غير محدد — يحتاج مراجعة</option><option value="saudi">سعودي</option><option value="non-saudi">غير سعودي</option>
+            </select></label>
             {fields.slice(10).map(([key, fieldLabel]) => {
               const label = key === "medical" ? "التأمين الطبي الافتراضي شهريًا" : key === "airfare" ? "تذاكر الطيران الافتراضية شهريًا" : fieldLabel + " الافتراضي شهريًا";
               return <label key={key} className={`payroll-default-cost payroll-cost-${key}`}>{label}<input aria-label={`${label} ${item.employee.id}`} inputMode="decimal" value={item.employee[key]}
@@ -359,7 +398,11 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
                 : result.rows.find(row => row.id === employee.id && employee.id);
               return <tr className={`payroll-grid-row ${editing ? "is-editing" : ""}`} key={index} data-employee-id={shown.id}>
                 {gridColumns.map(column => <td key={column.key} data-payroll-key={column.key} className={columnClass(column)}>
-                  {column.calculated ? calculated ? display(calculated[column.key]) : "—" :
+                  {column.calculated ? column.key === "residency" && data.residencyPolicy === "nationality-monthly" && !["saudi", "non-saudi"].includes(shown.nationality ?? "") ? "حدد الجنسية" : calculated ? display(calculated[column.key]) : "—" :
+                    column.key === "nationality" ? editing ? <select aria-label="الجنسية" value={shown.nationality ?? "unknown"}
+                      onChange={event => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, nationality: event.target.value as PayrollInput["nationality"] } }))}>
+                      <option value="unknown">غير محدد — يحتاج مراجعة</option><option value="saudi">سعودي</option><option value="non-saudi">غير سعودي</option>
+                    </select> : nationalityLabel(shown.nationality) :
                     editing ? <input aria-label={column.label} inputMode={fields.some(([field]) => field === column.key) ? "decimal" : "text"} value={shown[column.key]}
                       onChange={event => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, [column.key]: event.target.value } }))} />
                       : <span>{shown[column.key] || "—"}</span>}
@@ -378,16 +421,16 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
           </td>)}<td className="payroll-sticky-actions">{result.rows.length} موظف</td></tr></tfoot></table>
         </div>
       </section>}
-      {tab === "residency" && <section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>توزيع مصاريف الإقامات</h2>
-        <p>أدخل الرسم الفعلي المدفوع ومرجعه وتاريخ بدء وانتهاء تغطيته. يوزع على أيام التغطية؛ يظهر نصيب شهر المسير في تكلفة الموظف.</p></div>
+      {tab === "residency" && <section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>الإقامات ورخص العمل ومراجع السداد</h2>
+        <p>عند تفعيل السياسة تُحمّل 862.50 ريال شهريًا لغير السعودي و0 للسعودي. يمكنك الاحتفاظ بمراجع السداد الفعلي وفترة تغطيتها للمراجعة.</p></div>
         <button type="button" onClick={() => setData(previous => ({ ...previous, residencyExpenses: [...previous.residencyExpenses, blankExpense()] }))}>+ إضافة مصروف</button></div>
-        <p className="payroll-info">الرسم المدفوع نقديًا لا يعني تحميله كاملًا على هذا الشهر. لا تستورد قيمة الإقامة الشهرية المحسوبة من المصنف بوصفها دفعة جديدة.</p>
+        <p className="payroll-info">عند تفعيل السياسة لا تُجمع حصة المستند مع الرسم الشهري، منعًا لتكرار التكلفة. الأشهر السابقة التي لم تُفعّل لها السياسة تحتفظ بطريقة توزيع المصروف على فترة التغطية.</p>
         {data.residencyExpenses.map((expense, index) => <div className="payroll-item payroll-cost-residency" key={index}><div className="payroll-fields">
           {([['employeeId', 'الرقم الوظيفي'], ['reference', 'مرجع السداد'], ['amount', 'المبلغ الفعلي']] as const).map(([key, label]) =>
             <label key={key}>{label}<input value={expense[key]} onChange={event => updateList("residencyExpenses", index, { [key]: event.target.value })} /></label>)}
           {([['coverageStart', 'بداية التغطية'], ['coverageEnd', 'نهاية التغطية']] as const).map(([key, label]) =>
             <label key={key}>{label}<input type="date" value={expense[key]} onChange={event => updateList("residencyExpenses", index, { [key]: event.target.value })} /></label>)}
-        </div><p className="payroll-residency-share">الموظف: {data.employees.find(employee => employee.id.trim() === expense.employeeId.trim())?.name || "اختر رقمًا وظيفيًا صحيحًا"} · نصيب {data.month}: <strong>{residencyForMonth(expense, data.month) === undefined ? "تحتاج مراجعة" : display(residencyForMonth(expense, data.month)!)}</strong></p>
+        </div><p className="payroll-residency-share">الموظف: {data.employees.find(employee => employee.id.trim() === expense.employeeId.trim())?.name || "اختر رقمًا وظيفيًا صحيحًا"} · حصة المستند في {data.month}{data.residencyPolicy === "nationality-monthly" ? " (للمراجعة فقط)" : ""}: <strong>{residencyForMonth(expense, data.month) === undefined ? "تحتاج مراجعة" : display(residencyForMonth(expense, data.month)!)}</strong></p>
           <button type="button" className="payroll-remove" onClick={() => remove("residencyExpenses", index)}>حذف المصروف</button></div>)}
         {data.residencyExpenses.length === 0 && <p className="payroll-empty">لم تُدخل مصروفات إقامات موثقة لهذه النسخة.</p>}
       </section>}
