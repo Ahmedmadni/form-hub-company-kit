@@ -1,5 +1,15 @@
 /** Browser-only payroll and cost allocation calculations. No employee data is stored here. */
+export type PayrollNationality = "unknown" | "saudi" | "non-saudi";
+export const monthlyNonSaudiResidencyCost = 862.5;
+export const nationalityLabel = (value?: PayrollNationality) => value === "saudi" ? "سعودي" : value === "non-saudi" ? "غير سعودي" : "غير محدد";
+export function normalizePayrollNationality(value: string): PayrollNationality {
+  const text = value.trim().replace(/\s+/g, " ").toLowerCase();
+  if (["سعودي", "سعودية", "سعودي - خاضع", "saudi"].includes(text)) return "saudi";
+  if (["غير سعودي", "غير سعودية", "مقيم", "مقيم - غير خاضع", "non-saudi", "non saudi"].includes(text)) return "non-saudi";
+  return "unknown";
+}
 export type PayrollInput = {
+  nationality?: PayrollNationality;
   id: string; name: string; jobTitle: string; department: string; project: string;
   basic: string; housing: string; transport: string; otherAllowance: string; overtime: string;
   employeeInsurance: string; absenceDays: string; advances: string; penalties: string; otherDeduction: string;
@@ -93,7 +103,7 @@ function distribute(value: number, percentages: number[]): number[] {
 }
 
 export function calculatePayroll(input: { month: string; daysInPeriod: string; employees: PayrollInput[];
-  residencyExpenses: ResidencyExpense[]; allocations: CostAllocation[] }) {
+  residencyExpenses: ResidencyExpense[]; allocations: CostAllocation[]; residencyPolicy?: "nationality-monthly" }) {
   const issues: PayrollIssue[] = [];
   const rows: PayrollResult[] = [];
   const summaries = new Map<string, CostSummary>();
@@ -134,9 +144,12 @@ export function calculatePayroll(input: { month: string; daysInPeriod: string; e
     const deductions = money(values.employeeInsurance + absenceDeduction + values.advances + values.penalties + values.otherDeduction);
     const net = money(gross - deductions);
     if (net < 0) issues.push({ code: `negative-net:${id}`, message: "صافي الراتب سالب؛ راجع الاستقطاعات", employeeId: id });
-    const residency = money(input.residencyExpenses.filter((expense, expenseIndex) => expense.employeeId.trim() === id &&
+    if (input.residencyPolicy === "nationality-monthly" && !["saudi", "non-saudi"].includes(employee.nationality ?? ""))
+      issues.push({ code: "nationality:" + id, message: "حدد سعودي أو غير سعودي لتطبيق تكلفة الإقامة ورخص العمل؛ الإجماليات مسودة حتى تحديد الجنسية", employeeId: id });
+    const documentedResidency = money(input.residencyExpenses.filter((expense, expenseIndex) => expense.employeeId.trim() === id &&
       input.residencyExpenses.findIndex(other => other.employeeId.trim() === id && other.reference.trim() === expense.reference.trim()) === expenseIndex)
       .reduce((sum, expense) => sum + (residencyForMonth(expense, input.month) ?? 0), 0));
+    const residency = input.residencyPolicy === "nationality-monthly" ? employee.nationality === "non-saudi" ? monthlyNonSaudiResidencyCost : 0 : documentedResidency;
     const employerExtras = money(residency + values.eosAccrual + values.leaveAccrual + values.medical + values.employerInsurance + values.airfare);
     const nominalCompanyCost = money(gross + employerExtras);
     const companyCost = money(nominalCompanyCost - absenceDeduction);
