@@ -43,6 +43,9 @@ SELECT pg_temp.assert_true((public.get_payroll_governance()->'controls'->0->>'st
 SELECT pg_temp.expect_error($cmd$SELECT public.save_payroll_register(jsonb_set(state,'{months,2027-01,employees,0,absenceDays}','"2"'),version) FROM public.payroll_store$cmd$,'payroll_period_locked');
 SELECT pg_temp.expect_error($cmd$SELECT public.save_payroll_register(jsonb_set(state,'{months,2027-01,advanceDeductions,0,amount}','"400"'),version) FROM public.payroll_store$cmd$,'payroll_period_locked');
 SELECT pg_temp.expect_error($cmd$SELECT public.save_payroll_register(jsonb_set(state,'{controls}','[]'),0) FROM public.payroll_store$cmd$,'payroll_version_conflict');
+SELECT pg_temp.expect_error($cmd$SELECT public.save_payroll_register(state,NULL) FROM public.payroll_store$cmd$,'payroll_version_conflict');
+SELECT pg_temp.expect_error($cmd$SELECT public.set_payroll_period_status('2027-01',false,'محاولة بلا نسخة',NULL)$cmd$,'payroll_version_conflict');
+SELECT pg_temp.expect_error($cmd$SELECT public.save_payroll_register(jsonb_set(jsonb_set(state,'{controls}','[]'),'{months,2027-01,employees,0,absenceDays}','"9"'),version) FROM public.payroll_store$cmd$,'payroll_period_locked');
 SELECT pg_temp.expect_error($cmd$SELECT public.save_payroll_register((state-'months')||jsonb_build_object('lastMonth','2027-02','months',jsonb_build_object('2027-02',jsonb_set(state->'months'->'2027-01','{month}','"2027-02"'))),version) FROM public.payroll_store$cmd$,'payroll_period_locked');
 -- Defaults and other months remain editable; closed financial data stays unchanged.
 SELECT public.save_payroll_register(jsonb_set(state,'{roster,0,employee,basic}','"3100"'),version) FROM public.payroll_store;
@@ -73,10 +76,12 @@ SELECT public.set_payroll_period_status('2027-01',true,'الإقفال بعد ا
 SELECT pg_temp.assert_true((public.get_payroll_governance()->'controls'->0->>'revision')::int=2,'new closure revision');
 SELECT pg_temp.assert_true((public.get_payroll_close_snapshot((SELECT (e->>'id')::bigint FROM jsonb_array_elements(public.get_payroll_governance()->'events') e WHERE e->>'action'='close' ORDER BY (e->>'id')::bigint LIMIT 1))->'register'->'months'->'2027-01'->'employees'->0->>'absenceDays')='0','first closure snapshot remains immutable');
 SELECT pg_temp.expect_error('SELECT public.get_payroll_close_snapshot(-1)','payroll_snapshot_missing');
+SELECT pg_temp.assert_true(public.get_payroll_audit_change((SELECT (e->>'id')::bigint FROM jsonb_array_elements(public.get_payroll_governance()->'events') e WHERE e->>'action'='save' ORDER BY (e->>'id')::bigint LIMIT 1))->'roster' IS NOT NULL,'authorized before/after audit retrieval');
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
 SELECT pg_temp.expect_error('SELECT public.get_payroll_governance()','payroll_access_denied');
 SELECT pg_temp.expect_error('SELECT public.set_payroll_period_status(''2027-01'',false,''غير مخول'',1)','payroll_access_denied');
 SELECT pg_temp.expect_error('SELECT public.get_payroll_close_snapshot(1)','payroll_access_denied');
+SELECT pg_temp.expect_error('SELECT public.get_payroll_audit_change(1)','payroll_access_denied');
 SELECT pg_temp.assert_true((SELECT count(*)=0 FROM public.payroll_store),'RLS hides payroll');
 RESET ROLE;
 SELECT pg_temp.assert_true(EXISTS(SELECT 1 FROM public.payroll_audit_events WHERE changes->'months'->'2027-01'->'before' IS NOT NULL AND changes->'months'->'2027-01'->'after' IS NOT NULL),'before and after financial data retained');
