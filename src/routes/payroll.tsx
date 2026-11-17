@@ -462,7 +462,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
       {(data.rosterReview?.length ?? 0) > 0 && <fieldset disabled={periodClosed} className="payroll-edit-controls"><section className="payroll-panel no-print" aria-label="مراجعة إعداد الشهر">
         <h2>مراجعة إعداد الشهر</h2><p className="payroll-info">تغيير جهة العمل لا ينقل نسب التوزيع القديمة تلقائيًا. مبالغ الشهر لم تُخفض تلقائيًا عند المباشرة أو الانتهاء خلاله؛ راجع الراتب والأيام والتوزيع وفق السياسة المعتمدة قبل تأكيد المراجعة والتصدير أو الإقفال.</p>
         {data.rosterReview?.map((row,index) => <label className="payroll-info" style={{ display:"block" }} key={row.employeeId}>
-          <input type="checkbox" aria-label={`مراجعة إعداد ${row.employeeId}`} checked={row.acknowledged} onChange={event => setData(previous => ({ ...previous, rosterReview: previous.rosterReview?.map((item,at) => at === index ? { ...item, acknowledged:event.target.checked } : item) }))} />
+          <input type="checkbox" aria-label={`مراجعة إعداد ${row.employeeId}`} checked={row.acknowledged} onChange={event => setData(previous => ({ ...previous, rosterReview: (previous.rosterReview ?? []).map((item,at) => at === index ? { ...item, acknowledged:event.target.checked } : item) }))} />
           {row.employeeId}: راجعت {row.assignmentChanged ? "تغيير الإدارة أو المشروع وتوزيع التكلفة، " : ""} بيانات الشهر وفترة العمل {row.startDate || "غير محددة"} إلى {row.endDate || "مستمرة"}.
         </label>)}
       </section></fieldset>}

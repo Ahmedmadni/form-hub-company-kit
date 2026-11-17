@@ -19,6 +19,7 @@ export function PayrollEmployeeHistoryEditor({ item, month, save, department }: 
         <label>سبب التغيير<input required minLength={3} maxLength={200} aria-label={`سبب تغيير ${item.employee.id}`} value={reason} onChange={event => setReason(event.target.value)} /></label>
         <label>تاريخ المباشرة<input type="date" aria-label={`مباشرة ${item.employee.id}`} value={employment.startDate} onChange={event => setEmployment(previous => ({ ...previous, startDate: event.target.value }))} /></label>
         <label>آخر يوم عمل<input type="date" aria-label={`انتهاء ${item.employee.id}`} value={employment.endDate} onChange={event => setEmployment(previous => ({ ...previous, endDate: event.target.value }))} /></label>
+        <label>اسم الموظف<input required maxLength={499} aria-label={`الاسم المؤرخ ${item.employee.id}`} value={employee.name} onChange={event => change("name",event.target.value)} /></label>
         <label>المسمى الوظيفي<input aria-label={`المسمى المؤرخ ${item.employee.id}`} value={employee.jobTitle} onChange={event => change("jobTitle",event.target.value)} /></label>
         {department(employee.department, value => change("department",value))}
         <label>المشروع<input aria-label={`المشروع المؤرخ ${item.employee.id}`} value={employee.project} onChange={event => change("project",event.target.value)} /></label>
