@@ -21,8 +21,25 @@ async function authRequest(path: string, body: unknown) {
   const value: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const payload = value && typeof value === "object" ? value as Record<string, unknown> : {};
-    const rawCode = payload["code"] ?? payload["error_code"];
-    const code = typeof rawCode === "string" && /^[a-z][a-z0-9_]{0,63}$/.test(rawCode) ? rawCode : "";
+    // GoTrue's legacy response uses a numeric HTTP `code` alongside `error_code`.
+    // Select a valid symbolic code before considering legacy message patterns.
+    const symbolicCode = [payload["error_code"], payload["code"]].find(candidate =>
+      typeof candidate === "string" && /^[a-z][a-z0-9_]{0,63}$/.test(candidate));
+    const providerMessage = [payload["msg"], payload["message"], payload["error_description"]]
+      .find(candidate => typeof candidate === "string") as string | undefined;
+    const legacyErrors: [RegExp, string][] = [
+      [/^(signups? (not allowed|are disabled)|signup is disabled)/i, "signup_disabled"],
+      [/^email (signups?|provider) (are |is )?disabled/i, "email_provider_disabled"],
+      [/^email address .* (cannot be used|is not authorized)/i, "email_address_not_authorized"],
+      [/^email rate limit exceeded/i, "over_email_send_rate_limit"],
+      [/^(password should|password must|password is too weak|signup requires a valid password)/i, "weak_password"],
+      [/^(unable to validate email address|invalid email)/i, "email_address_invalid"],
+      [/^email not confirmed/i, "email_not_confirmed"],
+      [/^invalid (login )?credentials/i, "invalid_credentials"],
+      [/^error sending confirmation (email|mail)/i, "confirmation_delivery_failed"],
+    ];
+    const code = typeof symbolicCode === "string" ? symbolicCode :
+      legacyErrors.find(([pattern]) => pattern.test(providerMessage ?? ""))?.[1] ?? "";
     const messages: Record<string, string> = {
       signup_disabled: "إنشاء الحسابات الجديدة معطّل من إعدادات المصادقة. يحتاج مسؤول المشروع إلى تفعيل التسجيل.",
       email_provider_disabled: "التسجيل بالبريد وكلمة المرور معطّل من إعدادات المصادقة.",
@@ -37,6 +54,7 @@ async function authRequest(path: string, body: unknown) {
       user_already_exists: "تعذر إنشاء الحساب بهذه البيانات. جرّب تسجيل الدخول إن كنت قد سجلت سابقًا.",
       email_exists: "تعذر إنشاء الحساب بهذه البيانات. جرّب تسجيل الدخول إن كنت قد سجلت سابقًا.",
       unexpected_failure: "حدث خطأ داخلي في خدمة الحسابات. يحتاج مسؤول المشروع إلى مراجعة سجلات المصادقة وإرسال البريد.",
+      confirmation_delivery_failed: "تعذر إرسال رسالة تأكيد الحساب. يحتاج مسؤول المشروع إلى مراجعة إعدادات البريد وسجلات المصادقة.",
       captcha_failed: "تتطلب خدمة الحسابات تحققًا أمنيًا لم يكتمل. يحتاج مسؤول المشروع إلى مراجعة إعدادات CAPTCHA.",
     };
     const message = messages[code] ?? (response.status === 429 ? "طلبات كثيرة. انتظر قبل إعادة المحاولة." :

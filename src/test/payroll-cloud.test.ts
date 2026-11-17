@@ -104,3 +104,41 @@ describe("payroll signup failure diagnostics", () => {
   expect(localStorage.getItem("form-hub-payroll-auth")).toBeNull();
  });
 });
+
+describe("GoTrue legacy error envelopes", () => {
+ it.each([
+  ["signup_disabled", "معطّل"],
+  ["weak_password", "شروط الخدمة"],
+  ["email_address_not_authorized", "SMTP"],
+ ])("does not let numeric HTTP code hide %s", async (error_code, explanation) => {
+  const api = await client();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply({
+   code: 422, error_code, msg: "private-sentinel@example.invalid secret-sentinel"
+  }, 422)));
+  const error = await api.signUpPayroll("fixture@example.invalid", "fixture-password").catch(value => value as Error);
+  expect((error as Error).message).toContain(error_code);
+  expect((error as Error).message).toContain(explanation);
+  expect((error as Error).message).not.toContain("sentinel");
+  expect(localStorage.getItem("form-hub-payroll-auth")).toBeNull();
+ });
+ it.each([
+  ["Signups not allowed for this instance", "signup_disabled"],
+  ["Password should be at least 12 characters", "weak_password"],
+  ["Email address 'private-sentinel@example.invalid' cannot be used as it is not authorized", "email_address_not_authorized"],
+  ["Error sending confirmation email", "confirmation_delivery_failed"],
+ ])("recognizes an older message without echoing it: %s", async (msg, code) => {
+  const api = await client();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply({ code: 422, msg }, 422)));
+  await expect(api.signUpPayroll("fixture@example.invalid", "fixture-password")).rejects.toThrow(code);
+  expect(localStorage.getItem("form-hub-payroll-auth")).toBeNull();
+ });
+ it("ignores arbitrary provider text and malformed symbolic codes", async () => {
+  const api = await client();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply({
+   code: 422, error_code: "private-sentinel@example.invalid", msg: "private-sentinel secret-sentinel"
+  }, 422)));
+  const error = await api.signUpPayroll("fixture@example.invalid", "fixture-password").catch(value => value as Error);
+  expect((error as Error).message).toContain("HTTP 422");
+  expect((error as Error).message).not.toContain("sentinel");
+ });
+});
