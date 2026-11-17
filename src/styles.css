@@ -1218,3 +1218,16 @@
 .payroll-residency-policy h2{font-weight:750;font-size:16px}.payroll-residency-policy p{font-size:13px;line-height:1.9;margin-top:7px}
 .payroll-nationality-warning{font-weight:650;color:#8b4127}.payroll-grid select{width:165px;min-width:140px;min-height:34px;border:1px solid #b9ad94;border-radius:4px;background:#fff;padding:4px;font:inherit}
 .payroll-fields select{min-height:40px;border:1px solid #b9ad94;border-radius:4px;background:#fff;padding:6px;font:inherit}
+
+/* Department/section choices are shared by payroll rows, defaults and cost allocations. */
+.payroll-department-field{display:flex;flex-direction:column;gap:.35rem;font-weight:650;font-size:.84rem;min-width:0}
+.payroll-department-control{min-width:0;max-width:100%;white-space:normal}
+.payroll-department-choice{display:flex;gap:5px;align-items:center;min-width:0}
+.payroll-department-choice select{flex:1;min-width:0;max-width:100%;height:40px;border:1px solid #b9ad94;border-radius:5px;background:#fff;padding:5px 8px;font:inherit}
+.payroll-department-choice>button{white-space:nowrap;flex:none;font-size:11px;padding:6px 8px}
+.payroll-grid .payroll-department-control{width:230px;min-width:230px}
+.payroll-grid .payroll-department-choice select{width:165px;min-width:0}
+.payroll-department-add{margin-top:7px;background:#fff9e9;border:1px solid #d8bd79;padding:8px;border-radius:6px;white-space:normal}
+.payroll-department-add input{width:100%;min-width:0}.payroll-department-add .payroll-row-actions{margin-top:7px;flex-wrap:wrap}
+.payroll-department-add small{display:block;color:#6b614b;line-height:1.7;font-size:11px;margin-top:7px}.payroll-department-add [role=alert]{font-size:12px;color:#9a3025}
+.payroll-department-choice select:focus-visible,.payroll-department-add input:focus-visible{outline:2px solid #a47b29;outline-offset:2px}
