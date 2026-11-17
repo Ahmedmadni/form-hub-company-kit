@@ -107,6 +107,17 @@ def main() -> None:
         mobile.goto(BASE + "/payroll", wait_until="domcontentloaded", timeout=45000)
         mobile.get_by_role("heading", name="الدخول إلى بيانات الموظفين والرواتب").wait_for(timeout=20000)
         assert mobile.get_by_label("رمز تهيئة بيانات الشركة", exact=True).count() == 0
+        microsoft_button = mobile.get_by_role("button", name="تسجيل الدخول باستخدام Microsoft", exact=True)
+        assert microsoft_button.is_visible()
+        mobile.get_by_text("الدخول عبر Microsoft ينتظر تفعيل المزوّد من إعدادات المصادقة.", exact=True).wait_for(timeout=10000)
+        assert not microsoft_button.is_enabled()
+        assert mobile.get_by_label("البريد الإلكتروني", exact=True).input_value() == "a.elmadin@alostool.com.sa"
+        mobile.get_by_role("button", name="حساب جديد؟ إنشاء حساب", exact=True).click()
+        assert mobile.get_by_label("كلمة المرور", exact=True).get_attribute("autocomplete") == "new-password"
+        assert mobile.get_by_role("button", name="التسجيل باستخدام Microsoft", exact=True).is_visible()
+        mobile.get_by_role("button", name="لدي حساب بالفعل — تسجيل الدخول", exact=True).click()
+        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
+
         mobile.evaluate("""() => localStorage.setItem('form-hub-payroll-auth', JSON.stringify({
             access_token: 'synthetic-test-token', refresh_token: 'synthetic-refresh', expires_at: Date.now() + 3600000
         }))""")
