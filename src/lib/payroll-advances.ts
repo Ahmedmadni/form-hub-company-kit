@@ -7,7 +7,7 @@ export type EmployeeAdvance = {
 };
 export type AdvancePayment = { id: string; advanceId: string; date: string; reference: string; amount: string };
 export type AdvanceDeduction = { advanceId: string; employeeId: string; amount: string };
-const text = (value: unknown) => typeof value === "string" && value.trim().length > 0 && value.length <= 200 && !/[\u0000-\u001f]/.test(value);
+const text = (value: unknown) => typeof value === "string" && value.trim().length > 0 && value.length <= 200 && Array.from(value).every(character => character.charCodeAt(0) >= 32);
 export function advanceCents(value: string): number | undefined {
   const normalized = value.trim().replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x660))
     .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 0x6f0)).replace(/٫/g, ".").replace(/٬/g, ",");
