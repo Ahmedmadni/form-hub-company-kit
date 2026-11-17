@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { prepareMonth, mergeRoster, parseRegister } from "@/lib/payroll-register";
+import { prepareMonth, mergeRoster, parseRegister, applyNationalities } from "@/lib/payroll-register";
 import type { PayrollInput } from "@/lib/payroll-costs";
 const employee: PayrollInput = { id: "E1", name: "موظف تجريبي", jobTitle: "", department: "إدارة", project: "", basic: "3000",
  housing: "0", transport: "0", otherAllowance: "0", overtime: "100", employeeInsurance: "0", absenceDays: "2", advances: "200",
@@ -26,5 +26,32 @@ describe("monthly payroll register", () => {
   expect(parseRegister(JSON.stringify(value)).months["2026-10"]!.employees[0]!.medical).toBe("75");
   expect(() => parseRegister(JSON.stringify({ ...value, lastMonth: "missing" }))).toThrow();
   expect(() => parseRegister(JSON.stringify({ ...value, roster: [{ active: true, employee: { ...employee, airfare: null } }] }))).toThrow();
+ });
+});
+
+describe("nationality import and payroll history", () => {
+ it("updates only nationality for matching ID and name, leaving salary and unmatched records intact", () => {
+  const source = [{ ...employee, nationality: "non-saudi" as const, basic: "99999" }];
+  const result = applyNationalities([employee, { ...employee, id: "E2" }], source);
+  expect(result.matched).toBe(1);
+  expect(result.missing).toBe(1);
+  expect(result.employees[0]).toMatchObject({ nationality: "non-saudi", basic: "3000" });
+  expect(result.employees[1]!.nationality).toBeUndefined();
+  expect(applyNationalities([employee], [{ ...source[0]!, name: "اسم مختلف" }]).matched).toBe(0);
+  expect(() => applyNationalities([employee], [source[0]!, source[0]!])).toThrow("مكررة");
+ });
+ it("carries nationality to new policy months without mutating past months", () => {
+  const known = { ...employee, nationality: "saudi" as const };
+  const next = prepareMonth("2026-11", [{ active: true, employee: known }], previous);
+  expect(next.residencyPolicy).toBe("nationality-monthly");
+  expect(next.employees[0]!.nationality).toBe("saudi");
+  expect(previous).not.toHaveProperty("residencyPolicy");
+  expect(previous.employees[0]!.nationality).toBeUndefined();
+ });
+ it("accepts legacy backups but rejects malformed nationality and policy values", () => {
+  const value = { version: 2, roster: [{ active: true, employee }], months: { "2026-10": previous }, lastMonth: "2026-10" };
+  expect(parseRegister(JSON.stringify(value))).toMatchObject(value);
+  expect(() => parseRegister(JSON.stringify({ ...value, roster: [{ active: true, employee: { ...employee, nationality: "guessed" } }] }))).toThrow();
+  expect(() => parseRegister(JSON.stringify({ ...value, months: { "2026-10": { ...previous, residencyPolicy: "guessed" } } }))).toThrow();
  });
 });
