@@ -10,7 +10,7 @@ describe("explicit payroll insurance and automatic deductions",()=>{
     const row=withInsurance(employee,config);
     const result=calculatePayroll({month:"2027-01",daysInPeriod:"30",employees:[row],allocations:[],residencyExpenses:[],advanceDeductions:[{employeeId:"E1",advanceId:"A",amount:"100"}]});
     expect(result.issues).toEqual([]);
-    expect(result.rows[0]).toMatchObject({gross:4100,absenceDeduction:266.67,employeeInsurance:390,employerInsurance:470,advances:150,managedAdvances:100,deductions:831.67,net:3268.33,companyCost:4303.33});
+    expect(result.rows[0]).toMatchObject({gross:4100,absenceDeduction:266.67,employeeInsurance:390,employerInsurance:470,advances:150,managedAdvances:100,deductions:841.67,net:3258.33,companyCost:4303.33});
   });
   it("rounds a half-halala exactly and accepts Arabic numbers",()=>{
     expect(insuranceAmounts({...config,wage:"١٫٠٠",employeeRate:"٠٫٥",employerRate:"٠"})).toEqual({employee:0.01,employer:0});

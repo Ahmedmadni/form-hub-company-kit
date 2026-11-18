@@ -17,7 +17,7 @@ SELECT pg_temp.expect_error($cmd$SELECT public.save_payroll_register(jsonb_set(s
 SELECT public.save_payroll_register(jsonb_set(state,'{months,2027-06,employees,0,absenceDays}','"3"'),version) FROM public.payroll_store;
 SELECT pg_temp.assert_true((SELECT state->'months'->'2027-06'->'employees'->0->>'employeeInsurance'='390.00' AND state->'months'->'2027-06'->'employees'->0->>'employerInsurance'='470.00' FROM public.payroll_store),'absence keeps registered insurance shares');
 SELECT public.set_payroll_period_status('2027-06',true,'مراجعة احتساب التأمينات والخصومات',version)->>'version' FROM public.payroll_store;
-SELECT pg_temp.expect_error($cmd$SELECT public.save_payroll_register(jsonb_set(state,'{months,2027-06,employees,0,insurance,wage}','"5000"'),version) FROM public.payroll_store$cmd$,'payroll_period_locked');
+SELECT pg_temp.expect_error($cmd$SELECT public.save_payroll_register(jsonb_set(jsonb_set(jsonb_set(state,'{months,2027-06,employees,0,insurance,wage}','"5000"'),'{months,2027-06,employees,0,employeeInsurance}','"487.50"'),'{months,2027-06,employees,0,employerInsurance}','"587.50"'),version) FROM public.payroll_store$cmd$,'payroll_period_locked');
 SELECT pg_temp.assert_true((SELECT state->'months'->'2027-01'->'employees'->0->>'employeeInsurance'='0' FROM public.payroll_store),'legacy closed insurance remains unchanged');
 RESET ROLE;
 SELECT 'PASS automatic insurance amount consistency, precision and immutable closure' AS result;
