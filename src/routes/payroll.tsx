@@ -1,3 +1,7 @@
+import { PayrollInsuranceEditor } from "@/components/PayrollInsuranceEditor";
+import { validInsuranceEmployee } from "@/lib/payroll-insurance";
+import { PayrollPrintReport } from "@/components/PayrollPrintReport";
+import { buildPayrollReport, type PayrollReportScope } from "@/lib/payroll-report";
 import { PayrollEmployeeHistoryEditor } from "@/components/PayrollEmployeeHistoryEditor";
 import { employeeForMonth, scheduleEmployeeRevision } from "@/lib/payroll-employment";
 import { PayrollGovernancePanel } from "@/components/PayrollGovernancePanel";
@@ -55,9 +59,10 @@ const gridGroups = [
 ] as const;
 type GridGroup = typeof gridGroups[number][0];
 type CalculatedKey = "managedAdvances" | "gross" | "absenceDeduction" | "deductions" | "net" | "residency" | "employerExtras" | "nominalCompanyCost" | "companyCost";
+type InputKey = Exclude<keyof PayrollInput, "insurance">;
 type GridColumn = { label: string; group: GridGroup } & (
-  { key: keyof PayrollInput; calculated: false } | { key: CalculatedKey; calculated: true });
-const inputColumns = (items: readonly (readonly [keyof PayrollInput, string])[], group: GridGroup): GridColumn[] =>
+  { key: InputKey; calculated: false } | { key: CalculatedKey; calculated: true });
+const inputColumns = (items: readonly (readonly [InputKey, string])[], group: GridGroup): GridColumn[] =>
   items.map(([key, label]) => ({ key, label, group, calculated: false }));
 const calculatedColumn = (key: CalculatedKey, label: string, group: GridGroup): GridColumn => ({ key, label, group, calculated: true });
 const gridColumns: GridColumn[] = [
@@ -148,6 +153,9 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
   const [notice, setNotice] = useState("");
   const [searchEmployee, setSearchEmployee] = useState("");
   const [draftEmployee, setDraftEmployee] = useState<{ month: string; index: number; employee: PayrollInput } | null>(null);
+  const [reportScope,setReportScope] = useState<PayrollReportScope>("payroll");
+  const [reportPreview,setReportPreview] = useState(false);
+  const [reportReady,setReportReady] = useState(false);
   const [removedEmployee, setRemovedEmployee] = useState<RemovedEmployee | null>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const editEmployee = (index: number) => {
@@ -164,6 +172,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
     if (data.employees.some((row, index) => index !== draftEmployee.index && row.id.trim() === employee.id)) {
       setNotice("الرقم الوظيفي موجود بالفعل في مسير هذا الشهر."); return;
     }
+    if (!validInsuranceEmployee(employee)) { setNotice("راجع الأجر الخاضع ونسب التأمينات؛ الأجر بمنزلتين والنسب حتى أربع منازل عشرية."); return; }
     const oldId = data.employees[draftEmployee.index]?.id.trim();
     if (oldId && oldId !== employee.id && ledgerAdvances.some(row => row.employeeId.trim() === oldId)) {
       setNotice("الرقم الوظيفي مرتبط بسجل السلف؛ احتفظ به للحفاظ على مرجع الحركات."); return;
@@ -257,7 +266,10 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
   const uploadRef = useRef<HTMLInputElement>(null);
   const nationalityUploadRef = useRef<HTMLInputElement>(null);
   const result = useMemo(() => calculatePayroll(data), [data]);
-  const valid = data.employees.length > 0 && result.issues.length === 0 && !(data.rosterReview ?? []).some(row => !row.acknowledged);
+  const reportSections = useMemo(() => buildPayrollReport(result.rows,data.employees,[
+    {title:"الإدارات والمشاريع",rows:result.summaries},{title:"الإدارات",rows:grouped(result.summaries,"department")},{title:"المشاريع",rows:grouped(result.summaries,"project")},
+  ],reportScope),[result,data.employees,reportScope]);
+  const valid = !draftEmployee && data.employees.length > 0 && result.issues.length === 0 && !(data.rosterReview ?? []).some(row => !row.acknowledged);
   const transitionPeriod = async (close: boolean, reason: string) => {
     if (draftEmployee) throw new Error("احفظ بند الموظف أو ألغِ التعديل قبل تغيير حالة المسير.");
     if (periodBusy) return;
@@ -379,9 +391,9 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
     <p className="payroll-cost-equation">تكلفة الشركة بعد الغياب = الاستحقاقات − خصم الغياب + التكاليف الأخرى. حصة الموظف في التأمينات والسلف والجزاءات تؤثر على صافي الراتب، ولا تُضاف كتكلفة جديدة.</p>
   </section>;
 
-  return <div className="min-h-screen bg-background" dir="rtl">
+  return <div className="min-h-screen bg-background payroll-app" dir="rtl">
     <AppHeader />
-    <main className="payroll-workspace" id="main-content" inert={leavingForAdvances || periodBusy} aria-busy={leavingForAdvances || periodBusy}>
+    <main className="payroll-workspace no-print" id="main-content" inert={leavingForAdvances || periodBusy} aria-busy={leavingForAdvances || periodBusy}>
       <div className="payroll-head no-print">
         <div><Link to="/">مكتبة النماذج</Link><span> / المالية والموارد البشرية</span><h1>مسير الرواتب ومراكز التكلفة</h1>
           <p>مسير شهري، مصروفات إقامة مؤيدة بالمراجع، وتوزيع تكلفة العاملين على الإدارات والمشاريع.</p></div>
@@ -395,6 +407,14 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         <button type="button" disabled={periodClosed} onClick={() => uploadRef.current?.click()}>استيراد Excel / JSON</button>
         <button type="button" onClick={() => download(`FIN-PY-01-backup-${data.month}.json`, "application/json;charset=utf-8",
           JSON.stringify(backup(), null, 2))}>حفظ نسخة السجل والمسيرات JSON</button>
+      </div>
+      <div className="payroll-toolbar payroll-report-controls no-print" aria-label="طباعة التقرير الرسمي">
+        <label>محتوى التقرير<select aria-label="محتوى التقرير الرسمي" value={reportScope} onChange={event => {setReportScope(event.target.value as PayrollReportScope);setReportReady(false);}}>
+          <option value="payroll">المسير والاستحقاقات والتأمينات</option><option value="costs">تكلفة الموظفين</option><option value="summary">ملخص الإدارات والمشاريع</option><option value="all">التقرير الكامل</option>
+        </select></label>
+        <button type="button" disabled={!valid || !reportReady} onClick={() => setReportPreview(previous=>!previous)}>{reportPreview ? "إخفاء المعاينة الرسمية" : "معاينة أوراق الشركة"}</button>
+        <button type="button" disabled={!valid || !reportReady} onClick={() => window.print()}>طباعة التقرير الرسمي / PDF</button>
+        <span>ورق A4 أفقي — الترويسة والتذييل الرسميان في كل صفحة. الطباعة تشمل كامل المسير، مع فصل الاستحقاقات والخصومات والتكاليف لسهولة القراءة.</span>
       </div>
       <p className="payroll-info no-print">قائمة الموظفين والمسيرات محفوظة في قاعدة بيانات النظام للحسابات المخوّلة. يبدأ الشهر الجديد بالنشطين وقيمهم الافتراضية مع تصفير البنود المتغيرة. تابع حالة الحفظ أدناه قبل إغلاق الصفحة. بيانات الموظفين الأولية مصدرها 31 أغسطس 2026 وتحتاج مراجعة التغيرات اللاحقة.</p>
       <div className="payroll-toolbar no-print"><Link to="/advances" className="payroll-advances-link" onClick={event => {
@@ -484,6 +504,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         <p className="payroll-absence-help">أدخل أيام الغياب مباشرة في الخلية المظللة؛ الخصم والصافي يتحدثان تلقائيًا. خصم الغياب = (الأساسي + السكن + النقل + البدلات الأخرى) × أيام الغياب ÷ أيام الاحتساب. الصف المفتوح للتعديل يحتاج حفظ بند الموظف.</p>
         <p className="payroll-info">أقساط سجل السلف تظهر في عمود مستقل. خانة السلف اليدوية للخصومات المستقلة عنها؛ راجع الفصل بينهما لمنع التكرار.</p>
         {data.employees.length === 0 && draftEmployee?.index !== -1 && <p className="payroll-empty">ابدأ بإضافة موظف أو استيراد ملف المسير.</p>}
+        {draftEmployee?.month === data.month && <PayrollInsuranceEditor employee={draftEmployee.employee} onChange={employee => setDraftEmployee(previous => previous && ({ ...previous, employee }))} />}
         <div className="payroll-grid-scroll" role="region" aria-label="جدول مسير الرواتب الأفقي" tabIndex={0} ref={editorRef}>
           <table className="payroll-grid"><thead><tr className="payroll-column-groups">
             {gridGroups.map(([group, label]) => <th scope="colgroup" key={group} className={`payroll-group-${group}`} colSpan={gridColumns.filter(column => column.group === group).length}>{label}</th>)}
@@ -514,6 +535,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
                     </select> : nationalityLabel(shown.nationality) :
                     column.key === "department" && editing ? <DepartmentSelect label={column.label} value={shown.department} options={departmentOptions} onCreate={addDepartment}
                       onChange={department => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, department } }))} /> :
+                    shown.insurance && (column.key === "employeeInsurance" || column.key === "employerInsurance") ? <span className="payroll-auto-insurance">{calculated ? display(calculated[column.key]) : "راجع الإعداد"} <small>آلي</small></span> :
                     editing ? <input aria-label={column.label} inputMode={fields.some(([field]) => field === column.key) ? "decimal" : "text"} value={shown[column.key]}
                       onChange={event => setDraftEmployee(previous => previous && ({ ...previous, employee: { ...previous.employee, [column.key]: event.target.value } }))} />
                       : <span>{shown[column.key] || "—"}</span>}
@@ -559,7 +581,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
       </section></fieldset>}
       {tab === "summary" && <section className="payroll-panel"><div className="payroll-section-heading no-print"><div><h2>ملخص الرواتب والتكلفة</h2>
         <p>العمالة المكافئة تعكس نسب التحميل، وقد تكون أقل من عدد الموظفين الفعلي للمركز.</p></div>
-        <button type="button" disabled={!valid} onClick={() => window.print()}>طباعة / PDF</button></div>
+        <button type="button" disabled={!valid || !reportReady} onClick={() => window.print()}>طباعة / PDF</button></div>
         <h2 className="payroll-print-title">مسير الرواتب وملخص مراكز التكلفة — {data.month}</h2>
         <div className="payroll-metrics"><div>الموظفون<strong>{result.rows.length}</strong></div><div>إجمالي الاستحقاقات<strong>{display(total.gross)}</strong></div>
           <div>صافي الرواتب<strong>{display(total.net)}</strong></div><div>مصاريف ومخصصات الشركة<strong>{display(total.extras)}</strong></div>
@@ -576,8 +598,10 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
                 .map(key => <td key={key} className={companyCostColumns.some(column => column.key === key) ? "payroll-cost-" + key : key === "employerExtras" ? "payroll-group-company" : ""}>{display(row[key])}</td>)}</tr>)}
           </tbody></table></div></section>)}
         <button className="no-print" type="button" disabled={!valid} onClick={() => exportCsv('payroll')}>تصدير المسير CSV</button>
-        <p className="payroll-info">مخصصا نهاية الخدمة والإجازة مدخلات شهرية تحتاج مراجعة الموارد البشرية والمالية؛ لا يحسب هذا القسم استحقاق التسوية النهائي أو نسبة تأمينات نظامية تلقائيًا.</p>
+        <p className="payroll-info">مخصصا نهاية الخدمة والإجازة مدخلات شهرية تحتاج مراجعة الموارد البشرية والمالية؛ لا يحسب هذا القسم استحقاق التسوية النهائي. التأمينات تُحسب تلقائيًا عند ضبط الأجر الخاضع والنسب لكل موظف، مع إبقاء المبالغ اليدوية السابقة.</p>
       </section>}
     </main>
+    {valid && <PayrollPrintReport sections={reportSections} month={data.month} days={data.daysInPeriod} closed={periodClosed} preview={reportPreview} onReady={setReportReady} />}
+    {!valid && <p className="payroll-print-invalid">التقرير غير جاهز للطباعة. احفظ بند الموظف المفتوح وعالج التنبيهات ومراجعات الشهر أولًا.</p>}
   </div>;
 }

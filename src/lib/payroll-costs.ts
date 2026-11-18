@@ -1,3 +1,4 @@
+import { insuranceAmounts, validInsuranceEmployee, type PayrollInsurance } from "./payroll-insurance";
 import type { AdvanceDeduction } from "./payroll-advances";
 /** Browser-only payroll and cost allocation calculations. No employee data is stored here. */
 export type PayrollNationality = "unknown" | "saudi" | "non-saudi";
@@ -11,6 +12,7 @@ export function normalizePayrollNationality(value: string): PayrollNationality {
 }
 export type PayrollInput = {
   nationality?: PayrollNationality;
+  insurance?: PayrollInsurance;
   id: string; name: string; jobTitle: string; department: string; project: string;
   basic: string; housing: string; transport: string; otherAllowance: string; overtime: string;
   employeeInsurance: string; absenceDays: string; advances: string; penalties: string; otherDeduction: string;
@@ -153,6 +155,14 @@ export function calculatePayroll(input: { month: string; daysInPeriod: string; e
     if (numericKeys.some(key => !Number.isFinite(values[key])) || !bounds || !daysInPeriod || daysInPeriod > 31) return;
     if (!Number.isInteger(values.absenceDays) || values.absenceDays > daysInPeriod) {
       issues.push({ code: `absence:${id}`, message: "أيام الغياب يجب أن تكون عددًا صحيحًا ضمن أيام الاحتساب", employeeId: id }); return;
+    }
+    if (employee.insurance !== undefined) {
+      const insurance = insuranceAmounts(employee.insurance);
+      if (!insurance || !validInsuranceEmployee(employee)) {
+        issues.push({ code: `insurance:${id}`, message: "راجع الأجر الخاضع ونسب التأمينات ومطابقة المبالغ الآلية قبل الحفظ", employeeId: id });
+        return;
+      }
+      values.employeeInsurance = insurance.employee; values.employerInsurance = insurance.employer;
     }
     const gross = money(values.basic + values.housing + values.transport + values.otherAllowance + values.overtime);
     const absenceDeduction = money((values.basic + values.housing + values.transport + values.otherAllowance) * values.absenceDays / daysInPeriod);

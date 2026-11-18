@@ -1,3 +1,4 @@
+import { validInsuranceEmployee } from "./payroll-insurance";
 import type { PayrollInput } from "./payroll-costs";
 import type { PayrollRegister, RegisteredEmployee } from "./payroll-register";
 export type EmploymentDates = { startDate: string; endDate: string };
@@ -24,8 +25,8 @@ export function partialEmployment(source: RosterSource, month: string) {
   return !!(source.startDate && source.startDate > month + "-01" || source.endDate && source.endDate < last);
 }
 export function scheduleEmployeeRevision(item: RegisteredEmployee, employee: PayrollInput, effectiveMonth: string, reason: string, employment = item.employment): RegisteredEmployee {
-  if (!period(effectiveMonth) || reason.trim().length < 3 || reason.trim().length > 200 || /[\r\n\t]/.test(reason) || employee.id.trim() !== item.employee.id.trim() || employment !== undefined && !dates(employment))
-    throw new Error("راجع شهر السريان والسبب وتواريخ المباشرة والانتهاء وهوية الموظف.");
+  if (!validInsuranceEmployee(employee) || !period(effectiveMonth) || reason.trim().length < 3 || reason.trim().length > 200 || /[\r\n\t]/.test(reason) || employee.id.trim() !== item.employee.id.trim() || employment !== undefined && !dates(employment))
+    throw new Error("راجع شهر السريان والسبب وتواريخ العمل وهوية الموظف وإعداد احتساب التأمينات.");
   const revision = { effectiveMonth, reason: reason.trim(), employee: { ...employee, id: item.employee.id } };
   return { ...item, ...(employment ? { employment: { ...employment } } : {}), revisions: [...(item.revisions ?? []).filter(row => row.effectiveMonth !== effectiveMonth), revision].sort((a,b) => a.effectiveMonth.localeCompare(b.effectiveMonth)) };
 }
