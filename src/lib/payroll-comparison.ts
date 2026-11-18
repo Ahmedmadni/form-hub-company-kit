@@ -44,7 +44,7 @@ const totalCents=(rows:PayrollResult[])=>{
 };
 const fromCents=(value:Totals):Totals=>Object.fromEntries(Object.entries(value).map(([key,number])=>[key,key==="employees" ? number : money(number)])) as Totals;
 export function comparePayrollMonths(currentMonth:PayrollMonth,baseline:PayrollMonth|undefined):PayrollComparison {
-  const base:Base={currentMonth:currentMonth.month,baselineMonth:baseline?.month,issues:[]};
+  const base:Base={currentMonth:currentMonth.month,...(baseline ? {baselineMonth:baseline.month} : {}),issues:[]};
   if(!baseline) return {...base,valid:false,issues:["لا يوجد مسير محفوظ للشهر المرجعي. اختر شهرًا موجودًا؛ لن تُفترض قيم صفرية لبيانات مفقودة."]};
   if(!period(currentMonth.month) || !period(baseline.month) || baseline.month>=currentMonth.month) return {...base,valid:false,issues:["اختر شهر مقارنة أسبق من شهر المسير الحالي."]};
   const current=calculatePayroll(currentMonth),previous=calculatePayroll(baseline);
@@ -75,7 +75,7 @@ export function comparePayrollMonths(currentMonth:PayrollMonth,baseline:PayrollM
     }
     const details=detailColumns.map(([key,label])=>({label,previous:money(cents(old?.[key]??0)),current:money(cents(next?.[key]??0)),delta:money(cents(next?.[key]??0)-cents(old?.[key]??0))}));
     const changed=status!=="continuing" || notes.length>0 || details.some(row=>row.delta!==0);
-    rows.push({id,previous:old,current:next,status,notes,changed,details,netDelta:money(cents(next?.net??0)-cents(old?.net??0)),costDelta:money(cents(next?.companyCost??0)-cents(old?.companyCost??0))});
+    rows.push({id,...(old ? {previous:old} : {}),...(next ? {current:next} : {}),status,notes,changed,details,netDelta:money(cents(next?.net??0)-cents(old?.net??0)),costDelta:money(cents(next?.companyCost??0)-cents(old?.companyCost??0))});
   }
   const before=totalCents(previous.rows),after=totalCents(current.rows),delta=Object.fromEntries(Object.keys(before).map(key=>[key,after[key as keyof Totals]-before[key as keyof Totals]])) as Totals;
   const centers=new Map<string,ComparisonCenter>();
