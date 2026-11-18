@@ -684,6 +684,8 @@ def main() -> None:
         mobile.pdf(path=str(official_pdf),prefer_css_page_size=True,print_background=True)
         report=PdfReader(str(official_pdf))
         assert len(report.pages)==sheets.count(), (len(report.pages),sheets.count())
+        assert report.pages[0].extract_text().count("5,500.00")>=2
+        assert report.pages[1].extract_text().count("4,555.83")>=2
         for printed in report.pages:
             assert abs(float(printed.mediabox.width)-841.89)<1
             assert abs(float(printed.mediabox.height)-595.28)<1

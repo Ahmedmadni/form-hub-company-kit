@@ -1259,7 +1259,7 @@
 .payroll-auto-insurance small{display:block;font-size:10px;color:#26644b}.payroll-report-controls select{padding:8px;border:1px solid #b9ad94;border-radius:4px;background:white}.payroll-report-controls>span{font-size:.8rem;max-width:500px}
 .payroll-print-report{display:none}.payroll-print-report.is-preview{display:block;max-width:100%;overflow-x:auto;padding:16px}.payroll-print-invalid{display:none}
 .payroll-report-measure{position:fixed;left:-20000px;top:0;visibility:hidden;pointer-events:none;width:297mm}
-.payroll-report-sheet{width:297mm;height:210mm;box-sizing:border-box;display:flex;flex-direction:column;background:var(--paper);color:var(--charcoal);padding:8px 38px 10px;margin:0 auto 24px;font-family:"IBM Plex Sans Arabic",sans-serif;font-size:11px;line-height:1.45;box-shadow:var(--document-shadow)}
+.payroll-report-sheet{width:297mm;height:209.5mm;box-sizing:border-box;display:flex;flex-direction:column;background:var(--paper);color:var(--charcoal);padding:8px 38px 10px;margin:0 auto 24px;font-family:"IBM Plex Sans Arabic",sans-serif;font-size:11px;line-height:1.45;box-shadow:var(--document-shadow)}
 .payroll-report-sheet .document-header{margin:0 -38px 3px;min-height:90px;height:90px;--header-art-height:78px}.payroll-report-sheet .document-logo{width:80px;height:80px;top:3px}
 .payroll-report-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:2px solid var(--gold);padding-bottom:8px;margin-bottom:8px;flex-shrink:0}.payroll-report-heading h2{font-size:19px;font-weight:750}.payroll-report-heading p{font-size:11px}.payroll-report-heading>strong{border:1px solid var(--gold);padding:8px}
 .payroll-report-content{flex:1;min-height:0}.payroll-report-content table{width:100%;table-layout:fixed;border-collapse:collapse}.payroll-report-content th,.payroll-report-content td{border:1px solid #c8bfae;padding:6px 4px;text-align:center;vertical-align:middle;overflow-wrap:anywhere;font-size:10.5px;line-height:1.5;font-variant-numeric:tabular-nums}.payroll-report-content th{background:#ece4d1;font-weight:700}.payroll-report-content th:first-child{width:7%}.payroll-report-content th:nth-child(2){width:16%}.payroll-report-content tbody tr:nth-child(even){background:#f7f5ef}.payroll-report-content tfoot{font-weight:750;background:#f4e8c8}.payroll-report-content tr{break-inside:avoid}.payroll-report-note{font-size:10px;margin:8px 0 0;flex-shrink:0}.payroll-report-sheet .document-footer{margin:5px -38px 0;min-height:82px;height:82px;--footer-row-height:55px;--footer-row-bottom:15px}
@@ -1269,3 +1269,7 @@
  .payroll-report-sheet{page:payroll-official;box-shadow:none;margin:0;break-after:page;break-inside:avoid}
  .payroll-report-sheet:last-child{break-after:auto}.payroll-app .payroll-print-invalid{display:block;padding:20mm}
 }
+
+/* Pages are already measured: native repeating table footers must not migrate to the next sheet. */
+.payroll-report-content thead,.payroll-report-content tfoot{display:table-row-group}
+.payroll-report-content table{break-inside:avoid}
