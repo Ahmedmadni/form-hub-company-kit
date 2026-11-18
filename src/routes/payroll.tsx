@@ -418,7 +418,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
           JSON.stringify(backup(), null, 2))}>حفظ نسخة السجل والمسيرات JSON</button>
       </div>
       <div className="payroll-toolbar payroll-report-controls no-print" aria-label="طباعة التقرير الرسمي">
-        <label>محتوى التقرير<select aria-label="محتوى التقرير الرسمي" value={reportScope} onChange={event => {setReportScope(event.target.value as PayrollReportScope);setReportReady(false);}}>
+        <label>محتوى التقرير<select aria-label="محتوى التقرير الرسمي" value={reportScope} onChange={event => {const next=event.target.value as PayrollReportScope;if(next!==reportScope){setReportScope(next);setReportReady(false);}}}>
           <option value="payroll">المسير والاستحقاقات والتأمينات</option><option value="costs">تكلفة الموظفين</option><option value="summary">ملخص الإدارات والمشاريع</option><option value="all">التقرير الكامل</option>
         </select></label>
         <button type="button" disabled={!valid || !reportReady} onClick={() => setReportPreview(previous=>!previous)}>{reportPreview ? "إخفاء المعاينة الرسمية" : "معاينة أوراق الشركة"}</button>
