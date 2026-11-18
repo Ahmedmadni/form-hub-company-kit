@@ -631,6 +631,83 @@ def main() -> None:
         print("PASS dated salary/cost/assignment changes, preserved archived months, employment boundaries and explicit partial-period review", flush=True)
 
 
+        # Employee-specific automatic insurance and official company A4 reports.
+        mobile.get_by_label("شهر المسير", exact=True).fill("2027-03")
+        mobile.get_by_role("button", name="المسير", exact=True).click()
+        mobile.get_by_role("button", name="تعديل الموظف TEST-01", exact=True).click()
+        mobile.get_by_label("طريقة التأمينات TEST-01", exact=True).select_option("percentage")
+        mobile.get_by_label("الأجر الخاضع للاشتراك TEST-01", exact=True).fill("5000")
+        mobile.get_by_label("حصة الموظف % TEST-01", exact=True).fill("9.75")
+        mobile.get_by_label("حصة الشركة % TEST-01", exact=True).fill("11.75")
+        mobile.get_by_label("سلف يدوية خارج السجل", exact=True).fill("50")
+        mobile.get_by_label("جزاءات", exact=True).fill("25")
+        mobile.get_by_label("خصومات أخرى", exact=True).fill("15")
+        assert not mobile.get_by_role("button", name="طباعة التقرير الرسمي / PDF", exact=True).is_enabled()
+        mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
+        mobile.get_by_label("أيام الغياب TEST-01", exact=True).fill("2")
+        row=mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"]')
+        assert row.locator('[data-payroll-key="employeeInsurance"]').inner_text().startswith("487.50")
+        assert row.locator('[data-payroll-key="employerInsurance"]').inner_text().startswith("587.50")
+        assert row.locator('[data-payroll-key="absenceDeduction"]').inner_text()=="366.67"
+        assert row.locator('[data-payroll-key="net"]').inner_text()=="4,555.83"
+        for _ in range(100):
+            saved=cloud_record["state"]["months"]["2027-03"]["employees"][0]
+            if saved.get("insurance",{}).get("wage")=="5000" and saved["absenceDays"]=="2": break
+            mobile.wait_for_timeout(100)
+        else: raise AssertionError("Automatic insurance did not persist")
+        mobile.reload(wait_until="domcontentloaded")
+        mobile.get_by_role("heading", name="مسير الرواتب ومراكز التكلفة").wait_for()
+        mobile.get_by_role("button", name="المسير", exact=True).click()
+        assert mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"] [data-payroll-key="net"]').inner_text()=="4,555.83"
+        mobile.get_by_label("محتوى التقرير الرسمي", exact=True).select_option("all")
+        mobile.get_by_role("button", name="معاينة أوراق الشركة", exact=True).click(timeout=15000)
+        sheets=mobile.locator(".payroll-print-report .payroll-report-sheet")
+        assert sheets.count()==7
+        assert mobile.locator('.payroll-print-report [data-report-section="deductions"] tbody tr').count()==1
+        assert mobile.locator('.payroll-print-report [data-report-section="deductions"] tfoot').inner_text().endswith("4,555.83")
+        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
+        mobile.screenshot(path=str(OUT / "mobile_official_payroll_report.png"),full_page=True)
+        mobile.set_viewport_size({"width":1440,"height":1000})
+        sheets.first.screenshot(path=str(OUT / "official_payroll_earnings.png"))
+        sheets.nth(1).screenshot(path=str(OUT / "official_payroll_deductions.png"))
+        mobile.emulate_media(media="print")
+        assert mobile.locator(".payroll-workspace").is_hidden()
+        assert sheets.first.is_visible()
+        assert sheets.evaluate_all("els=>els.every(sheet=>{const body=sheet.querySelector('.payroll-report-content'); return body.querySelector('table').getBoundingClientRect().bottom<=body.getBoundingClientRect().bottom+2})")
+        official_pdf=OUT / "official_payroll_synthetic.pdf"
+        mobile.pdf(path=str(official_pdf),prefer_css_page_size=True,print_background=True)
+        report=PdfReader(str(official_pdf))
+        assert len(report.pages)==sheets.count(), (len(report.pages),sheets.count())
+        for printed in report.pages:
+            assert abs(float(printed.mediabox.width)-841.89)<1
+            assert abs(float(printed.mediabox.height)-595.28)<1
+            content=printed.extract_text()
+            assert "ALOSTOOL.COM.SA" in content and "FIN-PY-01" in content, content[-500:]
+        mobile.emulate_media(media="screen")
+        # Many long synthetic names: verify measured continuation pages and totals only once per section.
+        mobile.get_by_role("button", name="إخفاء المعاينة الرسمية", exact=True).click()
+        synthetic={**cloud_record["state"]["months"]["2027-03"]}
+        synthetic["employees"]=[{**saved,"id":f"REPORT-{i:03}","name":f"موظف تجريبي لقياس التقرير الطويل رقم {i} "*3} for i in range(35)]
+        synthetic["allocations"]=[]
+        synthetic["rosterSources"]=[]
+        synthetic["rosterReview"]=[]
+        synthetic["advanceDeductions"]=[]
+        mobile.get_by_label("استيراد مسير أو نسخة احتياط",exact=True).set_input_files({"name":"synthetic-report.json","mimeType":"application/json","buffer":json.dumps(synthetic,ensure_ascii=False).encode()})
+        mobile.get_by_label("محتوى التقرير الرسمي",exact=True).select_option("payroll")
+        mobile.get_by_role("button",name="معاينة أوراق الشركة",exact=True).click(timeout=15000)
+        assert mobile.locator('.payroll-print-report [data-report-section="deductions"] tbody tr').count()==35
+        assert mobile.locator('.payroll-print-report [data-report-section="deductions"] tfoot').count()==1
+        assert mobile.locator('.payroll-print-report [data-report-section="deductions"]').count()>1
+        assert mobile.locator('.payroll-print-report .payroll-report-sheet').evaluate_all("els=>els.every(sheet=>{const body=sheet.querySelector('.payroll-report-content');return body.querySelector('table').getBoundingClientRect().bottom<=body.getBoundingClientRect().bottom+2})")
+        mobile.emulate_media(media="print")
+        long_pdf=OUT / "official_payroll_long_synthetic.pdf"
+        mobile.pdf(path=str(long_pdf),prefer_css_page_size=True,print_background=True)
+        assert len(PdfReader(str(long_pdf)).pages)==mobile.locator('.payroll-print-report .payroll-report-sheet').count()
+        mobile.emulate_media(media="screen")
+        mobile.set_viewport_size({"width":390,"height":844})
+        print("PASS automatic insurance, deductions, reload and official multi-page landscape A4 reports with repeated letterhead",flush=True)
+
+
         response = mobile.goto(BASE + "/workflows", wait_until="domcontentloaded", timeout=45000)
         assert response is not None and response.status < 400
         mobile.get_by_role("heading", name="ابدأ من النموذج المناسب").wait_for(timeout=20000)

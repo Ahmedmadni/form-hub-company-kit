@@ -1,3 +1,4 @@
+import { PayrollInsuranceEditor } from "./PayrollInsuranceEditor";
 import { useState, type ReactNode } from "react";
 import type { PayrollInput } from "@/lib/payroll-costs";
 import type { RegisteredEmployee } from "@/lib/payroll-register";
@@ -24,8 +25,8 @@ export function PayrollEmployeeHistoryEditor({ item, month, save, department }: 
         {department(employee.department, value => change("department",value))}
         <label>المشروع<input aria-label={`المشروع المؤرخ ${item.employee.id}`} value={employee.project} onChange={event => change("project",event.target.value)} /></label>
         <label>الجنسية<select aria-label={`الجنسية المؤرخة ${item.employee.id}`} value={employee.nationality ?? "unknown"} onChange={event => change("nationality",event.target.value)}><option value="unknown">غير محدد</option><option value="saudi">سعودي</option><option value="non-saudi">غير سعودي</option></select></label>
-        {fields.map(([key,label]) => <label key={key}>{label}<input inputMode="decimal" aria-label={`${label} المؤرخ ${item.employee.id}`} value={employee[key]} onChange={event => change(key,event.target.value)} /></label>)}
-      </div><button type="submit" aria-label={`حفظ بيانات مؤرخة ${item.employee.id}`}>حفظ التغيير المؤرخ</button>
+        {fields.filter(([key]) => !employee.insurance || !["employeeInsurance", "employerInsurance"].includes(key)).map(([key,label]) => <label key={key}>{label}<input inputMode="decimal" aria-label={`${label} المؤرخ ${item.employee.id}`} value={employee[key]} onChange={event => change(key,event.target.value)} /></label>)}
+      </div><PayrollInsuranceEditor employee={employee} onChange={setEmployee} /><button type="submit" aria-label={`حفظ بيانات مؤرخة ${item.employee.id}`}>حفظ التغيير المؤرخ</button>
     </form>{message && <p role="status" className="payroll-info">{message}</p>}
     <div className="payroll-table-wrap"><table><thead><tr><th>السريان</th><th>السبب</th><th>الأساسي</th><th>الإدارة</th><th>المشروع</th><th>الطبي</th><th>التذاكر</th></tr></thead><tbody>
       {(item.revisions ?? []).map(row => <tr key={row.effectiveMonth}><td>{row.effectiveMonth}</td><td>{row.reason}</td><td>{row.employee.basic}</td><td>{row.employee.department}</td><td>{row.employee.project}</td><td>{row.employee.medical}</td><td>{row.employee.airfare}</td></tr>)}

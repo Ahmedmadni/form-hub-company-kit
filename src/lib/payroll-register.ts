@@ -1,3 +1,4 @@
+import { validInsuranceEmployee } from "./payroll-insurance";
 import { employeeEligible, employeeForMonth, partialEmployment, validatePayrollEmployment, type EmploymentDates, type EmployeeRevision, type RosterSource, type RosterReview } from "./payroll-employment";
 import { validateAdvanceRegister, type EmployeeAdvance, type AdvancePayment, type AdvanceDeduction } from "./payroll-advances";
 import type { PayrollInput, ResidencyExpense, CostAllocation } from "./payroll-costs";
@@ -49,7 +50,7 @@ function fields(value: unknown, keys: string[]): boolean {
 export function isPayrollEmployee(value: unknown): value is PayrollInput {
   if (!fields(value, employeeKeys)) return false;
   const nationality = (value as Record<string, unknown>)["nationality"];
-  return nationality === undefined || ["unknown", "saudi", "non-saudi"].includes(String(nationality)) && typeof nationality === "string";
+  return (nationality === undefined || ["unknown", "saudi", "non-saudi"].includes(String(nationality)) && typeof nationality === "string") && validInsuranceEmployee(value as PayrollInput);
 }
 /** Only nationality is copied, after an explicit employee ID AND name match. */
 export function applyNationalities(employees: PayrollInput[], source: PayrollInput[]) {

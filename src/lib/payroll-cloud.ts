@@ -103,6 +103,7 @@ export async function payrollRequest(path: string, body?: unknown): Promise<unkn
     if (response.status === 401) { clearPayrollSession(); throw new Error("انتهت جلسة الدخول؛ سجل الدخول مجددًا"); }
     const detail = value && typeof value === "object" && "message" in value ? String(value.message) : "";
     const messages: Record<string, string> = {
+      payroll_invalid_insurance: "راجع أجر التأمينات ونسبتي الاشتراك ومطابقة المبالغ الآلية؛ الأجر بمنزلتين والنسب حتى أربع منازل عشرية.",
       payroll_invalid_employment: "راجع تواريخ العمل وبيانات سريان الموظفين ومراجع إعداد الشهر.",
       payroll_baseline_history: "لتغيير بيانات موظف موجود استخدم التغيير المؤرخ؛ لا تستبدل بياناته الأساسية بنسخة قديمة.",
       payroll_employment_review: "راجع المباشرة أو الانتهاء خلال الشهر وتغيير التوزيع، ثم أكد مراجعة إعداد الشهر قبل الإقفال.",
