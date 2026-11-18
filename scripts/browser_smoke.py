@@ -834,7 +834,7 @@ def main() -> None:
         assert mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"] [data-payroll-key="net"]').inner_text()=="4,555.83"
         assert mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"] [data-payroll-key="residency"]').inner_text()=="862.50"
         mobile.get_by_label("شهر المسير",exact=True).fill("2027-04")
-        mobile.get_by_text("مقفل على الخادم",exact=True).wait_for()
+        expect(mobile.locator("[data-period-status]")).to_have_text("مقفل")
         mobile.set_viewport_size({"width":390,"height":844})
         print("PASS dated cost policies, frozen month sources, explicit financial preview, reasoned day overrides, reload and policy-aware PDF",flush=True)
 
