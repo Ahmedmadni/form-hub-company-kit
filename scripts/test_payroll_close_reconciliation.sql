@@ -3,8 +3,8 @@
 -- isolated synthetic PostgreSQL data. Reapply to verify migration safety.
 \ir ../supabase/migrations/202611180005_payroll_close_reconciliation.sql
 \ir ../supabase/migrations/202611180005_payroll_close_reconciliation.sql
-CREATE FUNCTION pg_temp.assert_true(value boolean,message text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN IF value IS DISTINCT FROM true THEN RAISE EXCEPTION 'assertion failed: %',message; END IF; END; $$;
-CREATE FUNCTION pg_temp.expect_error(command text,expected text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN BEGIN EXECUTE command; EXCEPTION WHEN OTHERS THEN IF position(expected IN SQLERRM)=0 THEN RAISE EXCEPTION 'wrong error expected % actual %',expected,SQLERRM; END IF; RETURN; END; RAISE EXCEPTION 'expected error was not raised: %',expected; END; $$;
+CREATE OR REPLACE FUNCTION pg_temp.assert_true(value boolean,message text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN IF value IS DISTINCT FROM true THEN RAISE EXCEPTION 'assertion failed: %',message; END IF; END; $$;
+CREATE OR REPLACE FUNCTION pg_temp.expect_error(command text,expected text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN BEGIN EXECUTE command; EXCEPTION WHEN OTHERS THEN IF position(expected IN SQLERRM)=0 THEN RAISE EXCEPTION 'wrong error expected % actual %',expected,SQLERRM; END IF; RETURN; END; RAISE EXCEPTION 'expected error was not raised: %',expected; END; $$;
 SELECT pg_temp.assert_true(NOT has_function_privilege('authenticated','public.validate_payroll_center_reconciliation(jsonb)','EXECUTE') AND NOT has_function_privilege('anon','public.validate_payroll_center_reconciliation(jsonb)','EXECUTE'),'close reconciliation helper must be private');
 SELECT pg_temp.assert_true((SELECT state->'months'->'2027-01'->'employees'->0->>'basic'='3000' FROM public.payroll_store),'migration does not edit historical payroll');
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
