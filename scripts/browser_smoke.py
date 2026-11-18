@@ -765,6 +765,7 @@ def main() -> None:
         mobile.get_by_role("button",name="معاينة أثر السياسة على المسير",exact=True).click()
         assert mobile.locator('[data-policy-total="cost"] td').last.inner_text()=="156.41"
         assert mobile.locator('[data-policy-total="net"] td').last.inner_text()=="56.41"
+        assert mobile.locator(".payroll-policy-preview-table").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
         mobile.screenshot(path=str(OUT / "mobile_cost_policy_preview.png"),full_page=True)
         assert mobile.locator(".payroll-policy-actions").evaluate("el=>el.getBoundingClientRect().top>=document.querySelector('.payroll-policy-preview-table').getBoundingClientRect().bottom")
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
