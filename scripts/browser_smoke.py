@@ -12,7 +12,7 @@ import urllib.error
 import urllib.request
 import zipfile
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 from pypdf import PdfReader
 
 BASE = os.environ.get("FORM_HUB_BASE_URL", "http://127.0.0.1:4173").rstrip("/")
@@ -695,6 +695,7 @@ def main() -> None:
         mobile.emulate_media(media="screen")
         # Many long synthetic names: verify measured continuation pages and totals only once per section.
         mobile.get_by_role("button", name="إخفاء المعاينة الرسمية", exact=True).click()
+        original_policy_month=json.loads(json.dumps(cloud_record["state"]["months"]["2027-03"]))
         synthetic={**cloud_record["state"]["months"]["2027-03"]}
         synthetic["employees"]=[{**saved,"id":f"REPORT-{i:03}","name":f"موظف تجريبي لقياس التقرير الطويل رقم {i} "*3} for i in range(35)]
         synthetic["allocations"]=[]
@@ -717,6 +718,110 @@ def main() -> None:
         mobile.emulate_media(media="screen")
         mobile.set_viewport_size({"width":390,"height":844})
         print("PASS automatic insurance, deductions, reload and official multi-page landscape A4 reports with repeated letterhead",flush=True)
+
+
+        # Dated company policies: scheduled points, frozen snapshots, explicit preview/application and day exceptions.
+        mobile.get_by_role("button",name="إخفاء المعاينة الرسمية",exact=True).click()
+        original_policy_month.pop("advanceDeductions",None)
+        mobile.get_by_label("استيراد مسير أو نسخة احتياط",exact=True).set_input_files({"name":"restore-policy-sample.json","mimeType":"application/json","buffer":json.dumps({"version":1,"data":original_policy_month},ensure_ascii=False).encode()})
+        mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"]').wait_for()
+        expect(mobile.locator(".payroll-grid-row")).to_have_count(1)
+        mobile.get_by_role("button",name="سجل الموظفين",exact=True).click()
+        mobile.get_by_text("بيانات مؤرخة — TEST-01",exact=True).click()
+        mobile.get_by_label("سريان بيانات TEST-01",exact=True).fill("2027-05")
+        mobile.get_by_label("انتهاء TEST-01",exact=True).fill("2027-12-31")
+        mobile.get_by_label("طريقة التأمينات TEST-01",exact=True).select_option("percentage")
+        mobile.get_by_label("الأجر الخاضع للاشتراك TEST-01",exact=True).fill("5000")
+        mobile.get_by_label("حصة الموظف % TEST-01",exact=True).fill("9.75")
+        mobile.get_by_label("حصة الشركة % TEST-01",exact=True).fill("11.75")
+        mobile.get_by_label("سبب تغيير TEST-01",exact=True).fill("استمرار العمل وإعداد الاشتراك للأشهر الجديدة")
+        mobile.get_by_role("button",name="حفظ بيانات مؤرخة TEST-01",exact=True).click()
+        mobile.get_by_role("button",name="السياسات",exact=True).click()
+        mobile.get_by_label("شهر سريان السياسة",exact=True).fill("2027-05")
+        mobile.get_by_label("أيام الغياب في السياسة",exact=True).fill("26")
+        mobile.get_by_label("إقامة ورخص غير السعودي في السياسة",exact=True).fill("900")
+        mobile.get_by_label("سبب حفظ السياسة",exact=True).fill("سياسة تكلفة للأشهر الجديدة")
+        mobile.get_by_role("button",name="حفظ السياسة المؤرخة",exact=True).click()
+        expect(mobile.get_by_label("أيام احتساب الغياب",exact=True)).to_have_value("30")
+        mobile.get_by_label("شهر المسير",exact=True).fill("2027-05")
+        mobile.get_by_role("button",name="المسير",exact=True).click()
+        expect(mobile.locator(".payroll-grid-row")).to_have_count(0)
+        mobile.get_by_label("شهر المسير",exact=True).fill("2027-07")
+        expect(mobile.get_by_label("أيام احتساب الغياب",exact=True)).to_have_value("26")
+        mobile.get_by_label("أيام الغياب TEST-01",exact=True).fill("2")
+        row=mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"]')
+        assert row.locator('[data-payroll-key="residency"]').inner_text()=="900.00"
+        assert row.locator('[data-payroll-key="absenceDeduction"]').inner_text()=="423.08"
+        assert row.locator('[data-payroll-key="net"]').inner_text()=="4,589.42"
+        assert row.locator('[data-payroll-key="companyCost"]').inner_text()=="6,914.42"
+        mobile.get_by_role("button",name="السياسات",exact=True).click()
+        mobile.get_by_role("button",name="تحرير سياسة 2027-05",exact=True).click()
+        mobile.get_by_label("أيام الغياب في السياسة",exact=True).fill("30")
+        mobile.get_by_label("إقامة ورخص غير السعودي في السياسة",exact=True).fill("1000")
+        mobile.get_by_label("سبب حفظ السياسة",exact=True).fill("تصحيح سياسة التكلفة المرجعية")
+        mobile.get_by_role("button",name="حفظ السياسة المؤرخة",exact=True).click()
+        expect(mobile.get_by_label("أيام احتساب الغياب",exact=True)).to_have_value("26")
+        mobile.get_by_label("سبب تطبيق السياسة على المسير",exact=True).fill("تطبيق التصحيح بعد مراجعة الفروق")
+        mobile.get_by_role("button",name="معاينة أثر السياسة على المسير",exact=True).click()
+        assert mobile.locator('[data-policy-total="cost"] td').last.inner_text()=="156.41"
+        assert mobile.locator('[data-policy-total="net"] td').last.inner_text()=="56.41"
+        mobile.get_by_role("button",name="إلغاء المعاينة",exact=True).click()
+        expect(mobile.get_by_label("أيام احتساب الغياب",exact=True)).to_have_value("26")
+        mobile.get_by_role("button",name="معاينة أثر السياسة على المسير",exact=True).click()
+        mobile.get_by_role("button",name="تأكيد تطبيق السياسة على هذا الشهر",exact=True).click()
+        expect(mobile.get_by_label("أيام احتساب الغياب",exact=True)).to_have_value("30")
+        mobile.get_by_role("button",name="المسير",exact=True).click()
+        row=mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"]')
+        assert row.locator('[data-payroll-key="residency"]').inner_text()=="1,000.00"
+        assert row.locator('[data-payroll-key="net"]').inner_text()=="4,645.83"
+        mobile.get_by_label("أيام احتساب الغياب",exact=True).fill("26")
+        assert not mobile.get_by_role("button",name="طباعة التقرير الرسمي / PDF",exact=True).is_enabled()
+        mobile.get_by_label("سبب استثناء أيام الاحتساب",exact=True).fill("اعتماد أساس ستة وعشرين يومًا لهذا الشهر")
+        expect(mobile.get_by_role("button",name="طباعة التقرير الرسمي / PDF",exact=True)).to_be_enabled(timeout=15000)
+        for _ in range(100):
+            current=cloud_record["state"]["months"].get("2027-07",{})
+            if current.get("costPolicy",{}).get("nonSaudiResidencyCost")=="1000.00" and current.get("policyOverrideReason") and cloud_record["state"].get("costPolicies",[{}])[0].get("nonSaudiResidencyCost")=="1000.00":break
+            mobile.wait_for_timeout(100)
+        else:raise AssertionError("Policy source and reasons did not persist")
+        mobile.reload(wait_until="domcontentloaded")
+        mobile.get_by_role("heading",name="مسير الرواتب ومراكز التكلفة").wait_for()
+        expect(mobile.get_by_label("أيام احتساب الغياب",exact=True)).to_have_value("26")
+        assert mobile.get_by_label("سبب استثناء أيام الاحتساب",exact=True).input_value()
+        mobile.get_by_label("سبب إقفال المسير أو إعادة فتحه",exact=True).fill("مراجعة السياسة والاستثناء")
+        mobile.get_by_role("button",name="إقفال مسير الشهر",exact=True).click()
+        mobile.get_by_text("أُقفل الشهر وحُفظت نسخته على الخادم.",exact=True).wait_for()
+        mobile.get_by_role("button",name="السياسات",exact=True).click()
+        assert not mobile.get_by_role("button",name="معاينة أثر السياسة على المسير",exact=True).is_enabled()
+        mobile.screenshot(path=str(OUT / "mobile_cost_policy_history.png"),full_page=True)
+        mobile.get_by_label("محتوى التقرير الرسمي",exact=True).select_option("payroll")
+        mobile.get_by_role("button",name="معاينة أوراق الشركة",exact=True).click(timeout=15000)
+        heading=mobile.locator(".payroll-print-report .payroll-report-heading").first
+        assert "2027-05" in heading.inner_text() and "1,000.00" in heading.inner_text()
+        mobile.set_viewport_size({"width":1440,"height":1000})
+        mobile.locator(".payroll-print-report .payroll-report-sheet").nth(1).screenshot(path=str(OUT / "official_cost_policy_deductions.png"))
+        mobile.emulate_media(media="print")
+        policy_pdf=OUT / "official_policy_synthetic.pdf"
+        mobile.pdf(path=str(policy_pdf),prefer_css_page_size=True,print_background=True)
+        policy_pages=PdfReader(str(policy_pdf)).pages
+        assert len(policy_pages)==3
+        assert all("2027-05" in page.extract_text() and "1,000.00" in page.extract_text() for page in policy_pages)
+        mobile.emulate_media(media="screen")
+        mobile.get_by_role("button",name="إخفاء المعاينة الرسمية",exact=True).click()
+        mobile.get_by_label("شهر سريان السياسة",exact=True).fill("2027-08")
+        mobile.get_by_label("أيام الغياب في السياسة",exact=True).fill("30")
+        mobile.get_by_label("إقامة ورخص غير السعودي في السياسة",exact=True).fill("950")
+        mobile.get_by_label("سبب حفظ السياسة",exact=True).fill("سياسة جديدة لفترة لاحقة")
+        mobile.get_by_role("button",name="حفظ السياسة المؤرخة",exact=True).click()
+        mobile.get_by_label("شهر المسير",exact=True).fill("2027-08")
+        mobile.get_by_role("button",name="المسير",exact=True).click()
+        assert mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"] [data-payroll-key="residency"]').inner_text()=="950.00"
+        mobile.get_by_label("شهر المسير",exact=True).fill("2027-03")
+        assert mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"] [data-payroll-key="net"]').inner_text()=="4,555.83"
+        assert mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"] [data-payroll-key="residency"]').inner_text()=="862.50"
+        mobile.get_by_label("شهر المسير",exact=True).fill("2027-04")
+        mobile.get_by_text("مقفل على الخادم",exact=True).wait_for()
+        mobile.set_viewport_size({"width":390,"height":844})
+        print("PASS dated cost policies, frozen month sources, explicit financial preview, reasoned day overrides, reload and policy-aware PDF",flush=True)
 
 
         response = mobile.goto(BASE + "/workflows", wait_until="domcontentloaded", timeout=45000)

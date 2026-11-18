@@ -22,3 +22,5 @@
 - Form editors are keyed by form ID and section navigation targets only visible sheets. Why: entries must not carry into another template, and hidden measurements must not receive navigation.
 - Catalog organization supports departments and functional topics using the same filtered results. Why: alternate grouping must not change search results or domain definitions.
 - Project finance cross-document review uses explicitly imported, validated browser-only JSON references and session-only transfer audits; stable project/contract/item/unit identities gate transfer. Why: independent forms cannot infer shared accounting truth from local document numbers or descriptions.
+
+- Payroll cost policies are copied into newly created months; editing a scheduled point must not recalculate a saved month. Applying a policy to an existing open month requires an explicit financial preview and reason, and a deviation in policy days needs a reason before printing/closing. Why: policy history and monthly snapshots explain the source of costs without rewriting prior payroll.

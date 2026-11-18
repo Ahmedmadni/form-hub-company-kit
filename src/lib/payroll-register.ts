@@ -1,13 +1,15 @@
+import { selectedCostPolicy, validateCostPolicies, policyMonthValid, type PayrollCostPolicy } from "./payroll-policy";
 import { validInsuranceEmployee } from "./payroll-insurance";
 import { employeeEligible, employeeForMonth, partialEmployment, validatePayrollEmployment, type EmploymentDates, type EmployeeRevision, type RosterSource, type RosterReview } from "./payroll-employment";
 import { validateAdvanceRegister, type EmployeeAdvance, type AdvancePayment, type AdvanceDeduction } from "./payroll-advances";
 import type { PayrollInput, ResidencyExpense, CostAllocation } from "./payroll-costs";
-export type PayrollMonth = { rosterSources?: RosterSource[]; rosterReview?: RosterReview[]; advanceDeductions?: AdvanceDeduction[]; residencyPolicy?: "nationality-monthly"; month: string; daysInPeriod: string; employees: PayrollInput[]; residencyExpenses: ResidencyExpense[]; allocations: CostAllocation[] };
+export type PayrollMonth = { costPolicy?:PayrollCostPolicy; policyChangeReason?:string; policyOverrideReason?:string; rosterSources?: RosterSource[]; rosterReview?: RosterReview[]; advanceDeductions?: AdvanceDeduction[]; residencyPolicy?: "nationality-monthly"; month: string; daysInPeriod: string; employees: PayrollInput[]; residencyExpenses: ResidencyExpense[]; allocations: CostAllocation[] };
 export type RegisteredEmployee = { employee: PayrollInput; active: boolean; employment?: EmploymentDates; revisions?: EmployeeRevision[] };
-export type PayrollRegister = { advances?: EmployeeAdvance[]; advancePayments?: AdvancePayment[]; departments?: string[]; version: 2; roster: RegisteredEmployee[]; months: Record<string, PayrollMonth>; lastMonth: string };
+export type PayrollRegister = { costPolicies?:PayrollCostPolicy[]; advances?: EmployeeAdvance[]; advancePayments?: AdvancePayment[]; departments?: string[]; version: 2; roster: RegisteredEmployee[]; months: Record<string, PayrollMonth>; lastMonth: string };
 export const registerKey = "form-hub-payroll-register-v2";
 const transient = ["absenceDays", "advances", "penalties", "otherDeduction", "overtime"] as const;
-export function prepareMonth(month: string, roster: RegisteredEmployee[], previous: PayrollMonth): PayrollMonth {
+export function prepareMonth(month: string, roster: RegisteredEmployee[], previous: PayrollMonth, policies:PayrollCostPolicy[] = []): PayrollMonth {
+  const policy=selectedCostPolicy(policies,month);
   const eligible = roster.filter(item => employeeEligible(item, month));
   const sources: RosterSource[] = [];
   const reviews: RosterReview[] = [];
@@ -24,7 +26,7 @@ export function prepareMonth(month: string, roster: RegisteredEmployee[], previo
     return row;
   });
   const ids = new Set(employees.map(row => row.id.trim()));
-  return { month, residencyPolicy: "nationality-monthly", daysInPeriod: previous.daysInPeriod, employees, ...(sources.length ? { rosterSources: sources } : {}), ...(reviews.length ? { rosterReview: reviews } : {}),
+  return { month, residencyPolicy: "nationality-monthly", daysInPeriod: policy?.daysInPeriod ?? previous.daysInPeriod, ...(policy ? {costPolicy:{...policy}} : {}), employees, ...(sources.length ? { rosterSources: sources } : {}), ...(reviews.length ? { rosterReview: reviews } : {}),
     residencyExpenses: previous.residencyExpenses.filter(row => ids.has(row.employeeId.trim())).map(row => ({ ...row })),
     allocations: previous.allocations.filter(row => ids.has(row.employeeId.trim()) && !assignmentChanged.has(row.employeeId.trim())).map(row => ({ ...row })) };
 }
@@ -80,7 +82,7 @@ export function isPayrollMonth(value: unknown): value is PayrollMonth {
     row.employees.every(isPayrollEmployee) && Array.isArray(row.residencyExpenses) && row.residencyExpenses.length <= 10000 &&
     row.residencyExpenses.every(item => fields(item, ["employeeId", "reference", "amount", "coverageStart", "coverageEnd"])) &&
     Array.isArray(row.allocations) && row.allocations.length <= 10000 &&
-    row.allocations.every(item => fields(item, ["employeeId", "department", "project", "percent"]));
+    row.allocations.every(item => fields(item, ["employeeId", "department", "project", "percent"])) && policyMonthValid(row);
 }
 export function parseRegister(text: string): PayrollRegister {
   if (text.length > 30_000_000) throw new Error("نسخة السجل كبيرة جدًا");
@@ -97,6 +99,7 @@ export function parseRegister(text: string): PayrollRegister {
     throw new Error("قائمة الإدارات والأقسام في النسخة غير صالحة");
   const ids = value.roster.map(item => item.employee.id.trim());
   if (ids.some(id => !id) || new Set(ids).size !== ids.length) throw new Error("قائمة الموظفين تحتوي أرقامًا مكررة أو فارغة");
+  validateCostPolicies(value);
   validatePayrollEmployment(value, isPayrollEmployee);
   validateAdvanceRegister(value);
   return value;
