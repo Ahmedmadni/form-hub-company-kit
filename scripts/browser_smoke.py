@@ -778,6 +778,11 @@ def main() -> None:
         row=mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"]')
         assert row.locator('[data-payroll-key="residency"]').inner_text()=="1,000.00"
         assert row.locator('[data-payroll-key="net"]').inner_text()=="4,645.83"
+        for _ in range(100):
+            persisted=cloud_record["state"]["months"].get("2027-07",{})
+            if persisted.get("costPolicy",{}).get("nonSaudiResidencyCost")=="1000.00" and persisted.get("daysInPeriod")=="30":break
+            mobile.wait_for_timeout(100)
+        else:raise AssertionError("Applied policy was not saved before the import-protection test")
         blocked_policy_import=json.loads(json.dumps(cloud_record["state"]["months"]["2027-07"]))
         for key in ["costPolicy","policyChangeReason","policyOverrideReason","advanceDeductions"]:blocked_policy_import.pop(key,None)
         mobile.get_by_label("استيراد مسير أو نسخة احتياط",exact=True).set_input_files({"name":"old-policy-month.json","mimeType":"application/json","buffer":json.dumps({"version":1,"data":blocked_policy_import},ensure_ascii=False).encode()})
