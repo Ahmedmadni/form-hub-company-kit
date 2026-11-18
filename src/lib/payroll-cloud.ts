@@ -103,6 +103,9 @@ export async function payrollRequest(path: string, body?: unknown): Promise<unkn
     if (response.status === 401) { clearPayrollSession(); throw new Error("انتهت جلسة الدخول؛ سجل الدخول مجددًا"); }
     const detail = value && typeof value === "object" && "message" in value ? String(value.message) : "";
     const messages: Record<string, string> = {
+      payroll_invalid_cost_policy: "راجع سياسات التكلفة المؤرخة ونسخة السياسة السارية لهذا الشهر.",
+      payroll_cost_policy_history: "لا تحذف تاريخ السياسات أو نسخة سياسة شهر محفوظ؛ استخدم التطبيق الصريح بسبب ومعاينة.",
+      payroll_cost_policy_reason: "اكتب سبب تطبيق السياسة أو استثناء أيام الاحتساب قبل الإقفال.",
       payroll_invalid_insurance: "راجع أجر التأمينات ونسبتي الاشتراك ومطابقة المبالغ الآلية؛ الأجر بمنزلتين والنسب حتى أربع منازل عشرية.",
       payroll_invalid_employment: "راجع تواريخ العمل وبيانات سريان الموظفين ومراجع إعداد الشهر.",
       payroll_baseline_history: "لتغيير بيانات موظف موجود استخدم التغيير المؤرخ؛ لا تستبدل بياناته الأساسية بنسخة قديمة.",

@@ -106,3 +106,4 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f scripts/test_payroll_governance.sql
           psql -v ON_ERROR_STOP=1 -f scripts/test_payroll_employment.sql
           psql -v ON_ERROR_STOP=1 -f scripts/test_payroll_insurance.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/test_payroll_cost_policies.sql

@@ -1,3 +1,5 @@
+import { PayrollPolicyEditor } from "@/components/PayrollPolicyEditor";
+import { assertCostPolicyHistory, monthlyResidencyCost, policyNumber, type PayrollCostPolicy } from "@/lib/payroll-policy";
 import { PayrollInsuranceEditor } from "@/components/PayrollInsuranceEditor";
 import { validInsuranceEmployee } from "@/lib/payroll-insurance";
 import { PayrollPrintReport } from "@/components/PayrollPrintReport";
@@ -9,7 +11,7 @@ import { payrollPeriodClosed } from "@/lib/payroll-governance";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppHeader } from "@/components/Brand";
-import { calculatePayroll, type PayrollInput, type ResidencyExpense, type CostAllocation, type CostSummary, type PayrollResult, residencyForMonth, nationalityLabel, monthlyNonSaudiResidencyCost } from "@/lib/payroll-costs";
+import { calculatePayroll, type PayrollInput, type ResidencyExpense, type CostAllocation, type CostSummary, type PayrollResult, residencyForMonth, nationalityLabel } from "@/lib/payroll-costs";
 import { importPayrollXlsx } from "@/lib/payroll-import";
 import { PayrollCloudGate, type PayrollCloud } from "@/components/PayrollCloudGate";
 import type { EmployeeAdvance, AdvancePayment } from "@/lib/payroll-advances";
@@ -28,7 +30,7 @@ const blankExpense = (): ResidencyExpense => ({ employeeId: "", reference: "", a
 const blankAllocation = (): CostAllocation => ({ employeeId: "", department: "", project: "", percent: "100" });
 type State = PayrollMonth;
 type RemovedEmployee = { month: string; index: number; employee: PayrollInput; allocations: CostAllocation[]; expenses: ResidencyExpense[]; sources: NonNullable<State["rosterSources"]>; reviews: NonNullable<State["rosterReview"]> };
-type Tab = "employees" | "payroll" | "residency" | "allocation" | "summary";
+type Tab = "employees" | "payroll" | "residency" | "allocation" | "summary" | "policy";
 const initial = (): State => ({ month: new Date().toISOString().slice(0, 7), residencyPolicy: "nationality-monthly", daysInPeriod: "30", employees: [], residencyExpenses: [], allocations: [] });
 const display = (value: number) => value.toLocaleString("ar-SA-u-nu-latn", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const download = (filename: string, mime: string, content: string) => {
@@ -46,7 +48,7 @@ const fields = [
 ] as const satisfies readonly (readonly [keyof PayrollInput, string])[];
 
 const companyCostColumns = [
-  { key: "residency", label: "الإقامة ورخص العمل", note: "862.50 لغير السعودي و0 للسعودي عند تفعيل السياسة" },
+  { key: "residency", label: "الإقامة ورخص العمل", note: "المبلغ الشهري وفق نسخة سياسة الشهر؛ السعودي صفر" },
   { key: "medical", label: "التأمين الطبي", note: "تكلفة شهرية على الشركة" },
   { key: "employerInsurance", label: "التأمينات الاجتماعية", note: "حصة الشركة فقط؛ حصة الموظف ضمن الخصومات" },
   { key: "airfare", label: "تذاكر الطيران", note: "تكلفة أو مخصص هذا الشهر" },
@@ -145,7 +147,7 @@ function PayrollCloudPage() {
 function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
   const [data, setData] = useState<State>(() => {
     const empty = initial();
-    return cloud.register.months[cloud.register.lastMonth] ?? prepareMonth(empty.month, cloud.register.roster, empty);
+    return cloud.register.months[cloud.register.lastMonth] ?? prepareMonth(empty.month, cloud.register.roster, empty, cloud.register.costPolicies);
   });
   const periodClosed = payrollPeriodClosed(cloud.governance, data.month);
   const [periodBusy, setPeriodBusy] = useState(false);
@@ -209,6 +211,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         residencyExpenses: [...previous.residencyExpenses, ...removedEmployee.expenses], rosterSources: [...(previous.rosterSources ?? []), ...removedEmployee.sources], rosterReview: [...(previous.rosterReview ?? []), ...removedEmployee.reviews] }; });
     setRemovedEmployee(null); setNotice("استعيد الموظف وتوزيعاته ومصاريف إقامته في مسير الشهر.");
   };
+  const [costPolicies,setCostPolicies]=useState<PayrollCostPolicy[]>(cloud.register.costPolicies ?? []);
   const [roster, setRoster] = useState<RegisteredEmployee[]>(cloud.register.roster);
   const [months, setMonths] = useState<Record<string, State>>(cloud.register.months);
   const [ledgerAdvances, setLedgerAdvances] = useState<EmployeeAdvance[]>(cloud.register.advances ?? []);
@@ -230,7 +233,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
   const [retrySave, setRetrySave] = useState(0);
   const savedSignature = useRef(JSON.stringify(cloud.register));
   const saveSequence = useRef(0);
-  const snapshot = useMemo<PayrollRegister>(() => ({ version: 2, roster, months: { ...months, [data.month]: data }, lastMonth: data.month, ...(departmentCatalog.length ? { departments: departmentCatalog } : {}), ...(ledgerAdvances.length ? { advances: ledgerAdvances } : {}), ...(ledgerPayments.length ? { advancePayments: ledgerPayments } : {}) }), [data, roster, months, departmentCatalog, ledgerAdvances, ledgerPayments]);
+  const snapshot = useMemo<PayrollRegister>(() => ({ version: 2, ...(costPolicies.length ? {costPolicies} : {}), roster, months: { ...months, [data.month]: data }, lastMonth: data.month, ...(departmentCatalog.length ? { departments: departmentCatalog } : {}), ...(ledgerAdvances.length ? { advances: ledgerAdvances } : {}), ...(ledgerPayments.length ? { advancePayments: ledgerPayments } : {}) }), [data, roster, months, departmentCatalog, ledgerAdvances, ledgerPayments, costPolicies]);
   useEffect(() => {
     const signature = JSON.stringify(snapshot);
     if (signature === savedSignature.current) return;
@@ -253,7 +256,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
     setDraftEmployee(null); setRemovedEmployee(null); setSearchEmployee("");
     const archived = { ...months, [data.month]: data };
     setMonths(archived);
-    setData(archived[month] ?? prepareMonth(month, roster, data));
+    setData(archived[month] ?? prepareMonth(month, roster, data, costPolicies));
   };
   const saveDefaults = () => {
     if (draftEmployee) { setNotice("احفظ بند الموظف أو ألغِ التعديل أولًا، ثم احفظ القيم الافتراضية."); return; }
@@ -262,7 +265,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
       setNotice("أُضيف الموظفون الجدد إلى السجل. لتغيير بيانات موظف موجود استخدم التغيير المؤرخ؛ المسيرات الموجودة محفوظة.");
     } catch (error) { setNotice(error instanceof Error ? error.message : "تعذر حفظ الموظفين"); }
   };
-  const backup = (): PayrollRegister => ({ version: 2, roster, months: { ...months, [data.month]: data }, lastMonth: data.month, ...(departmentCatalog.length ? { departments: departmentCatalog } : {}), ...(ledgerAdvances.length ? { advances: ledgerAdvances } : {}), ...(ledgerPayments.length ? { advancePayments: ledgerPayments } : {}) });
+  const backup = (): PayrollRegister => ({ version: 2, ...(costPolicies.length ? {costPolicies} : {}), roster, months: { ...months, [data.month]: data }, lastMonth: data.month, ...(departmentCatalog.length ? { departments: departmentCatalog } : {}), ...(ledgerAdvances.length ? { advances: ledgerAdvances } : {}), ...(ledgerPayments.length ? { advancePayments: ledgerPayments } : {}) });
   const uploadRef = useRef<HTMLInputElement>(null);
   const nationalityUploadRef = useRef<HTMLInputElement>(null);
   const result = useMemo(() => calculatePayroll(data), [data]);
@@ -306,14 +309,15 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         
         if (!roster.length) setRoster(mergeRoster([], employees));
         setData(previous => ({ ...previous, employees, residencyPolicy: "nationality-monthly", allocations: [], residencyExpenses: [], rosterSources: [], rosterReview: [] }));
-        setNotice(`استوردت ${employees.length} موظفًا. راجع الجنسيات والمبالغ ومراكز التكلفة. تُحسب الإقامة ورخص العمل وفق سياسة 862.50 لغير السعودي و0 للسعودي. لم تُستورد الهوية أو الآيبان أو قيمة الإقامة المحسوبة من الملف كدفعة إضافية.`);
+        setNotice(`استوردت ${employees.length} موظفًا. راجع الجنسيات والمبالغ ومراكز التكلفة. تُحسب الإقامة ورخص العمل وفق تكلفة الشهر ${display(monthlyResidencyCost(data) ?? 862.5)} لغير السعودي و0 للسعودي. لم تُستورد الهوية أو الآيبان أو قيمة الإقامة المحسوبة من الملف كدفعة إضافية.`);
       } else if (file.name.toLowerCase().endsWith(".json")) {
         if (file.size > 15_000_000) throw new Error("الملف كبير جدًا");
         const text = await file.text();
         const saved: unknown = JSON.parse(text);
         if (saved && typeof saved === "object" && "version" in saved && saved.version === 2) {
           const register = parseRegister(text);
-          setRoster(register.roster); setMonths(register.months); setDepartmentCatalog(register.departments ?? []); setLedgerAdvances(register.advances ?? []); setLedgerPayments(register.advancePayments ?? []); setData(register.months[register.lastMonth]!); 
+          assertCostPolicyHistory(backup(),register);
+          setCostPolicies(register.costPolicies ?? []); setRoster(register.roster); setMonths(register.months); setDepartmentCatalog(register.departments ?? []); setLedgerAdvances(register.advances ?? []); setLedgerPayments(register.advancePayments ?? []); setData(register.months[register.lastMonth]!); 
           setNotice("استعيد سجل الموظفين والمسيرات الشهرية."); return;
         }
         if (!saved || typeof saved !== "object" || !("version" in saved) || saved.version !== 1 || !("data" in saved) ||
@@ -323,6 +327,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
           throw new Error("نسخة الاحتياط لا تطابق تنسيق المسير");
         if (data.advanceDeductions?.length) throw new Error("ألغِ ربط أقساط الشهر قبل استبدال بيانات الشهر بنسخة قديمة.");
         const imported = saved.data as State;
+        if (imported.costPolicy) throw new Error("لاستيراد شهر بسياسة مؤرخة استخدم نسخة السجل الكاملة للإصدار 2 للحفاظ على تاريخ السياسات.");
         if (imported.advanceDeductions !== undefined) throw new Error("استخدم نسخة سجل كاملة بصيغة JSON للإصدار 2 لاستيراد روابط أقساط السلف.");
         const hasStringFields = (value: unknown, keys: string[]) => Boolean(value && typeof value === "object" && !Array.isArray(value) &&
           keys.every(key => typeof (value as Record<string, unknown>)[key] === "string" && String((value as Record<string, unknown>)[key]).length < 500));
@@ -332,8 +337,10 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
           !imported.residencyExpenses.every(value => hasStringFields(value, Object.keys(blankExpense()))) ||
           !imported.allocations.every(value => hasStringFields(value, Object.keys(blankAllocation()))))
           throw new Error("حقول نسخة الاحتياط غير صالحة");
-        parseRegister(JSON.stringify({ ...backup(), months: { ...months, [imported.month]: imported }, lastMonth: imported.month }));
-        setData(imported); 
+        const restoredMonths={...months,[data.month]:data,[imported.month]:imported};
+        const restored=parseRegister(JSON.stringify({ ...backup(), months: restoredMonths, lastMonth: imported.month }));
+        assertCostPolicyHistory(backup(),restored);
+        setMonths(restoredMonths);setData(imported); 
         if (!roster.length) setRoster(mergeRoster([], imported.employees));
         setNotice("تم استيراد نسخة العمل. راجع التنبيهات قبل تصدير التقارير.");
       } else throw new Error("اختر ملف FIN-PY-01.xlsx أو نسخة JSON من هذا القسم");
@@ -403,19 +410,22 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         <label>شهر المسير<input aria-label="شهر المسير" type="month" value={data.month} onChange={event => switchMonth(event.target.value)} /></label>
         <label>أيام احتساب الغياب<input aria-label="أيام احتساب الغياب" disabled={periodClosed} type="number" min="1" max="31" value={data.daysInPeriod}
           onChange={event => setData(previous => ({ ...previous, daysInPeriod: event.target.value }))} /></label>
+        {data.costPolicy && policyNumber(data.daysInPeriod)!==policyNumber(data.costPolicy.daysInPeriod) && <label>سبب استثناء أيام الاحتساب<input aria-label="سبب استثناء أيام الاحتساب" disabled={periodClosed} maxLength={200} value={data.policyOverrideReason ?? ""} onChange={event=>setData(previous=>({...previous,policyOverrideReason:event.target.value}))}/></label>}
+
         <input ref={uploadRef} className="sr-only" type="file" accept=".xlsx,.json" disabled={periodClosed} aria-label="استيراد مسير أو نسخة احتياط" onChange={event => void importFile(event.target.files?.[0])} />
         <button type="button" disabled={periodClosed} onClick={() => uploadRef.current?.click()}>استيراد Excel / JSON</button>
         <button type="button" onClick={() => download(`FIN-PY-01-backup-${data.month}.json`, "application/json;charset=utf-8",
           JSON.stringify(backup(), null, 2))}>حفظ نسخة السجل والمسيرات JSON</button>
       </div>
       <div className="payroll-toolbar payroll-report-controls no-print" aria-label="طباعة التقرير الرسمي">
-        <label>محتوى التقرير<select aria-label="محتوى التقرير الرسمي" value={reportScope} onChange={event => {setReportScope(event.target.value as PayrollReportScope);setReportReady(false);}}>
+        <label>محتوى التقرير<select aria-label="محتوى التقرير الرسمي" value={reportScope} onChange={event => {const next=event.target.value as PayrollReportScope;if(next!==reportScope){setReportScope(next);setReportReady(false);}}}>
           <option value="payroll">المسير والاستحقاقات والتأمينات</option><option value="costs">تكلفة الموظفين</option><option value="summary">ملخص الإدارات والمشاريع</option><option value="all">التقرير الكامل</option>
         </select></label>
         <button type="button" disabled={!valid || !reportReady} onClick={() => setReportPreview(previous=>!previous)}>{reportPreview ? "إخفاء المعاينة الرسمية" : "معاينة أوراق الشركة"}</button>
         <button type="button" disabled={!valid || !reportReady} onClick={() => window.print()}>طباعة التقرير الرسمي / PDF</button>
         <span>ورق A4 أفقي — الترويسة والتذييل الرسميان في كل صفحة. الطباعة تشمل كامل المسير، مع فصل الاستحقاقات والخصومات والتكاليف لسهولة القراءة.</span>
       </div>
+      {data.costPolicy && <p className="payroll-info no-print" aria-label="نسخة سياسة الشهر">نسخة سياسة الشهر: <bdi dir="ltr">{data.costPolicy.effectiveMonth}</bdi> · الأيام المرجعية: {data.costPolicy.daysInPeriod} · سبب السياسة: {data.costPolicy.reason}{data.policyChangeReason && ` · سبب التطبيق: ${data.policyChangeReason}`}</p>}
       <p className="payroll-info no-print">قائمة الموظفين والمسيرات محفوظة في قاعدة بيانات النظام للحسابات المخوّلة. يبدأ الشهر الجديد بالنشطين وقيمهم الافتراضية مع تصفير البنود المتغيرة. تابع حالة الحفظ أدناه قبل إغلاق الصفحة. بيانات الموظفين الأولية مصدرها 31 أغسطس 2026 وتحتاج مراجعة التغيرات اللاحقة.</p>
       <div className="payroll-toolbar no-print"><Link to="/advances" className="payroll-advances-link" onClick={event => {
         event.preventDefault();
@@ -439,12 +449,13 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
       {notice && <p className="payroll-notice no-print" role="status">{notice}</p>}
       <PayrollGovernancePanel cloud={cloud} month={data.month} canClose={valid && !draftEmployee} transition={transitionPeriod} />
       <nav className="payroll-tabs no-print" aria-label="أقسام مسير الرواتب">
-        {([['employees', 'سجل الموظفين'], ['payroll', 'المسير'], ['residency', 'الإقامات'], ['allocation', 'التوزيع'], ['summary', 'الملخصات']] as const).map(([id, label]) =>
+        {([['employees', 'سجل الموظفين'], ['payroll', 'المسير'], ['residency', 'الإقامات'], ['allocation', 'التوزيع'], ['summary', 'الملخصات'], ['policy', 'السياسات']] as const).map(([id, label]) =>
           <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>{label}</button>)}
       </nav>
+      {tab === "policy" && <PayrollPolicyEditor key={data.month} policies={costPolicies} month={data} closed={periodClosed} editing={!!draftEmployee} save={setCostPolicies} apply={updated => {setData(updated);setNotice("طُبقت نسخة السياسة على الشهر المعروض بسبب موثق. راجع الإجماليات وحالة الحفظ.");}} />}
       <fieldset disabled={periodClosed} className="payroll-edit-controls"><section className="payroll-residency-policy no-print" aria-label="سياسة الإقامة ورخص العمل">
         <div><h2>الإقامة ورخص العمل حسب الجنسية</h2>
-          <p>سعودي: 0.00 · غير سعودي: {display(monthlyNonSaudiResidencyCost)} ريال شهريًا إجمالًا للبندين، وفق السياسة التي حددتها. لا يُخفض هذا المبلغ بسبب أيام الغياب.</p>
+          <p>سعودي: 0.00 · غير سعودي: {display(monthlyResidencyCost(data) ?? 862.5)} ريال شهريًا إجمالًا للبندين، وفق السياسة التي حددتها. لا يُخفض هذا المبلغ بسبب أيام الغياب.</p>
           <p>{data.residencyPolicy === "nationality-monthly" ? "السياسة مفعّلة لهذا الشهر. مصروفات السداد الموثقة لا تُضاف مرة ثانية فوق الرسم الشهري." :
             "هذا الشهر محفوظ بطريقة توزيع المصروفات الموثقة السابقة؛ تفعيل السياسة يغيّر حساب هذا الشهر فقط."}</p>
           {data.employees.some(employee => !["saudi", "non-saudi"].includes(employee.nationality ?? "")) &&
@@ -456,7 +467,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
           <button type="button" onClick={() => nationalityUploadRef.current?.click()}>استيراد الجنسيات فقط وتطبيق السياسة</button>
           {data.residencyPolicy !== "nationality-monthly" && <button type="button" onClick={() => {
             setData(previous => ({ ...previous, residencyPolicy: "nationality-monthly" }));
-            setNotice("فُعّلت سياسة 862.50 لغير السعودي و0 للسعودي في الشهر المعروض. حدد الجنسيات الناقصة قبل التصدير.");
+            setNotice(`فُعّلت سياسة ${display(monthlyResidencyCost(data) ?? 862.5)} لغير السعودي و0 للسعودي في الشهر المعروض. حدد الجنسيات الناقصة قبل التصدير.`);
           }}>تطبيق السياسة على هذا الشهر</button>}
         </div>
       </section></fieldset>
@@ -555,7 +566,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         </div>
       </section></fieldset>}
       {tab === "residency" && <fieldset className="payroll-edit-controls" disabled={periodClosed}><section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>الإقامات ورخص العمل ومراجع السداد</h2>
-        <p>عند تفعيل السياسة تُحمّل 862.50 ريال شهريًا لغير السعودي و0 للسعودي. يمكنك الاحتفاظ بمراجع السداد الفعلي وفترة تغطيتها للمراجعة.</p></div>
+        <p>عند تفعيل السياسة تُحمّل {display(monthlyResidencyCost(data) ?? 862.5)} ريال شهريًا لغير السعودي و0 للسعودي. يمكنك الاحتفاظ بمراجع السداد الفعلي وفترة تغطيتها للمراجعة.</p></div>
         <button type="button" onClick={() => setData(previous => ({ ...previous, residencyExpenses: [...previous.residencyExpenses, blankExpense()] }))}>+ إضافة مصروف</button></div>
         <p className="payroll-info">عند تفعيل السياسة لا تُجمع حصة المستند مع الرسم الشهري، منعًا لتكرار التكلفة. الأشهر السابقة التي لم تُفعّل لها السياسة تحتفظ بطريقة توزيع المصروف على فترة التغطية.</p>
         {data.residencyExpenses.map((expense, index) => <div className="payroll-item payroll-cost-residency" key={index}><div className="payroll-fields">
@@ -601,7 +612,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         <p className="payroll-info">مخصصا نهاية الخدمة والإجازة مدخلات شهرية تحتاج مراجعة الموارد البشرية والمالية؛ لا يحسب هذا القسم استحقاق التسوية النهائي. التأمينات تُحسب تلقائيًا عند ضبط الأجر الخاضع والنسب لكل موظف، مع إبقاء المبالغ اليدوية السابقة.</p>
       </section>}
     </main>
-    {valid && <PayrollPrintReport sections={reportSections} month={data.month} days={data.daysInPeriod} closed={periodClosed} preview={reportPreview} onReady={setReportReady} />}
+    {valid && <PayrollPrintReport sections={reportSections} month={data.month} days={data.daysInPeriod} closed={periodClosed} policyNote={`سياسة التكلفة: ${data.costPolicy?.effectiveMonth ?? "الطريقة الأساسية السابقة"}${data.costPolicy ? " · أيام السياسة: "+data.costPolicy.daysInPeriod : ""} · ${data.residencyPolicy === "nationality-monthly" ? `إقامة ورخص غير السعودي: ${display(monthlyResidencyCost(data) ?? 862.5)} · السعودي: 0` : "الإقامة: توزيع المستندات الموثقة حسب فترة التغطية"}${data.policyOverrideReason ? " · استثناء الأيام: "+data.policyOverrideReason : ""}${data.policyChangeReason ? " · سبب تطبيق السياسة: "+data.policyChangeReason : ""}`} preview={reportPreview} onReady={setReportReady} />}
     {!valid && <p className="payroll-print-invalid">التقرير غير جاهز للطباعة. احفظ بند الموظف المفتوح وعالج التنبيهات ومراجعات الشهر أولًا.</p>}
   </div>;
 }
