@@ -25,6 +25,9 @@ BEGIN
  FOR old_point IN SELECT value FROM jsonb_array_elements(coalesce(previous->'costPolicies','[]')) LOOP
   IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(coalesce(p_state->'costPolicies','[]')) p WHERE p->>'effectiveMonth'=old_point->>'effectiveMonth') THEN RAISE EXCEPTION 'payroll_cost_policy_history'; END IF;
  END LOOP;
+ FOR mo IN SELECT * FROM jsonb_each(coalesce(previous->'months','{}')) LOOP
+  IF mo.value ? 'costPolicy' AND NOT(p_state->'months' ? mo.key) THEN RAISE EXCEPTION 'payroll_cost_policy_history'; END IF;
+ END LOOP;
  FOR mo IN SELECT * FROM jsonb_each(p_state->'months') LOOP
   old_month:=previous->'months'->mo.key;
   IF mo.value ? 'costPolicy' THEN

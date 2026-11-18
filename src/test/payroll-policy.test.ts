@@ -1,5 +1,5 @@
 import { describe,expect,it } from "vitest";
-import { applyCostPolicy,isCostPolicy,scheduleCostPolicy,selectedCostPolicy,validateCostPolicies } from "@/lib/payroll-policy";
+import { applyCostPolicy,assertCostPolicyHistory,isCostPolicy,scheduleCostPolicy,selectedCostPolicy,validateCostPolicies } from "@/lib/payroll-policy";
 import { calculatePayroll,type PayrollInput } from "@/lib/payroll-costs";
 import { parseRegister,prepareMonth,type PayrollMonth,type PayrollRegister } from "@/lib/payroll-register";
 const employee:PayrollInput={id:"E1",name:"موظف تجريبي",jobTitle:"",department:"D",project:"P",nationality:"non-saudi",basic:"3000",housing:"1000",transport:"0",otherAllowance:"0",overtime:"0",absenceDays:"2",advances:"0",penalties:"0",otherDeduction:"0",employeeInsurance:"0",employerInsurance:"0",eosAccrual:"0",leaveAccrual:"0",medical:"0",airfare:"0"};
@@ -38,6 +38,13 @@ describe("dated payroll cost policies",()=>{
     for(const patch of [{effectiveMonth:"2027-13"},{reason:"x"},{daysInPeriod:"0"},{daysInPeriod:"1.5"},{nonSaudiResidencyCost:"900.001"},{nonSaudiResidencyCost:"-1"}])expect(isCostPolicy({...policy,...patch})).toBe(false);
     expect(()=>validateCostPolicies({...register,costPolicies:[policy,policy]})).toThrow();
     expect(()=>parseRegister(JSON.stringify({...register,months:{[month.month]:{...month,costPolicy:{...policy,effectiveMonth:"2027-08"}}}}))).toThrow();
+  });
+  it("rejects imports that remove policy history, a month snapshot or the entire month",()=>{
+    const prior={...register,costPolicies:[policy],months:{[month.month]:applyCostPolicy(month,policy,"تطبيق موثق")}};
+    expect(()=>assertCostPolicyHistory(prior,{...prior,costPolicies:[]})).toThrow();
+    expect(()=>assertCostPolicyHistory(prior,{...prior,months:{[month.month]:month}})).toThrow();
+    expect(()=>assertCostPolicyHistory(prior,{...prior,months:{}})).toThrow();
+    expect(()=>assertCostPolicyHistory(prior,JSON.parse(JSON.stringify(prior)))).not.toThrow();
   });
   it("round-trips saved policy snapshots and reasons without losing employee revisions or ledgers",()=>{
     const value={...register,costPolicies:[policy],months:{[month.month]:applyCostPolicy(month,policy,"سبب التطبيق")}};

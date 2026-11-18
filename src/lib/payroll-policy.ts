@@ -43,3 +43,10 @@ export function validateCostPolicies(register:PayrollRegister) {
   if(register.costPolicies!==undefined && (!Array.isArray(register.costPolicies) || register.costPolicies.length>240 || !register.costPolicies.every(isCostPolicy) || new Set(register.costPolicies.map(row=>row.effectiveMonth)).size!==register.costPolicies.length)) throw new Error("سجل سياسات التكلفة المؤرخة غير صالح أو يحتوي شهرًا مكررًا");
   if(Object.values(register.months).some(month=>!policyMonthValid(month))) throw new Error("راجع مصدر سياسة الشهر وأسباب تغييرها");
 }
+
+/** Compare imports against the current register before replacing any local state. */
+export function assertCostPolicyHistory(previous:PayrollRegister,next:PayrollRegister) {
+  if ((previous.costPolicies??[]).some(point=>!(next.costPolicies??[]).some(row=>row.effectiveMonth===point.effectiveMonth)) ||
+    Object.entries(previous.months).some(([key,month])=>month.costPolicy && !next.months[key]?.costPolicy))
+    throw new Error("لا تحذف تاريخ السياسات أو نسخة سياسة شهر محفوظ باستيراد نسخة قديمة؛ استخدم تطبيق السياسة بسبب ومعاينة.");
+}

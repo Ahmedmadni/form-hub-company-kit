@@ -15,6 +15,7 @@ SELECT pg_temp.assert_true((public.get_payroll_governance()->'events'->0->'secti
 SELECT pg_temp.expect_error($cmd$SELECT public.save_payroll_register(state-'costPolicies',version) FROM public.payroll_store$cmd$,'payroll_cost_policy_history');
 SELECT pg_temp.expect_error($cmd$SELECT public.save_payroll_register(jsonb_set(state,'{costPolicies}',(state->'costPolicies')||(state->'costPolicies')),version) FROM public.payroll_store$cmd$,'payroll_invalid_cost_policy');
 SELECT public.save_payroll_register(jsonb_set(state,'{months,2027-07}',((state->'months'->'2027-06')-'policyChangeReason'-'policyOverrideReason')||jsonb_build_object('month','2027-07','daysInPeriod','26','costPolicy',state->'costPolicies'->0)),version) FROM public.payroll_store;
+SELECT pg_temp.expect_error($cmd$SELECT public.save_payroll_register(state#-'{months,2027-07}',version) FROM public.payroll_store$cmd$,'payroll_cost_policy_history');
 SELECT public.save_payroll_register(jsonb_set(jsonb_set(state,'{costPolicies,0,daysInPeriod}','"30"'),'{costPolicies,0,nonSaudiResidencyCost}','"1000.00"'),version) FROM public.payroll_store;
 SELECT pg_temp.assert_true((SELECT state->'months'->'2027-07'->'costPolicy'->>'nonSaudiResidencyCost'='900.00' AND state->'months'->'2027-07'->>'daysInPeriod'='26' FROM public.payroll_store),'existing month keeps its frozen policy after correction');
 SELECT pg_temp.expect_error($cmd$SELECT public.save_payroll_register(jsonb_set(state,'{months,2027-07,costPolicy}',state->'costPolicies'->0),version) FROM public.payroll_store$cmd$,'payroll_cost_policy_reason');

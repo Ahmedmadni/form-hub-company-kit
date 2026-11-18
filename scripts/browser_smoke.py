@@ -765,6 +765,9 @@ def main() -> None:
         mobile.get_by_role("button",name="معاينة أثر السياسة على المسير",exact=True).click()
         assert mobile.locator('[data-policy-total="cost"] td').last.inner_text()=="156.41"
         assert mobile.locator('[data-policy-total="net"] td').last.inner_text()=="56.41"
+        mobile.screenshot(path=str(OUT / "mobile_cost_policy_preview.png"),full_page=True)
+        assert mobile.locator(".payroll-policy-actions").evaluate("el=>el.getBoundingClientRect().top>=document.querySelector('.payroll-policy-preview-table').getBoundingClientRect().bottom")
+        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
         mobile.get_by_role("button",name="إلغاء المعاينة",exact=True).click()
         expect(mobile.get_by_label("أيام احتساب الغياب",exact=True)).to_have_value("26")
         mobile.get_by_role("button",name="معاينة أثر السياسة على المسير",exact=True).click()
@@ -774,6 +777,11 @@ def main() -> None:
         row=mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"]')
         assert row.locator('[data-payroll-key="residency"]').inner_text()=="1,000.00"
         assert row.locator('[data-payroll-key="net"]').inner_text()=="4,645.83"
+        blocked_policy_import={**original_policy_month,"month":"2027-07"}
+        mobile.get_by_label("استيراد مسير أو نسخة احتياط",exact=True).set_input_files({"name":"old-policy-month.json","mimeType":"application/json","buffer":json.dumps({"version":1,"data":blocked_policy_import},ensure_ascii=False).encode()})
+        mobile.get_by_text("لا تحذف تاريخ السياسات أو نسخة سياسة شهر محفوظ باستيراد نسخة قديمة؛ استخدم تطبيق السياسة بسبب ومعاينة.",exact=True).wait_for()
+        expect(mobile.get_by_label("أيام احتساب الغياب",exact=True)).to_have_value("30")
+        assert mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"] [data-payroll-key="residency"]').inner_text()=="1,000.00"
         mobile.get_by_label("أيام احتساب الغياب",exact=True).fill("26")
         assert not mobile.get_by_role("button",name="طباعة التقرير الرسمي / PDF",exact=True).is_enabled()
         mobile.get_by_label("سبب استثناء أيام الاحتساب",exact=True).fill("اعتماد أساس ستة وعشرين يومًا لهذا الشهر")

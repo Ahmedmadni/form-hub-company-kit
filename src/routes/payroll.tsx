@@ -1,5 +1,5 @@
 import { PayrollPolicyEditor } from "@/components/PayrollPolicyEditor";
-import { monthlyResidencyCost, policyNumber, type PayrollCostPolicy } from "@/lib/payroll-policy";
+import { assertCostPolicyHistory, monthlyResidencyCost, policyNumber, type PayrollCostPolicy } from "@/lib/payroll-policy";
 import { PayrollInsuranceEditor } from "@/components/PayrollInsuranceEditor";
 import { validInsuranceEmployee } from "@/lib/payroll-insurance";
 import { PayrollPrintReport } from "@/components/PayrollPrintReport";
@@ -316,6 +316,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         const saved: unknown = JSON.parse(text);
         if (saved && typeof saved === "object" && "version" in saved && saved.version === 2) {
           const register = parseRegister(text);
+          assertCostPolicyHistory(backup(),register);
           setCostPolicies(register.costPolicies ?? []); setRoster(register.roster); setMonths(register.months); setDepartmentCatalog(register.departments ?? []); setLedgerAdvances(register.advances ?? []); setLedgerPayments(register.advancePayments ?? []); setData(register.months[register.lastMonth]!); 
           setNotice("استعيد سجل الموظفين والمسيرات الشهرية."); return;
         }
@@ -336,8 +337,10 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
           !imported.residencyExpenses.every(value => hasStringFields(value, Object.keys(blankExpense()))) ||
           !imported.allocations.every(value => hasStringFields(value, Object.keys(blankAllocation()))))
           throw new Error("حقول نسخة الاحتياط غير صالحة");
-        parseRegister(JSON.stringify({ ...backup(), months: { ...months, [imported.month]: imported }, lastMonth: imported.month }));
-        setData(imported); 
+        const restoredMonths={...months,[data.month]:data,[imported.month]:imported};
+        const restored=parseRegister(JSON.stringify({ ...backup(), months: restoredMonths, lastMonth: imported.month }));
+        assertCostPolicyHistory(backup(),restored);
+        setMonths(restoredMonths);setData(imported); 
         if (!roster.length) setRoster(mergeRoster([], imported.employees));
         setNotice("تم استيراد نسخة العمل. راجع التنبيهات قبل تصدير التقارير.");
       } else throw new Error("اختر ملف FIN-PY-01.xlsx أو نسخة JSON من هذا القسم");

@@ -23,12 +23,12 @@ export function PayrollPolicyEditor({policies,month,closed,editing,save,apply}:{
       <label>سبب تطبيق السياسة على المسير<input aria-label="سبب تطبيق السياسة على المسير" value={reason} maxLength={200} onChange={event=>{setReason(event.target.value);setProposal(null);}} /></label>
       <button type="button" disabled={!selected} onClick={()=>{try{setProposal({source:month,policies,next:applyCostPolicy(month,selected!,reason)});setMessage("");}catch(error){setMessage(error instanceof Error ? error.message : "راجع السبب");}}}>معاينة أثر السياسة على المسير</button>
       {!selected && <p>لا توجد سياسة مؤرخة سارية لهذا الشهر. الطريقة الأساسية السابقة محفوظة.</p>}
-      {preview && after && <div className="payroll-policy-preview" aria-label="معاينة أثر سياسة التكلفة"><table><thead><tr><th>البند</th><th>قبل</th><th>بعد</th><th>الفرق</th></tr></thead><tbody>
+      {preview && after && <div className="payroll-policy-preview" aria-label="معاينة أثر سياسة التكلفة"><div className="payroll-policy-preview-table"><table><thead><tr><th>البند</th><th>قبل</th><th>بعد</th><th>الفرق</th></tr></thead><tbody>
         {([['absence','خصم الغياب'],['net','صافي الرواتب'],['cost','تكلفة الشركة']] as const).map(([key,label])=><tr key={key} data-policy-total={key}><th>{label}</th><td>{display(before[key])}</td><td>{display(after[key])}</td><td>{display(Math.round((after[key]-before[key])*100)/100)}</td></tr>)}
-      </tbody></table><p>أيام الاحتساب: {month.daysInPeriod} ← {preview.daysInPeriod} · إقامة ورخص غير السعودي: {display(monthlyResidencyCost(month)??0)} ← {preview.costPolicy?.nonSaudiResidencyCost}</p>
+      </tbody></table></div><p>أيام الاحتساب: {month.daysInPeriod} ← {preview.daysInPeriod} · إقامة ورخص غير السعودي: {display(monthlyResidencyCost(month)??0)} ← {preview.costPolicy?.nonSaudiResidencyCost}</p>
       {after.issues.length>0 && <p role="alert">التطبيق غير متاح حتى معالجة التنبيهات: {after.issues.map(issue=>issue.message).join("؛ ")}</p>}
-      <button type="button" disabled={after.issues.length>0} onClick={()=>{apply(preview);setProposal(null);setReason("");setMessage("طُبقت السياسة على هذا الشهر فقط. راجع حالة الحفظ قبل الطباعة أو الإقفال.");}}>تأكيد تطبيق السياسة على هذا الشهر</button>
-      <button type="button" onClick={()=>setProposal(null)}>إلغاء المعاينة</button></div>}
+      <div className="payroll-policy-actions"><button type="button" disabled={after.issues.length>0} onClick={()=>{apply(preview);setProposal(null);setReason("");setMessage("طُبقت السياسة على هذا الشهر فقط. راجع حالة الحفظ قبل الطباعة أو الإقفال.");}}>تأكيد تطبيق السياسة على هذا الشهر</button>
+      <button type="button" onClick={()=>setProposal(null)}>إلغاء المعاينة</button></div></div>}
     </fieldset>
   </section>;
 }
