@@ -777,9 +777,10 @@ def main() -> None:
         row=mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"]')
         assert row.locator('[data-payroll-key="residency"]').inner_text()=="1,000.00"
         assert row.locator('[data-payroll-key="net"]').inner_text()=="4,645.83"
-        blocked_policy_import={**original_policy_month,"month":"2027-07"}
+        blocked_policy_import=json.loads(json.dumps(cloud_record["state"]["months"]["2027-07"]))
+        for key in ["costPolicy","policyChangeReason","policyOverrideReason","advanceDeductions"]:blocked_policy_import.pop(key,None)
         mobile.get_by_label("استيراد مسير أو نسخة احتياط",exact=True).set_input_files({"name":"old-policy-month.json","mimeType":"application/json","buffer":json.dumps({"version":1,"data":blocked_policy_import},ensure_ascii=False).encode()})
-        mobile.get_by_text("لا تحذف تاريخ السياسات أو نسخة سياسة شهر محفوظ باستيراد نسخة قديمة؛ استخدم تطبيق السياسة بسبب ومعاينة.",exact=True).wait_for()
+        expect(mobile.locator(".payroll-notice")).to_have_text("لا تحذف تاريخ السياسات أو نسخة سياسة شهر محفوظ باستيراد نسخة قديمة؛ استخدم تطبيق السياسة بسبب ومعاينة.")
         expect(mobile.get_by_label("أيام احتساب الغياب",exact=True)).to_have_value("30")
         assert mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"] [data-payroll-key="residency"]').inner_text()=="1,000.00"
         mobile.get_by_label("أيام احتساب الغياب",exact=True).fill("26")
