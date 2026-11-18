@@ -117,6 +117,7 @@ export async function payrollRequest(path: string, body?: unknown): Promise<unkn
       payroll_invalid_advance: "راجع سجل السلف والسداد والأقساط؛ رفض الخادم بيانات الربط أو المبالغ.",
       payroll_invalid_state: "رفض الخادم بنية بيانات المسير. راجع الملف المستورد.",
       payroll_requires_complete: "أكمل مراجعة المسير قبل الإقفال: الموظفون والمبالغ والغياب والجنسيات ونسب التوزيع ومراجع الإقامة.",
+      payroll_center_reconciliation: "إجمالي الموظفين لا يطابق تكلفة مراكز التوزيع إلى هللتين أو يتجاوز الدقة الآمنة. راجع بنود التكاليف والتقريب في تبويب المراجعة قبل الإقفال.",
       payroll_reason_required: "أدخل سببًا من 3 إلى 200 حرف دون أسطر جديدة.",
       payroll_period_state_changed: "تغيرت حالة الشهر؛ أعد تحميل بيانات الإقفال.",
       payroll_snapshot_missing: "نسخة الإقفال المطلوبة غير متاحة.",
