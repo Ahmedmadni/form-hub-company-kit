@@ -425,7 +425,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         <button type="button" disabled={!valid || !reportReady} onClick={() => window.print()}>طباعة التقرير الرسمي / PDF</button>
         <span>ورق A4 أفقي — الترويسة والتذييل الرسميان في كل صفحة. الطباعة تشمل كامل المسير، مع فصل الاستحقاقات والخصومات والتكاليف لسهولة القراءة.</span>
       </div>
-      {data.costPolicy && <p className="payroll-info no-print" aria-label="نسخة سياسة الشهر">نسخة سياسة الشهر: {data.costPolicy.effectiveMonth} · الأيام المرجعية: {data.costPolicy.daysInPeriod} · سبب السياسة: {data.costPolicy.reason}{data.policyChangeReason && ` · سبب التطبيق: ${data.policyChangeReason}`}</p>}
+      {data.costPolicy && <p className="payroll-info no-print" aria-label="نسخة سياسة الشهر">نسخة سياسة الشهر: <bdi dir="ltr">{data.costPolicy.effectiveMonth}</bdi> · الأيام المرجعية: {data.costPolicy.daysInPeriod} · سبب السياسة: {data.costPolicy.reason}{data.policyChangeReason && ` · سبب التطبيق: ${data.policyChangeReason}`}</p>}
       <p className="payroll-info no-print">قائمة الموظفين والمسيرات محفوظة في قاعدة بيانات النظام للحسابات المخوّلة. يبدأ الشهر الجديد بالنشطين وقيمهم الافتراضية مع تصفير البنود المتغيرة. تابع حالة الحفظ أدناه قبل إغلاق الصفحة. بيانات الموظفين الأولية مصدرها 31 أغسطس 2026 وتحتاج مراجعة التغيرات اللاحقة.</p>
       <div className="payroll-toolbar no-print"><Link to="/advances" className="payroll-advances-link" onClick={event => {
         event.preventDefault();

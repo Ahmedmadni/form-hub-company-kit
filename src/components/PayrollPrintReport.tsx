@@ -9,12 +9,14 @@ function Artwork({ footer = false }: { footer?: boolean }) {
   return <div className={`letterhead-artwork ${footer ? "letterhead-bottom" : "letterhead-top"}`} aria-hidden="true"><img src={(footer ? tyre : tyreLight).url} alt="" className="letterhead-tyre"
     onError={event => {event.currentTarget.style.display="none";event.currentTarget.parentElement?.classList.add("letterhead-artwork-fallback");}} /></div>;
 }
+// Isolate numeric policy dates from the surrounding Arabic text in screen and PDF.
+const policyText=(value:string)=><>{value.split(/(\d{4}-\d{2}(?:-\d{2})?)/).map((part,index)=>/^\d{4}-/.test(part) ? <bdi key={index} dir="ltr">{part}</bdi> : part)}</>;
 function Sheet({ section, indices, month, days, closed, policyNote, page, pages, last, measuring=false }: {
   section: PayrollReportSection; indices: number[]; month:string; days:string; closed:boolean; policyNote:string; page:number; pages:number; last:boolean; measuring?:boolean;
 }) {
   return <article className="payroll-report-sheet" data-report-section={section.id} data-measuring={measuring || undefined} dir="rtl">
     <header className="document-header"><Artwork /><Wordmark className="document-logo" /></header>
-    <div className="payroll-report-heading"><div><h2>{section.title}</h2><p>شهر المسير: <b dir="ltr">{month}</b> · أيام احتساب الغياب: {days} · {closed ? "مسير مقفل" : "مسودة — مسير مفتوح"}</p><p>{policyNote}</p></div><strong dir="ltr">FIN-PY-01</strong></div>
+    <div className="payroll-report-heading"><div><h2>{section.title}</h2><p>شهر المسير: <b dir="ltr">{month}</b> · أيام احتساب الغياب: {days} · {closed ? "مسير مقفل" : "مسودة — مسير مفتوح"}</p><p>{policyText(policyNote)}</p></div><strong dir="ltr">FIN-PY-01</strong></div>
     <div className="payroll-report-content"><table><thead><tr>{section.labels.map((label,index) => <th key={index}>{label}</th>)}</tr></thead><tbody>
       {indices.map(index => <tr key={index} data-report-row={index}>{section.rows[index]!.map((value,column) => <td key={column}>{money(value,section.decimals?.[column])}</td>)}</tr>)}
     </tbody>{last && <tfoot><tr>{section.totals.map((value,index) => <td key={index}>{money(value,section.decimals?.[index])}</td>)}</tr></tfoot>}</table></div>
