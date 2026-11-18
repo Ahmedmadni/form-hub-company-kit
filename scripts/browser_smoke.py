@@ -806,7 +806,7 @@ def main() -> None:
         mobile.get_by_label("محتوى التقرير الرسمي",exact=True).select_option("payroll")
         mobile.get_by_role("button",name="معاينة أوراق الشركة",exact=True).click(timeout=15000)
         heading=mobile.locator(".payroll-print-report .payroll-report-heading").first
-        assert "2027-05" in heading.inner_text() and "1,000.00" in heading.inner_text()
+        assert "2027-05" in heading.inner_text() and "1,000.00" in heading.inner_text() and "أيام السياسة: 30" in heading.inner_text()
         mobile.set_viewport_size({"width":1440,"height":1000})
         mobile.locator(".payroll-print-report .payroll-report-sheet").nth(1).screenshot(path=str(OUT / "official_cost_policy_deductions.png"))
         mobile.emulate_media(media="print")
