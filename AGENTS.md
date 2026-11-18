@@ -24,3 +24,5 @@
 - Project finance cross-document review uses explicitly imported, validated browser-only JSON references and session-only transfer audits; stable project/contract/item/unit identities gate transfer. Why: independent forms cannot infer shared accounting truth from local document numbers or descriptions.
 
 - Payroll cost policies are copied into newly created months; editing a scheduled point must not recalculate a saved month. Applying a policy to an existing open month requires an explicit financial preview and reason, and a deviation in policy days needs a reason before printing/closing. Why: policy history and monthly snapshots explain the source of costs without rewriting prior payroll.
+
+- Payroll comparison reads two existing monthly snapshots and matches only employee IDs. Never create a missing reference month, infer employment events from membership or mix added/removed full amounts with continuing-employee component deltas. Net/cost bridges and each period's cost-center totals must reconcile in integer halalas before export. Why: explain differences without fabricating a baseline or changing payroll history.

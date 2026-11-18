@@ -839,6 +839,104 @@ def main() -> None:
         print("PASS dated cost policies, frozen month sources, explicit financial preview, reasoned day overrides, reload and policy-aware PDF",flush=True)
 
 
+        # Read-only comparison fixtures preserve all earlier audit, policy and loan records.
+        mobile.get_by_label("شهر المسير",exact=True).fill("2027-03")
+        for _ in range(100):
+            if cloud_record["state"]["lastMonth"]=="2027-03" and "2027-08" in cloud_record["state"]["months"]:break
+            mobile.wait_for_timeout(100)
+        else:raise AssertionError("Existing policy months were not saved before comparison setup")
+        # Create the synthetic months through a complete register import, not inferred roster defaults.
+        comparison_register=json.loads(json.dumps(cloud_record["state"]))
+        def comparison_employee(**changes):
+            row={"id":"COMPARE-1","name":"موظف مقارنة","jobTitle":"فني","department":"D","project":"P","nationality":"non-saudi","basic":"3000","housing":"1000","transport":"0","otherAllowance":"0","overtime":"0","employeeInsurance":"0","employerInsurance":"0","absenceDays":"1","advances":"0","penalties":"0","otherDeduction":"0","medical":"0","airfare":"0","eosAccrual":"0","leaveAccrual":"0"}
+            row.update(changes);return row
+        old_staff=comparison_employee(id="COMPARE-OLD",name="صف سابق",basic="2000",housing="0",absenceDays="0",nationality="saudi",department="OLD")
+        new_staff=comparison_employee(id="COMPARE-NEW",name="صف حالي",basic="1000",housing="0",absenceDays="0",nationality="saudi",department="NEW")
+        changed_staff=comparison_employee(basic="3300",overtime="100",employeeInsurance="100",employerInsurance="80",absenceDays="2",advances="50",penalties="10",otherDeduction="5",medical="50",airfare="30",eosAccrual="20",leaveAccrual="10")
+        def comparison_month(period,people):return {"month":period,"daysInPeriod":"30","residencyPolicy":"nationality-monthly","employees":people,"allocations":[],"residencyExpenses":[]}
+        comparison_register["months"]["2028-01"]=comparison_month("2028-01",[comparison_employee(),old_staff])
+        comparison_register["months"]["2028-02"]=comparison_month("2028-02",[changed_staff,new_staff])
+        comparison_register["months"]["2028-02"]["advanceDeductions"]=[{"advanceId":"COMPARE-LOAN","employeeId":"COMPARE-1","amount":"100"}]
+        comparison_register["months"]["2028-04"]=comparison_month("2028-04",[comparison_employee()])
+        comparison_register["months"]["2028-05"]=comparison_month("2028-05",[])
+        comparison_register["roster"].extend({"active":True,"employee":row} for row in [comparison_employee(),old_staff,new_staff])
+        comparison_register.setdefault("advances",[]).append({"id":"COMPARE-LOAN","employeeId":"COMPARE-1","reference":"COMPARE-L1","issueDate":"2028-01-01","startMonth":"2028-02","amount":"100","installment":"100","status":"active","kind":"advance"})
+        comparison_register["lastMonth"]="2028-02"
+        mobile.get_by_label("استيراد مسير أو نسخة احتياط",exact=True).set_input_files({"name":"comparison-register.json","mimeType":"application/json","buffer":json.dumps(comparison_register,ensure_ascii=False).encode()})
+        mobile.get_by_text("استعيد سجل الموظفين والمسيرات الشهرية.",exact=True).wait_for()
+        for _ in range(100):
+            if cloud_record["state"]["lastMonth"]=="2028-02" and len(cloud_record["state"]["months"]["2028-02"]["employees"])==2:break
+            mobile.wait_for_timeout(100)
+        else:raise AssertionError("Comparison fixtures were not saved")
+        comparison_before=json.dumps(cloud_record["state"],sort_keys=True)
+        comparison_version=cloud_record["version"]
+        mobile.get_by_role("button",name="المقارنة",exact=True).click()
+        expect(mobile.get_by_label("شهر المقارنة",exact=True)).to_have_value("2028-01")
+        expect(mobile.locator(".payroll-comparison-people tbody tr")).to_have_count(3)
+        def comparison_number(text):return float(text.replace(",","").translate({0x061c:None,0x200e:None,0x200f:None,0x2212:"-"}))
+        assert comparison_number(mobile.locator('[data-comparison-total="net"] td').last.inner_text())==-1018.34
+        assert comparison_number(mobile.locator('[data-comparison-total="cost"] td').last.inner_text())==-563.34
+        assert comparison_number(mobile.locator('[data-comparison-bridge="manualAdvances"] td').first.inner_text())==-50
+        assert comparison_number(mobile.locator('[data-comparison-bridge="managedAdvances"] td').first.inner_text())==-100
+        mobile.get_by_label("بحث في المقارنة",exact=True).fill("COMPARE-1")
+        expect(mobile.locator(".payroll-comparison-people tbody tr")).to_have_count(1)
+        with mobile.expect_download() as comparison_download:
+            mobile.get_by_role("button",name="تصدير فروق الموظفين CSV",exact=True).click()
+        comparison_csv_path=OUT / "payroll_comparison_people.csv"
+        comparison_download.value.save_as(comparison_csv_path)
+        with comparison_csv_path.open(encoding="utf-8-sig",newline="") as handle:
+            comparison_rows=list(csv_reader.DictReader(handle))
+        assert len(comparison_rows)==3
+        assert round(sum(float(row["فرق الصافي"]) for row in comparison_rows),2)==-1018.34
+        assert round(sum(float(row["فرق التكلفة"]) for row in comparison_rows),2)==-563.34
+        mobile.get_by_role("button",name="تفصيل فروق COMPARE-1",exact=True).click()
+        assert mobile.locator(".payroll-comparison-details").is_visible()
+        mobile.get_by_role("button",name="إغلاق التفصيل",exact=True).click()
+        mobile.get_by_label("بحث في المقارنة",exact=True).fill("")
+        mobile.screenshot(path=str(OUT / "mobile_payroll_comparison.png"),full_page=True)
+        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
+        mobile.get_by_role("button",name="معاينة المقارنة على أوراق الشركة",exact=True).click()
+        expect(mobile.get_by_role("button",name="طباعة التقرير الرسمي / PDF",exact=True)).to_be_enabled(timeout=15000)
+        comparison_sheets=mobile.locator(".payroll-print-report .payroll-report-sheet")
+        assert comparison_sheets.count()>=4
+        assert mobile.locator('.payroll-print-report [data-report-section="comparison-employees"] tbody tr').count()==3
+        mobile.set_viewport_size({"width":1440,"height":1000})
+        mobile.locator('.payroll-print-report [data-report-section="comparison-bridge"]').first.screenshot(path=str(OUT / "official_payroll_comparison_bridge.png"))
+        mobile.emulate_media(media="print")
+        comparison_pdf=OUT / "official_comparison_synthetic.pdf"
+        mobile.pdf(path=str(comparison_pdf),prefer_css_page_size=True,print_background=True)
+        comparison_pages=PdfReader(str(comparison_pdf)).pages
+        assert len(comparison_pages)==comparison_sheets.count()
+        assert all("2028-02" in page.extract_text() and "2028-01" in page.extract_text() and "ALOSTOOL.COM.SA" in page.extract_text() for page in comparison_pages)
+        mobile.emulate_media(media="screen")
+        mobile.get_by_role("button",name="إخفاء المعاينة الرسمية",exact=True).click()
+        mobile.wait_for_timeout(700)
+        assert json.dumps(cloud_record["state"],sort_keys=True)==comparison_before
+        assert cloud_record["version"]==comparison_version
+        mobile.get_by_label("شهر المسير",exact=True).fill("2028-04")
+        expect(mobile.get_by_label("شهر المقارنة",exact=True)).to_have_value("2028-03")
+        expect(mobile.get_by_role("button",name="تصدير فروق الموظفين CSV",exact=True)).to_be_disabled()
+        assert mobile.get_by_text("لا يوجد مسير محفوظ للشهر المرجعي. اختر شهرًا موجودًا؛ لن تُفترض قيم صفرية لبيانات مفقودة.",exact=True).is_visible()
+        assert "2028-03" not in cloud_record["state"]["months"]
+        mobile.get_by_label("شهر المقارنة",exact=True).select_option("2028-01")
+        expect(mobile.get_by_role("button",name="تصدير فروق الموظفين CSV",exact=True)).to_be_enabled()
+        mobile.get_by_label("شهر المسير",exact=True).fill("2028-05")
+        expect(mobile.get_by_label("شهر المقارنة",exact=True)).to_have_value("2028-04")
+        expect(mobile.locator('.payroll-comparison-stats strong').nth(2)).to_have_text("1")
+        expect(mobile.get_by_role("button",name="تصدير فروق الموظفين CSV",exact=True)).to_be_enabled()
+        mobile.get_by_role("button",name="معاينة المقارنة على أوراق الشركة",exact=True).click()
+        expect(mobile.get_by_role("button",name="طباعة التقرير الرسمي / PDF",exact=True)).to_be_enabled(timeout=15000)
+        mobile.emulate_media(media="print")
+        empty_comparison_pdf=OUT / "official_comparison_empty_current_synthetic.pdf"
+        mobile.pdf(path=str(empty_comparison_pdf),prefer_css_page_size=True,print_background=True)
+        empty_comparison_pages=PdfReader(str(empty_comparison_pdf)).pages
+        assert len(empty_comparison_pages)==mobile.locator(".payroll-print-report .payroll-report-sheet").count()
+        assert all("2028-05" in page.extract_text() and "2028-04" in page.extract_text() for page in empty_comparison_pages)
+        mobile.emulate_media(media="screen")
+        mobile.set_viewport_size({"width":390,"height":844})
+        print("PASS read-only monthly comparison, exact membership/component bridges, unfiltered CSV/PDF, missing baseline and empty-current reports",flush=True)
+
+
         response = mobile.goto(BASE + "/workflows", wait_until="domcontentloaded", timeout=45000)
         assert response is not None and response.status < 400
         mobile.get_by_role("heading", name="ابدأ من النموذج المناسب").wait_for(timeout=20000)
