@@ -14,12 +14,12 @@ SET ROLE authenticated;
 SELECT public.save_payroll_register(jsonb_set(state,'{months,2027-04}',jsonb_set((state->'months'->'2027-01')-'advanceDeductions','{month}','"2027-04"')),version) FROM public.payroll_store;
 SELECT public.save_payroll_register(jsonb_set(jsonb_set(state,'{months,2027-04,employees,0,medical}','"0.005"'),'{months,2027-04,employees,0,employerInsurance}','"0.005"'),version) FROM public.payroll_store;
 SELECT pg_temp.expect_error($cmd$SELECT public.set_payroll_period_status('2027-04',true,'تجربة التسوية المباشرة',version) FROM public.payroll_store$cmd$,'payroll_center_reconciliation');
-SELECT pg_temp.assert_true((SELECT NOT EXISTS (SELECT 1 FROM public.get_payroll_governance()->'controls' c WHERE c->>'month'='2027-04' AND c->>'status'='closed')),'failed close did not create a snapshot');
+SELECT pg_temp.assert_true((SELECT NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.get_payroll_governance()->'controls') c WHERE c->>'month'='2027-04' AND c->>'status'='closed')),'failed close did not create a snapshot');
 -- 0.005 plus 0.004 rounds to the same 0.01 both ways. A 60/40 split must
 -- not create a false rejection; the residual belongs to the last center.
 SELECT public.save_payroll_register(jsonb_set(jsonb_set(state,'{months,2027-04,employees,0,employerInsurance}','"0.004"'),'{months,2027-04,allocations}','[{"employeeId":"E1","department":"D1","project":"P1","percent":"60"},{"employeeId":"E1","department":"D2","project":"P2","percent":"40"}]'),version) FROM public.payroll_store;
 SELECT public.set_payroll_period_status('2027-04',true,'تسوية التقريب والتوزيع',version)->>'version' FROM public.payroll_store;
-SELECT pg_temp.assert_true((SELECT EXISTS(SELECT 1 FROM public.get_payroll_governance()->'controls' c WHERE c->>'month'='2027-04' AND c->>'status'='closed')),'corrected split month closes successfully');
+SELECT pg_temp.assert_true((SELECT EXISTS(SELECT 1 FROM jsonb_array_elements(public.get_payroll_governance()->'controls') c WHERE c->>'month'='2027-04' AND c->>'status'='closed')),'corrected split month closes successfully');
 -- Documented residency crosses two months; the prior 0.54 share leaves 0.47
 -- for May. The remaining extras are rounded separately for each center.
 SELECT public.save_payroll_register(jsonb_set(state,'{months,2027-05}',jsonb_set(jsonb_set(jsonb_set((state->'months'->'2027-04')-'costPolicy'-'residencyPolicy'-'policyChangeReason'-'policyOverrideReason','{month}','"2027-05"'),'{residencyExpenses}','[{"employeeId":"E1","reference":"COVER-1","amount":"1.01","coverageStart":"2027-04-15","coverageEnd":"2027-05-14"}]'),'{employees,0,employerInsurance}','"0.005"')),version) FROM public.payroll_store;
