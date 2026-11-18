@@ -214,7 +214,17 @@ def main() -> None:
         mobile.get_by_label("التأمين الطبي لهذا الشهر", exact=True).fill("95")
         mobile.get_by_label("تذاكر الطيران لهذا الشهر", exact=True).fill("150")
         mobile.get_by_role("button", name="حفظ بند الموظف", exact=True).click()
-        mobile.get_by_role("button", name="حفظ موظفي المسير كقيم افتراضية").click()
+        mobile.get_by_role("button", name="إضافة موظفي المسير الجدد إلى السجل").click()
+        # Existing defaults require an explicit dated revision, rather than an overwrite.
+        mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
+        mobile.get_by_text("بيانات مؤرخة — TEST-01", exact=True).click()
+        mobile.get_by_label("سريان بيانات TEST-01", exact=True).fill("2027-01")
+        mobile.get_by_label("التأمين الطبي المؤرخ TEST-01", exact=True).fill("95")
+        mobile.get_by_label("تذاكر الطيران المؤرخ TEST-01", exact=True).fill("150")
+        mobile.get_by_label("سبب تغيير TEST-01", exact=True).fill("تحديث التكاليف للأشهر الجديدة")
+        mobile.get_by_label("حفظ بيانات مؤرخة TEST-01", exact=True).click()
+        mobile.get_by_text("حُفظ التغيير المؤرخ لإنشاء الأشهر الجديدة.", exact=False).wait_for()
+        mobile.get_by_role("button", name="المسير", exact=True).click()
         mobile.get_by_label("شهر المسير", exact=True).fill("2027-01")
         mobile.get_by_role("button", name="تعديل الموظف TEST-01", exact=True).click()
         assert mobile.get_by_label("التأمين الطبي لهذا الشهر", exact=True).input_value() == "95"
@@ -388,7 +398,11 @@ def main() -> None:
         mobile.get_by_role("button", name="الملخصات", exact=True).click()
         assert mobile.locator(".payroll-metrics strong").nth(5).inner_text() == "7,272.50"
         mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
-        mobile.get_by_label("الإدارة / القسم الافتراضي TEST-01", exact=True).select_option("قسم الاختبار")
+        mobile.get_by_text("بيانات مؤرخة — TEST-01", exact=True).click()
+        mobile.get_by_label("الإدارة / القسم المؤرخ TEST-01", exact=True).select_option("قسم الاختبار")
+        mobile.get_by_label("سبب تغيير TEST-01", exact=True).fill("تحديث جهة العمل للأشهر الجديدة")
+        mobile.get_by_label("حفظ بيانات مؤرخة TEST-01", exact=True).click()
+        mobile.get_by_text("حُفظ التغيير المؤرخ لإنشاء الأشهر الجديدة.", exact=False).wait_for()
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
         mobile.screenshot(path=str(OUT / "mobile_payroll_department_choices.png"), full_page=True)
         print("PASS department dropdowns, draft cancellation, duplicate prevention, custom persistence and allocation totals", flush=True)
@@ -555,6 +569,67 @@ def main() -> None:
         mobile.get_by_role("button", name="المسير", exact=True).click()
         assert mobile.locator(".payroll-grid-row").count() == 0
         print("PASS active defaults, employee costs, month history and reload", flush=True)
+        # Dated revisions seed only newly created months; archived months stay unchanged.
+        mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
+        mobile.get_by_label("حالة TEST-01", exact=True).select_option("active")
+        mobile.get_by_text("بيانات مؤرخة — TEST-01", exact=True).click()
+        mobile.get_by_label("سريان بيانات TEST-01", exact=True).fill("2027-03")
+        mobile.get_by_label("مباشرة TEST-01", exact=True).fill("2027-02-15")
+        mobile.get_by_label("انتهاء TEST-01", exact=True).fill("2027-04-10")
+        mobile.get_by_label("الراتب الأساسي المؤرخ TEST-01", exact=True).fill("4500")
+        mobile.get_by_label("التأمين الطبي المؤرخ TEST-01", exact=True).fill("100")
+        mobile.get_by_label("تذاكر الطيران المؤرخ TEST-01", exact=True).fill("250")
+        mobile.get_by_label("الإدارة / القسم المؤرخ TEST-01", exact=True).select_option("المالية")
+        mobile.get_by_label("المشروع المؤرخ TEST-01", exact=True).fill("NEW-SITE")
+        mobile.get_by_label("سبب تغيير TEST-01", exact=True).fill("زيادة وتكلفة ونقل للمشروع")
+        mobile.get_by_label("حفظ بيانات مؤرخة TEST-01", exact=True).click()
+        mobile.get_by_text("حُفظ التغيير المؤرخ لإنشاء الأشهر الجديدة.", exact=False).wait_for()
+        mobile.get_by_role("button", name="المسير", exact=True).click()
+        assert mobile.locator(".payroll-grid-row").count() == 0
+        mobile.get_by_label("شهر المسير", exact=True).fill("2027-03")
+        dated_row = mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"]')
+        assert dated_row.locator('[data-payroll-key="basic"]').inner_text() == "4500"
+        assert dated_row.locator('[data-payroll-key="medical"]').inner_text() == "100"
+        assert dated_row.locator('[data-payroll-key="airfare"]').inner_text() == "250"
+        assert dated_row.locator('[data-payroll-key="project"]').inner_text() == "NEW-SITE"
+        mobile.get_by_label("شهر المسير", exact=True).fill("2027-01")
+        assert mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"] [data-payroll-key="basic"]').inner_text() == "3000"
+        assert mobile.locator("[data-period-status]").inner_text() == "مقفل"
+        mobile.get_by_label("شهر المسير", exact=True).fill("2027-04")
+        mobile.get_by_label("مراجعة إعداد الشهر", exact=True).wait_for()
+        assert not mobile.get_by_role("button", name="إقفال مسير الشهر", exact=True).is_enabled()
+        assert mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"] [data-payroll-key="basic"]').inner_text() == "4500"
+        mobile.get_by_label("مراجعة إعداد TEST-01", exact=True).check()
+        mobile.get_by_label("سبب إقفال المسير أو إعادة فتحه", exact=True).fill("مراجعة فترة الانتهاء")
+        mobile.get_by_role("button", name="إقفال مسير الشهر", exact=True).click()
+        mobile.get_by_text("أُقفل الشهر وحُفظت نسخته على الخادم.", exact=True).wait_for()
+        mobile.get_by_label("شهر المسير", exact=True).fill("2027-05")
+        assert mobile.locator(".payroll-grid-row").count() == 0
+        mobile.get_by_label("شهر المسير", exact=True).fill("2026-12")
+        assert mobile.locator(".payroll-grid-row").count() == 0
+        mobile.get_by_label("شهر المسير", exact=True).fill("2027-02")
+        assert mobile.locator(".payroll-grid-row").count() == 0
+        mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
+        mobile.get_by_text("بيانات مؤرخة — TEST-01", exact=True).click()
+        for _ in range(100):
+            if cloud_record["state"]["lastMonth"] == "2027-02":
+                break
+            mobile.wait_for_timeout(100)
+        else:
+            raise AssertionError("Dated employee history was not saved before reload")
+        mobile.reload(wait_until="domcontentloaded")
+        mobile.get_by_role("heading", name="مسير الرواتب ومراكز التكلفة").wait_for()
+        mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
+        mobile.get_by_text("بيانات مؤرخة — TEST-01", exact=True).click()
+        assert mobile.get_by_label("مباشرة TEST-01", exact=True).input_value() == "2027-02-15"
+        assert mobile.get_by_label("انتهاء TEST-01", exact=True).input_value() == "2027-04-10"
+        mobile.screenshot(path=str(OUT / "mobile_employee_effective_history.png"), full_page=True)
+        mobile.set_viewport_size({"width":1440,"height":1000})
+        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
+        mobile.screenshot(path=str(OUT / "desktop_employee_effective_history.png"), full_page=True)
+        mobile.set_viewport_size({"width":390,"height":844})
+        print("PASS dated salary/cost/assignment changes, preserved archived months, employment boundaries and explicit partial-period review", flush=True)
+
 
         response = mobile.goto(BASE + "/workflows", wait_until="domcontentloaded", timeout=45000)
         assert response is not None and response.status < 400

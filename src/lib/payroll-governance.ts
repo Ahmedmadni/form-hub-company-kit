@@ -20,7 +20,7 @@ export function parsePayrollGovernance(value: unknown): PayrollGovernance {
   return value as unknown as PayrollGovernance;
 }
 export const payrollPeriodClosed = (value: PayrollGovernance | null, month: string) => value?.controls.some(row => row.month === month && row.status === "closed") ?? false;
-export const payrollAuditLabels: Record<string, string> = { months: "المسيرات", roster: "سجل الموظفين", departments: "الإدارات", advances: "السلف", advancePayments: "سندات السداد",
+export const payrollAuditLabels: Record<string, string> = { employment: "فترة العمل", revisions: "التغييرات المؤرخة", effectiveMonth: "شهر السريان", startDate: "المباشرة", endDate: "آخر يوم عمل", rosterReview: "مراجعة إعداد الشهر", rosterSources: "مصادر إعداد الشهر", acknowledged: "تمت المراجعة", assignmentChanged: "تغيير جهة العمل", months: "المسيرات", roster: "سجل الموظفين", departments: "الإدارات", advances: "السلف", advancePayments: "سندات السداد",
   employees: "الموظفون", id: "الرقم", name: "الاسم", active: "نشط", employee: "بيانات الموظف", jobTitle: "المسمى", department: "الإدارة", project: "المشروع",
   basic: "الراتب الأساسي", housing: "السكن", transport: "النقل", otherAllowance: "بدلات أخرى", overtime: "الإضافي", employeeInsurance: "تأمينات الموظف", absenceDays: "أيام الغياب",
   penalties: "الجزاءات", otherDeduction: "خصومات أخرى", eosAccrual: "مخصص نهاية الخدمة", leaveAccrual: "مخصص الإجازة", medical: "التأمين الطبي", employerInsurance: "تأمينات الشركة",
