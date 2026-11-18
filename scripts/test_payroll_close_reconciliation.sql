@@ -11,7 +11,7 @@ SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001'
 SET ROLE authenticated;
 -- A new legacy-policy month with two 0.005 extras rounds its row to 0.01, while the
 -- rounded cost-center components sum to 0.02. Direct close RPC must fail.
-SELECT public.save_payroll_register(jsonb_set(state,'{months,2027-04}',jsonb_set(state->'months'->'2027-01'-'advanceDeductions','{month}','"2027-04"')),version) FROM public.payroll_store;
+SELECT public.save_payroll_register(jsonb_set(state,'{months,2027-04}',jsonb_set((state->'months'->'2027-01')-'advanceDeductions','{month}','"2027-04"')),version) FROM public.payroll_store;
 SELECT public.save_payroll_register(jsonb_set(jsonb_set(state,'{months,2027-04,employees,0,medical}','"0.005"'),'{months,2027-04,employees,0,employerInsurance}','"0.005"'),version) FROM public.payroll_store;
 SELECT pg_temp.expect_error($cmd$SELECT public.set_payroll_period_status('2027-04',true,'تجربة التسوية المباشرة',version) FROM public.payroll_store$cmd$,'payroll_center_reconciliation');
 SELECT pg_temp.assert_true((SELECT NOT EXISTS (SELECT 1 FROM public.get_payroll_governance()->'controls' c WHERE c->>'month'='2027-04' AND c->>'status'='closed')),'failed close did not create a snapshot');
