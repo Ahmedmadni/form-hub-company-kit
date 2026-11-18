@@ -348,9 +348,15 @@ def main() -> None:
                 summary_rows = list(csv_reader.DictReader(handle))
             assert sum(float(row["إجمالي التكاليف الأخرى"]) for row in summary_rows) == 1272.5
             assert sum(float(row["التكلفة بعد الغياب"]) for row in summary_rows) == 7272.5
+        mobile.get_by_label("محتوى التقرير الرسمي",exact=True).select_option("costs")
+        mobile.get_by_role("button",name="معاينة أوراق الشركة",exact=True).click(timeout=15000)
         mobile.emulate_media(media="print")
-        assert mobile.locator(".payroll-cost-breakdown").is_visible()
+        assert mobile.locator(".payroll-cost-breakdown").is_hidden()
+        assert mobile.locator('.payroll-print-report [data-report-section="costs"]').is_visible()
+        assert mobile.locator('.payroll-print-report [data-report-section="costs"] tfoot td').last.inner_text()=="7,272.50"
         mobile.emulate_media(media="screen")
+        mobile.get_by_role("button",name="إخفاء المعاينة الرسمية",exact=True).click()
+        mobile.get_by_label("محتوى التقرير الرسمي",exact=True).select_option("payroll")
         mobile.screenshot(path=str(OUT / "mobile_payroll_cost_summary.png"), full_page=True)
         mobile.set_viewport_size({"width": 1440, "height": 1000})
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
