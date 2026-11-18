@@ -1,3 +1,5 @@
+import { PayrollReviewPanel } from "@/components/PayrollReviewPanel";
+import { reviewPayrollMonth,buildReviewReport,reviewCsv } from "@/lib/payroll-review";
 import { PayrollComparisonPanel } from "@/components/PayrollComparisonPanel";
 import { comparePayrollMonths,previousPayrollMonth,buildComparisonReport,comparisonCsv } from "@/lib/payroll-comparison";
 import { PayrollPolicyEditor } from "@/components/PayrollPolicyEditor";
@@ -32,7 +34,7 @@ const blankExpense = (): ResidencyExpense => ({ employeeId: "", reference: "", a
 const blankAllocation = (): CostAllocation => ({ employeeId: "", department: "", project: "", percent: "100" });
 type State = PayrollMonth;
 type RemovedEmployee = { month: string; index: number; employee: PayrollInput; allocations: CostAllocation[]; expenses: ResidencyExpense[]; sources: NonNullable<State["rosterSources"]>; reviews: NonNullable<State["rosterReview"]> };
-type Tab = "employees" | "payroll" | "residency" | "allocation" | "summary" | "policy" | "comparison";
+type Tab = "employees" | "payroll" | "residency" | "allocation" | "summary" | "policy" | "comparison" | "review";
 const initial = (): State => ({ month: new Date().toISOString().slice(0, 7), residencyPolicy: "nationality-monthly", daysInPeriod: "30", employees: [], residencyExpenses: [], allocations: [] });
 const display = (value: number) => value.toLocaleString("ar-SA-u-nu-latn", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const download = (filename: string, mime: string, content: string) => {
@@ -272,16 +274,17 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
   const uploadRef = useRef<HTMLInputElement>(null);
   const nationalityUploadRef = useRef<HTMLInputElement>(null);
   const result = useMemo(() => calculatePayroll(data), [data]);
+  const review=useMemo(()=>reviewPayrollMonth(data,result),[data,result]);
   const baselineMonth=comparisonBaseline || previousPayrollMonth(data.month) || "";
   const baselineData=months[baselineMonth];
   const comparisonActive=tab==="comparison" || reportScope==="comparison";
   const comparison=useMemo(()=>comparisonActive ? comparePayrollMonths(data,baselineData) : undefined,[data,baselineData,comparisonActive]);
   const comparisonChoices=Object.keys(months).filter(month=>month<data.month).sort().reverse();
-  const reportSections = useMemo(() => reportScope==="comparison" ? comparison ? buildComparisonReport(comparison) : [] : buildPayrollReport(result.rows,data.employees,[
+  const reportSections = useMemo(() => reportScope==="review" ? buildReviewReport(review) : reportScope==="comparison" ? comparison ? buildComparisonReport(comparison) : [] : buildPayrollReport(result.rows,data.employees,[
     {title:"الإدارات والمشاريع",rows:result.summaries},{title:"الإدارات",rows:grouped(result.summaries,"department")},{title:"المشاريع",rows:grouped(result.summaries,"project")},
-  ],reportScope),[result,data.employees,reportScope,comparison]);
-  const valid = !draftEmployee && data.employees.length > 0 && result.issues.length === 0 && !(data.rosterReview ?? []).some(row => !row.acknowledged);
-  const canPrint=reportScope==="comparison" ? !draftEmployee && comparison?.valid===true : valid;
+  ],reportScope),[result,data.employees,reportScope,comparison,review]);
+  const valid = !draftEmployee && review.canFinalize;
+  const canPrint=reportScope==="review" ? !draftEmployee : reportScope==="comparison" ? !draftEmployee && comparison?.valid===true : valid;
   const exportComparison=(scope:"employees"|"centers"|"bridge")=>{if(!comparison?.valid || draftEmployee) return;download(`FIN-PY-01-comparison-${data.month}-vs-${baselineMonth}-${scope}.csv`,"text/csv;charset=utf-8",comparisonCsv(comparison,scope));};
   const comparisonPrintNote=reportScope==="comparison" && baselineData ? ` · المقارنة مع: ${baselineMonth} (${payrollPeriodClosed(cloud.governance,baselineMonth) ? "مقفل" : "مسودة"}) · أيام المقارنة: ${baselineData.daysInPeriod} · سياسة المقارنة: ${baselineData.costPolicy?.effectiveMonth ?? "الطريقة الأساسية السابقة"}` : "";
   const transitionPeriod = async (close: boolean, reason: string) => {
@@ -430,7 +433,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
       </div>
       <div className="payroll-toolbar payroll-report-controls no-print" aria-label="طباعة التقرير الرسمي">
         <label>محتوى التقرير<select aria-label="محتوى التقرير الرسمي" value={reportScope} onChange={event => {const next=event.target.value as PayrollReportScope;if(next!==reportScope){setReportScope(next);setReportReady(false);}}}>
-          <option value="payroll">المسير والاستحقاقات والتأمينات</option><option value="costs">تكلفة الموظفين</option><option value="summary">ملخص الإدارات والمشاريع</option><option value="all">التقرير الكامل</option><option value="comparison">مقارنة المسيرات</option>
+          <option value="payroll">المسير والاستحقاقات والتأمينات</option><option value="costs">تكلفة الموظفين</option><option value="summary">ملخص الإدارات والمشاريع</option><option value="all">التقرير الكامل</option><option value="comparison">مقارنة المسيرات</option><option value="review">تقرير مراجعة البيانات</option>
         </select></label>
         <button type="button" disabled={!canPrint || !reportReady} onClick={() => setReportPreview(previous=>!previous)}>{reportPreview ? "إخفاء المعاينة الرسمية" : "معاينة أوراق الشركة"}</button>
         <button type="button" disabled={!canPrint || !reportReady} onClick={() => window.print()}>طباعة التقرير الرسمي / PDF</button>
@@ -461,9 +464,11 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
       {notice && <p className="payroll-notice no-print" role="status">{notice}</p>}
       <PayrollGovernancePanel cloud={cloud} month={data.month} canClose={valid && !draftEmployee} transition={transitionPeriod} />
       <nav className="payroll-tabs no-print" aria-label="أقسام مسير الرواتب">
-        {([['employees', 'سجل الموظفين'], ['payroll', 'المسير'], ['residency', 'الإقامات'], ['allocation', 'التوزيع'], ['summary', 'الملخصات'], ['policy', 'السياسات'], ['comparison', 'المقارنة']] as const).map(([id, label]) =>
+        {([['employees', 'سجل الموظفين'], ['payroll', 'المسير'], ['residency', 'الإقامات'], ['allocation', 'التوزيع'], ['summary', 'الملخصات'], ['policy', 'السياسات'], ['comparison', 'المقارنة'], ['review', 'المراجعة']] as const).map(([id, label]) =>
           <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>{label}</button>)}
       </nav>
+      <div className="payroll-review-summary no-print" aria-label="ملخص فحص المسير"><span>{review.blocking} ملاحظة يلزم تصحيحها · {review.advisory} للمراجعة الاسترشادية</span><button type="button" onClick={()=>setTab("review")}>فتح مراجعة بيانات المسير</button></div>
+      {tab==="review" && <PayrollReviewPanel key={data.month} value={review} editing={!!draftEmployee} open={(target,id)=>{setTab(target);if(target==="payroll")setSearchEmployee(id);}} exportCsv={()=>{if(!draftEmployee)download(`FIN-PY-01-review-${data.month}.csv`,"text/csv;charset=utf-8",reviewCsv(review));}} preview={()=>{setReportScope("review");setReportPreview(true);setTimeout(()=>document.querySelector(".payroll-print-report")?.scrollIntoView({behavior:"smooth",block:"start"}),0);}} />}
       {tab==="comparison" && comparison && <PayrollComparisonPanel key={data.month+":"+baselineMonth} value={comparison} baseline={baselineMonth} choices={comparisonChoices} choose={setComparisonBaseline} editing={!!draftEmployee} currentClosed={periodClosed} baselineClosed={payrollPeriodClosed(cloud.governance,baselineMonth)} exportCsv={exportComparison} preview={()=>{setReportScope("comparison");setReportPreview(true);setTimeout(()=>document.querySelector(".payroll-print-report")?.scrollIntoView({behavior:"smooth",block:"start"}),0);}} />}
       {tab === "policy" && <PayrollPolicyEditor key={data.month} policies={costPolicies} month={data} closed={periodClosed} editing={!!draftEmployee} save={setCostPolicies} apply={updated => {setData(updated);setNotice("طُبقت نسخة السياسة على الشهر المعروض بسبب موثق. راجع الإجماليات وحالة الحفظ.");}} />}
       <fieldset disabled={periodClosed} className="payroll-edit-controls"><section className="payroll-residency-policy no-print" aria-label="سياسة الإقامة ورخص العمل">
@@ -626,6 +631,6 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
       </section>}
     </main>
     {canPrint && <PayrollPrintReport sections={reportSections} month={data.month} days={data.daysInPeriod} closed={periodClosed} policyNote={`سياسة التكلفة: ${data.costPolicy?.effectiveMonth ?? "الطريقة الأساسية السابقة"}${data.costPolicy ? " · أيام السياسة: "+data.costPolicy.daysInPeriod : ""} · ${data.residencyPolicy === "nationality-monthly" ? `إقامة ورخص غير السعودي: ${display(monthlyResidencyCost(data) ?? 862.5)} · السعودي: 0` : "الإقامة: توزيع المستندات الموثقة حسب فترة التغطية"}${data.policyOverrideReason ? " · استثناء الأيام: "+data.policyOverrideReason : ""}${data.policyChangeReason ? " · سبب تطبيق السياسة: "+data.policyChangeReason : ""}${comparisonPrintNote}`} preview={reportPreview} onReady={setReportReady} />}
-    {!canPrint && <p className="payroll-print-invalid">{reportScope==="comparison" ? "المقارنة غير جاهزة للطباعة. اختر شهرًا مرجعيًا موجودًا وصحح تنبيهات الشهرين واحفظ بند الموظف المفتوح." : "التقرير غير جاهز للطباعة. احفظ بند الموظف المفتوح وعالج التنبيهات ومراجعات الشهر أولًا."}</p>}
+    {!canPrint && <p className="payroll-print-invalid">{reportScope==="review" ? "احفظ بند الموظف المفتوح أو ألغِ تعديله قبل طباعة تقرير المراجعة." : reportScope==="comparison" ? "المقارنة غير جاهزة للطباعة. اختر شهرًا مرجعيًا موجودًا وصحح تنبيهات الشهرين واحفظ بند الموظف المفتوح." : "التقرير غير جاهز للطباعة. احفظ بند الموظف المفتوح وعالج التنبيهات ومراجعات الشهر أولًا."}</p>}
   </div>;
 }
