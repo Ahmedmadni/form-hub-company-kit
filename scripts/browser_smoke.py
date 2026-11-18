@@ -937,6 +937,71 @@ def main() -> None:
         print("PASS read-only monthly comparison, exact membership/component bridges, unfiltered CSV/PDF, missing baseline and empty-current reports",flush=True)
 
 
+        # Review diagnostics are read-only; advisories do not become policy rules.
+        mobile.get_by_label("شهر المسير",exact=True).fill("2028-02")
+        mobile.get_by_role("button",name="المراجعة",exact=True).click()
+        expect(mobile.locator('[data-review-count="blocking"]')).to_have_text("0")
+        expect(mobile.locator('[data-review-count="advisory"]')).to_have_text("1")
+        expect(mobile.get_by_role("button",name="إقفال مسير الشهر",exact=True)).to_be_enabled()
+        for _ in range(100):
+            if cloud_record["state"]["lastMonth"]=="2028-02":break
+            mobile.wait_for_timeout(100)
+        else:raise AssertionError("Review source month not saved")
+        review_before=json.dumps(cloud_record["state"],sort_keys=True)
+        review_version=cloud_record["version"]
+        mobile.get_by_label("نوع ملاحظات المسير",exact=True).select_option("blocking")
+        expect(mobile.locator('[data-review-finding]')).to_have_count(0)
+        with mobile.expect_download() as review_download:
+            mobile.get_by_role("button",name="تصدير ملاحظات المسير CSV",exact=True).click()
+        review_csv_path=OUT / "payroll_review_findings.csv"
+        review_download.value.save_as(review_csv_path)
+        with review_csv_path.open(encoding="utf-8-sig",newline="") as handle:review_rows=list(csv_reader.DictReader(handle))
+        assert len(review_rows)==1 and review_rows[0]["الرقم الوظيفي"]=="COMPARE-1"
+        assert review_rows[0]["النوع"]=="مراجعة استرشادية"
+        mobile.get_by_label("نوع ملاحظات المسير",exact=True).select_option("all")
+        mobile.screenshot(path=str(OUT / "mobile_payroll_review.png"),full_page=True)
+        assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
+        mobile.get_by_role("button",name="معاينة تقرير المراجعة على أوراق الشركة",exact=True).click()
+        expect(mobile.get_by_role("button",name="طباعة التقرير الرسمي / PDF",exact=True)).to_be_enabled(timeout=15000)
+        mobile.set_viewport_size({"width":1440,"height":1000})
+        mobile.locator('.payroll-print-report [data-report-section="review-findings"]').first.screenshot(path=str(OUT / "official_payroll_review_findings.png"))
+        mobile.emulate_media(media="print")
+        review_pdf=OUT / "official_review_synthetic.pdf"
+        mobile.pdf(path=str(review_pdf),prefer_css_page_size=True,print_background=True)
+        review_pages=PdfReader(str(review_pdf)).pages
+        assert len(review_pages)==mobile.locator(".payroll-print-report .payroll-report-sheet").count()==2
+        assert all("2028-02" in page.extract_text() and "ALOSTOOL.COM.SA" in page.extract_text() for page in review_pages)
+        mobile.emulate_media(media="screen")
+        mobile.get_by_role("button",name="إخفاء المعاينة الرسمية",exact=True).click()
+        mobile.wait_for_timeout(700)
+        assert json.dumps(cloud_record["state"],sort_keys=True)==review_before
+        assert cloud_record["version"]==review_version
+        mobile.locator('[data-review-finding="mixed-advances:COMPARE-1"]').get_by_role("button",name="فتح موضع المراجعة",exact=True).click()
+        expect(mobile.get_by_label("البحث في موظفي المسير",exact=True)).to_have_value("COMPARE-1")
+        mobile.get_by_role("button",name="تعديل الموظف COMPARE-1",exact=True).click()
+        mobile.get_by_role("button",name="المراجعة",exact=True).click()
+        expect(mobile.get_by_role("button",name="تصدير ملاحظات المسير CSV",exact=True)).to_be_disabled()
+        expect(mobile.get_by_role("button",name="طباعة التقرير الرسمي / PDF",exact=True)).to_be_disabled()
+        mobile.get_by_role("button",name="المسير",exact=True).click()
+        mobile.get_by_role("button",name="إلغاء التعديل",exact=True).click()
+        mobile.get_by_label("شهر المسير",exact=True).fill("2028-05")
+        mobile.get_by_role("button",name="المراجعة",exact=True).click()
+        expect(mobile.locator('[data-review-count="blocking"]')).to_have_text("1")
+        expect(mobile.get_by_role("button",name="إقفال مسير الشهر",exact=True)).to_be_disabled()
+        mobile.get_by_label("محتوى التقرير الرسمي",exact=True).select_option("payroll")
+        expect(mobile.get_by_role("button",name="طباعة التقرير الرسمي / PDF",exact=True)).to_be_disabled()
+        mobile.get_by_role("button",name="معاينة تقرير المراجعة على أوراق الشركة",exact=True).click()
+        expect(mobile.get_by_role("button",name="طباعة التقرير الرسمي / PDF",exact=True)).to_be_enabled(timeout=15000)
+        mobile.emulate_media(media="print")
+        blocked_review_pdf=OUT / "official_review_empty_synthetic.pdf"
+        mobile.pdf(path=str(blocked_review_pdf),prefer_css_page_size=True,print_background=True)
+        blocked_review_pages=PdfReader(str(blocked_review_pdf)).pages
+        assert len(blocked_review_pages)==mobile.locator(".payroll-print-report .payroll-report-sheet").count()==2
+        assert all("2028-05" in page.extract_text() for page in blocked_review_pages)
+        mobile.emulate_media(media="screen")
+        mobile.set_viewport_size({"width":390,"height":844})
+        print("PASS payroll review diagnostics, advisory/close distinction, unfiltered CSV/PDF, unchanged cloud state, row navigation, edit guard and diagnostic print with blockers",flush=True)
+
         response = mobile.goto(BASE + "/workflows", wait_until="domcontentloaded", timeout=45000)
         assert response is not None and response.status < 400
         mobile.get_by_role("heading", name="ابدأ من النموذج المناسب").wait_for(timeout=20000)
