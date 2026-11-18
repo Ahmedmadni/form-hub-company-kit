@@ -28,3 +28,5 @@
 - Payroll comparison reads two existing monthly snapshots and matches only employee IDs. Never create a missing reference month, infer employment events from membership or mix added/removed full amounts with continuing-employee component deltas. Net/cost bridges and each period's cost-center totals must reconcile in integer halalas before export. Why: explain differences without fabricating a baseline or changing payroll history.
 
 - Payroll review is diagnostic and read-only. Advisory findings must not become assumed legal rules or silently change deductions. Ordinary payroll finalization requires safe integer-halalah reconciliation of employee and center totals; the explicitly labelled diagnostic report may print blockers. Why: explain unresolved data without confusing a review report with a completed payroll.
+
+- The production close RPC must verify company-cost reconciliation before writing a close snapshot or audit record. Keep the validator private, preserve access and version checks, and cover both frozen monthly fees and document-based residency. Why: direct requests must honor the same financial guard as the UI.

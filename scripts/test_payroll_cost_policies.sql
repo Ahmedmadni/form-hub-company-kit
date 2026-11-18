@@ -31,3 +31,4 @@ SELECT pg_temp.assert_true((SELECT NOT(state->'months'->'2027-01' ? 'costPolicy'
 RESET ROLE;
 SELECT pg_temp.assert_true(EXISTS(SELECT 1 FROM public.payroll_audit_events WHERE changes ? 'costPolicies' AND changes->'costPolicies' ? 'before' AND changes->'costPolicies' ? 'after'),'policy before and after retained');
 SELECT 'PASS dated cost policy history, snapshots, explicit application and reasoned close' AS result;
+\ir test_payroll_close_reconciliation.sql
