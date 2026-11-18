@@ -700,8 +700,10 @@ def main() -> None:
         synthetic["allocations"]=[]
         synthetic["rosterSources"]=[]
         synthetic["rosterReview"]=[]
-        synthetic["advanceDeductions"]=[]
-        mobile.get_by_label("استيراد مسير أو نسخة احتياط",exact=True).set_input_files({"name":"synthetic-report.json","mimeType":"application/json","buffer":json.dumps(synthetic,ensure_ascii=False).encode()})
+        synthetic.pop("advanceDeductions",None)
+        mobile.get_by_label("استيراد مسير أو نسخة احتياط",exact=True).set_input_files({"name":"synthetic-report.json","mimeType":"application/json","buffer":json.dumps({"version":1,"data":synthetic},ensure_ascii=False).encode()})
+        mobile.get_by_text("تم استيراد نسخة العمل. راجع التنبيهات قبل تصدير التقارير.",exact=True).wait_for()
+        mobile.locator(".payroll-grid-row").nth(34).wait_for()
         mobile.get_by_label("محتوى التقرير الرسمي",exact=True).select_option("payroll")
         mobile.get_by_role("button",name="معاينة أوراق الشركة",exact=True).click(timeout=15000)
         assert mobile.locator('.payroll-print-report [data-report-section="deductions"] tbody tr').count()==35
