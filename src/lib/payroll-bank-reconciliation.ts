@@ -58,7 +58,7 @@ export function parseBankCsv(text: string, month: string): BankLine[] {
     const period = row[0]!.trim(), id = row[1]!.trim(), amount = row[2]!.trim(), reference = row[3]!.trim();
     if (period !== month) throw new Error(`السطر ${index + 2}: شهر التحويل لا يطابق شهر المسير ${month}.`);
     if (!id || id.length > 100 || !reference || reference.length > 200) throw new Error(`السطر ${index + 2}: الرقم الوظيفي ومرجع التحويل مطلوبان.`);
-    if (/[\x00-\x1f\x7f]/.test(id + reference)) throw new Error(`السطر ${index + 2}: توجد محارف غير صالحة.`);
+    if ([...(id + reference)].some(character => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) throw new Error(`السطر ${index + 2}: توجد محارف غير صالحة.`);
     let cents: number;
     try { cents = decimalCents(amount); } catch (error) { throw new Error(`السطر ${index + 2}: ${(error as Error).message}`); }
     return { month: period, employeeId: id, cents, reference, line: index + 2 };
