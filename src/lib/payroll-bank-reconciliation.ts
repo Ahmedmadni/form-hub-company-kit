@@ -55,7 +55,7 @@ export function parseBankCsv(text: string, month: string): BankLine[] {
   if (rows.length < 2 || rows.length > 5001) throw new Error("أدخل من سطر إلى 5000 سطر تحويل.");
   return rows.slice(1).map((row, index) => {
     if (row.length !== 4) throw new Error(`السطر ${index + 2}: عدد الأعمدة غير صحيح.`);
-    const [period, id, amount, reference] = row.map(value => value.trim());
+    const period = row[0]!.trim(), id = row[1]!.trim(), amount = row[2]!.trim(), reference = row[3]!.trim();
     if (period !== month) throw new Error(`السطر ${index + 2}: شهر التحويل لا يطابق شهر المسير ${month}.`);
     if (!id || id.length > 100 || !reference || reference.length > 200) throw new Error(`السطر ${index + 2}: الرقم الوظيفي ومرجع التحويل مطلوبان.`);
     if (/[\x00-\x1f\x7f]/.test(id + reference)) throw new Error(`السطر ${index + 2}: توجد محارف غير صالحة.`);

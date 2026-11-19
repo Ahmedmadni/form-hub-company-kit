@@ -3,7 +3,7 @@ import { bankStatusLabel, type BankReconciliation } from "@/lib/payroll-bank-rec
 
 const money = (value: number) => value.toLocaleString("ar-SA-u-nu-latn", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export function PayrollBankPanel({ month, value, fileName, stale, ready, importFile, clear, template, exportCsv, preview }: {
-  month: string; value?: BankReconciliation; fileName?: string; stale: boolean; ready: boolean;
+  month: string; value: BankReconciliation | undefined; fileName: string | undefined; stale: boolean; ready: boolean;
   importFile: (file?: File) => Promise<void>; clear: () => void; template: () => void; exportCsv: () => void; preview: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
