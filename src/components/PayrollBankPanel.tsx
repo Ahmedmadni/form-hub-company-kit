@@ -10,7 +10,7 @@ export function PayrollBankPanel({ month, value, fileName, stale, ready, importF
   const [error, setError] = useState("");
   return <section className="payroll-panel payroll-bank-panel no-print" aria-label="مطابقة ملف تحويل الرواتب">
     <h2>مطابقة ملف تحويل الرواتب</h2>
-    <p className="payroll-info">ارفع CSV لشهر <bdi dir="ltr">{month}</b> بأعمدة <bdi dir="ltr">month,employee_id,amount,reference</b>. المطابقة بالرقم الوظيفي والمبلغ، دون الاعتماد على الاسم أو الآيبان. حوّل كشف البنك إلى هذا التنسيق محليًا بعد ربط كل حركة برقم وظيفي موثوق.</p>
+    <p className="payroll-info">ارفع CSV لشهر <bdi dir="ltr">{month}</bdi> بأعمدة <bdi dir="ltr">month,employee_id,amount,reference</bdi>. المطابقة بالرقم الوظيفي والمبلغ، دون الاعتماد على الاسم أو الآيبان. حوّل كشف البنك إلى هذا التنسيق محليًا بعد ربط كل حركة برقم وظيفي موثوق.</p>
     <p>الملف يُفحص في هذه الجلسة فقط ولا يُحفظ في قاعدة البيانات. تطابق الأرقام مع ملف مقدم لا يثبت أن البنك نفذ التحويل أو أن الراتب وصل؛ راجع تأكيد البنك وكشف الحساب خارج النظام.</p>
     <div className="payroll-toolbar">
       <input ref={input} className="sr-only" type="file" accept=".csv,text/csv" aria-label="اختيار ملف مطابقة التحويل CSV" onChange={event => { setError(""); void importFile(event.target.files?.[0]).catch(cause => setError(cause instanceof Error ? cause.message : "تعذر قراءة الملف")).finally(() => { if (input.current) input.current.value = ""; }); }} />
