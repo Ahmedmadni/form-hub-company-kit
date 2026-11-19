@@ -32,3 +32,4 @@
 - The production close RPC must verify company-cost reconciliation before writing a close snapshot or audit record. Keep the validator private, preserve access and version checks, and cover both frozen monthly fees and document-based residency. Why: direct requests must honor the same financial guard as the UI.
 
 - Bank-file reconciliation is read-only, session-only and matches employee IDs and integer halalas. A supplied CSV and an equal grand total do not prove a bank payment; duplicated or unexpected transfer lines must remain explicit exceptions. Why: prevent a prepared payroll or user-provided file from being mislabeled as settlement evidence.
+- Bind the diagnostic bank report and CSV to the exact uploaded bytes with a SHA-256 fingerprint and source filename, while retaining the file only in memory. Why: reviewers can identify the copy used for the comparison without mistaking a fingerprint for bank authentication.

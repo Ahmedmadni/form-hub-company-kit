@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -209,6 +210,36 @@ def main() -> None:
         assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth + 8")
         mobile.screenshot(path=str(OUT / "mobile_payroll_summary.png"), full_page=True)
         print("PASS payroll XLSX import, cost summary and CSV", flush=True)
+        # The session-only bank review must bind the official report and CSV to the same synthetic bytes.
+        bank_bytes = f"month,employee_id,amount,reference\r\n{fixture_month},TEST-01,4000.00,TEST-REF-1\r\n".encode()
+        bank_sha = hashlib.sha256(bank_bytes).hexdigest()
+        mobile.get_by_role("button", name="مطابقة التحويل", exact=True).click()
+        mobile.get_by_label("اختيار ملف مطابقة التحويل CSV", exact=True).set_input_files(
+            {"name": "synthetic-bank.csv", "mimeType": "text/csv", "buffer": bank_bytes})
+        mobile.locator('[data-bank-status="matched"]').wait_for(timeout=15000)
+        assert mobile.locator('[data-bank-status="matched"]').count() == 1
+        assert bank_sha in mobile.locator(".payroll-bank-fingerprint").inner_text()
+        with mobile.expect_download(timeout=15000) as bank_csv:
+            mobile.get_by_role("button", name="تصدير نتائج المطابقة CSV").click()
+        bank_csv_path = OUT / "synthetic_bank_reconciliation.csv"
+        bank_csv.value.save_as(bank_csv_path)
+        assert bank_sha in bank_csv_path.read_text(encoding="utf-8-sig")
+        mobile.get_by_role("button", name="معاينة على أوراق الشركة").click()
+        bank_report = mobile.locator('.payroll-print-report [data-report-section="bank-reconciliation"]')
+        bank_report.wait_for(timeout=15000)
+        assert bank_sha in bank_report.inner_text()
+        mobile.emulate_media(media="print")
+        bank_pdf_path = OUT / "synthetic_bank_reconciliation.pdf"
+        mobile.pdf(path=str(bank_pdf_path), prefer_css_page_size=True, print_background=True)
+        bank_pdf = PdfReader(str(bank_pdf_path))
+        assert len(bank_pdf.pages) == 1
+        assert abs(float(bank_pdf.pages[0].mediabox.width) - 841.89) < 1
+        assert abs(float(bank_pdf.pages[0].mediabox.height) - 595.28) < 1
+        assert "FIN-PY-01" in bank_pdf.pages[0].extract_text()
+        mobile.emulate_media(media="screen")
+        mobile.get_by_role("button", name="إخفاء المعاينة الرسمية").click()
+        mobile.screenshot(path=str(OUT / "mobile_bank_reconciliation.png"), full_page=True)
+        print("PASS synthetic bank CSV fingerprint, matching, export and official A4 report", flush=True)
         # Monthly defaults survive reload, with editable employee-specific costs.
         mobile.get_by_role("button", name="المسير", exact=True).click()
         mobile.get_by_role("button", name="تعديل الموظف TEST-01", exact=True).click()

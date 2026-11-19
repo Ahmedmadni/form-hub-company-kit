@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { bankPayrollSignature, bankReconciliationCsv, buildBankReport, parseBankCsv, reconcileBankLines } from "@/lib/payroll-bank-reconciliation";
+import { describe, expect, it, vi } from "vitest";
+import { webcrypto } from "node:crypto";
+import { bankFileFingerprint, bankPayrollSignature, bankReconciliationCsv, buildBankReport, parseBankCsv, reconcileBankLines } from "@/lib/payroll-bank-reconciliation";
 import type { PayrollResult } from "@/lib/payroll-costs";
 
 const month = "2028-02";
@@ -14,7 +15,7 @@ describe("supplied bank-file reconciliation", () => {
     expect(value).toMatchObject({ expected: 2000.25, supplied: 2000.25, difference: 0, matched: 3, exceptions: 0 });
     expect(value.rows.map(row => row.status)).toEqual(["matched", "matched", "matched"]);
     expect(JSON.stringify(lines)).toBe(before);
-    expect(buildBankReport(value)[0]?.note).toContain("لا يثبت تنفيذ التحويل");
+    expect(buildBankReport(value)[0]?.note).toContain("لا تثبت تنفيذ التحويل");
   });
   it("does not hide individual discrepancies behind a balanced grand total", () => {
     const value = reconcileBankLines(month, people, read("2028-02,A1,1300.25,T1\n2028-02,B2,700,T2\n"));
@@ -48,5 +49,19 @@ describe("supplied bank-file reconciliation", () => {
     const csv = bankReconciliationCsv(value);
     expect(csv).toContain('"\'=1+1"');
     expect(csv).toContain('"\'@danger"');
+  });
+  it("binds exports and the official report to the exact uploaded bytes without claiming payment", async () => {
+    vi.stubGlobal("crypto", webcrypto);
+    let sha256: string;
+    try { sha256 = await bankFileFingerprint(new Uint8Array([97, 98, 99]).buffer as ArrayBuffer); }
+    finally { vi.unstubAllGlobals(); }
+    expect(sha256).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    const value = reconcileBankLines(month, people, read("2028-02,A1,1200.25,T1\n2028-02,B2,800,T2"));
+    const source = { filename: "=synthetic.csv", sha256, lineCount: 2 };
+    const csv = bankReconciliationCsv(value, source), report = buildBankReport(value, source);
+    expect(csv).toContain('"\'=synthetic.csv"');
+    expect(csv).toContain(sha256);
+    expect(report[0]?.note).toContain(sha256);
+    expect(report[0]?.note).toContain("لا تثبت تنفيذ التحويل");
   });
 });

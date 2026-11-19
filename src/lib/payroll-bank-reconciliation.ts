@@ -2,9 +2,15 @@ import type { PayrollResult } from "./payroll-costs";
 import type { PayrollReportSection } from "./payroll-report";
 
 export type BankLine = { month: string; employeeId: string; cents: number; reference: string; line: number };
+export type BankSource = { filename: string; sha256: string; lineCount: number };
 export type BankStatus = "matched" | "difference" | "missing" | "duplicate" | "unexpected";
 export type BankRow = { employeeId: string; name: string; expected: number; supplied: number; difference: number; status: BankStatus; lines: number[] };
 export type BankReconciliation = { month: string; rows: BankRow[]; expected: number; supplied: number; difference: number; matched: number; exceptions: number };
+
+export async function bankFileFingerprint(bytes: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, "0")).join("");
+}
 
 const integerCents = (value: number) => {
   const cents = Math.round(value * 100);
@@ -102,16 +108,16 @@ export function reconcileBankLines(month: string, payroll: PayrollResult[], line
 
 export const bankStatusLabel = (status: BankStatus) => ({ matched: "مطابق للملف", difference: "فرق مبلغ", missing: "غير وارد في الملف", duplicate: "مرجع أو أسطر مكررة", unexpected: "رقم غير مدرج في المسير" })[status];
 const csvCell = (value: string | number) => `"${String(value).replace(/^[\s]*[=+@\-\t\r]/, "'$&").replace(/"/g, '""')}"`;
-export function bankReconciliationCsv(value: BankReconciliation): string {
-  const rows = [["الشهر", "الرقم الوظيفي", "الموظف", "صافي المسير", "مبلغ الملف", "الفرق (الملف − المسير)", "الحالة", "أسطر المصدر"],
-    ...value.rows.map(row => [value.month, row.employeeId, row.name, row.expected.toFixed(2), row.supplied.toFixed(2), row.difference.toFixed(2), bankStatusLabel(row.status), row.lines.join("، ")]),
-    [value.month, "الإجمالي", "", value.expected.toFixed(2), value.supplied.toFixed(2), value.difference.toFixed(2), `${value.exceptions} استثناء`, ""]];
+export function bankReconciliationCsv(value: BankReconciliation, source?: BankSource): string {
+  const rows = [["الشهر", "الرقم الوظيفي", "الموظف", "صافي المسير", "مبلغ الملف", "الفرق (الملف − المسير)", "الحالة", "أسطر المصدر", "اسم ملف الجلسة", "بصمة SHA-256"],
+    ...value.rows.map(row => [value.month, row.employeeId, row.name, row.expected.toFixed(2), row.supplied.toFixed(2), row.difference.toFixed(2), bankStatusLabel(row.status), row.lines.join("، "), source?.filename ?? "", source?.sha256 ?? ""]),
+    [value.month, "الإجمالي", "", value.expected.toFixed(2), value.supplied.toFixed(2), value.difference.toFixed(2), `${value.exceptions} استثناء`, "", source?.filename ?? "", source?.sha256 ?? ""]];
   return "\uFEFF" + rows.map(row => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
 
-export function buildBankReport(value: BankReconciliation): PayrollReportSection[] {
+export function buildBankReport(value: BankReconciliation, source?: BankSource): PayrollReportSection[] {
   return [{ id: "bank-reconciliation", title: "مطابقة صافي المسير مع ملف تحويل مقدم", labels: ["الرقم", "الموظف", "صافي المسير", "مبلغ الملف", "الفرق", "الحالة", "أسطر الملف"],
     rows: value.rows.map(row => [row.employeeId, row.name, row.expected, row.supplied, row.difference, bankStatusLabel(row.status), row.lines.join("، ") || "—"]),
     totals: ["الإجمالي", "", value.expected, value.supplied, value.difference, `${value.exceptions} استثناء`, ""],
-    note: "مطابقة استرشادية مع ملف CSV قدمه المستخدم. الملف وحده لا يثبت تنفيذ التحويل أو وصول الراتب؛ يلزم كشف أو تأكيد بنكي مستقل. الأسطر المكررة والمبالغ المختلفة تحتاج تسوية يدوية." }];
+    note: `مصدر الجلسة: ${source?.filename.slice(0, 80) ?? "غير محدد"} · عدد الأسطر: ${source?.lineCount ?? "—"} · SHA-256: ${source?.sha256 ?? "—"}. البصمة تعين نسخة الملف فقط؛ مطابقة الملف المقدم لا تثبت تنفيذ التحويل أو وصول الراتب، ويلزم تأكيد بنكي مستقل.` }];
 }
