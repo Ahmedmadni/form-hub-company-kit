@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
-import { bankStatusLabel, type BankReconciliation } from "@/lib/payroll-bank-reconciliation";
+import { bankStatusLabel, type BankReconciliation, type BankSource } from "@/lib/payroll-bank-reconciliation";
 
 const money = (value: number) => value.toLocaleString("ar-SA-u-nu-latn", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export function PayrollBankPanel({ month, value, fileName, stale, ready, importFile, clear, template, exportCsv, preview }: {
-  month: string; value: BankReconciliation | undefined; fileName: string | undefined; stale: boolean; ready: boolean;
+export function PayrollBankPanel({ month, value, source, stale, ready, importFile, clear, template, exportCsv, preview }: {
+  month: string; value: BankReconciliation | undefined; source: BankSource | undefined; stale: boolean; ready: boolean;
   importFile: (file?: File) => Promise<void>; clear: () => void; template: () => void; exportCsv: () => void; preview: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -16,14 +16,14 @@ export function PayrollBankPanel({ month, value, fileName, stale, ready, importF
       <input ref={input} className="sr-only" type="file" accept=".csv,text/csv" aria-label="اختيار ملف مطابقة التحويل CSV" onChange={event => { setError(""); void importFile(event.target.files?.[0]).catch(cause => setError(cause instanceof Error ? cause.message : "تعذر قراءة الملف")).finally(() => { if (input.current) input.current.value = ""; }); }} />
       <button type="button" onClick={() => input.current?.click()}>اختيار ملف تحويل CSV</button>
       <button type="button" onClick={template}>تنزيل قالب الأعمدة</button>
-      {fileName && <button type="button" onClick={() => { clear(); setError(""); }}>مسح ملف الجلسة</button>}
+      {source && <button type="button" onClick={() => { clear(); setError(""); }}>مسح ملف الجلسة</button>}
       <button type="button" disabled={!value || !ready} onClick={exportCsv}>تصدير نتائج المطابقة CSV</button>
       <button type="button" disabled={!value || !ready} onClick={preview}>معاينة على أوراق الشركة</button>
     </div>
     {error && <p className="payroll-info" role="alert">{error}</p>}
     {stale && <p role="alert" className="payroll-info">تغير الشهر أو صافي المسير بعد اختيار الملف. أعد رفع الملف لإجراء مطابقة جديدة؛ النتائج السابقة معطلة.</p>}
     {!ready && <p className="payroll-info">راجع أخطاء المسير واحفظ تعديل الموظف المفتوح قبل الاعتماد على نتيجة المطابقة أو طباعتها.</p>}
-    {fileName && !stale && <p role="status">الملف المختار: {fileName}. نتيجة الفحص تشمل كل موظفي الشهر وكل أسطر الملف.</p>}
+    {source && !stale && <p role="status">الملف المختار: {source.filename} · الأسطر: {source.lineCount}. نتيجة الفحص تشمل كل موظفي الشهر وكل أسطر الملف. <span className="payroll-bank-fingerprint" dir="ltr">SHA-256: {source.sha256}</span> البصمة تعين نسخة الملف، ولا تؤكد أنه صادر من البنك.</p>}
     {value && ready && <>
       <div className="payroll-comparison-stats"><div>صافي المسير<strong>{money(value.expected)}</strong></div><div>مبلغ الملف المقدم<strong>{money(value.supplied)}</strong></div><div>الفرق (الملف − المسير)<strong>{money(value.difference)}</strong></div><div>استثناءات تحتاج مراجعة<strong>{value.exceptions}</strong></div></div>
       <p>فرق الإجمالي صفر لا يعني تطابق الموظفين. الأسطر المكررة لا تُعد مطابقة حتى لو ساوى مجموعها صافي الموظف.</p>

@@ -1,6 +1,6 @@
 import { PayrollReviewPanel } from "@/components/PayrollReviewPanel";
 import { PayrollBankPanel } from "@/components/PayrollBankPanel";
-import { bankPayrollSignature, parseBankCsv, reconcileBankLines, bankReconciliationCsv, buildBankReport, type BankLine } from "@/lib/payroll-bank-reconciliation";
+import { bankPayrollSignature, bankFileFingerprint, parseBankCsv, reconcileBankLines, bankReconciliationCsv, buildBankReport, type BankLine, type BankSource } from "@/lib/payroll-bank-reconciliation";
 import { reviewPayrollMonth,buildReviewReport,reviewCsv } from "@/lib/payroll-review";
 import { PayrollComparisonPanel } from "@/components/PayrollComparisonPanel";
 import { comparePayrollMonths,previousPayrollMonth,buildComparisonReport,comparisonCsv } from "@/lib/payroll-comparison";
@@ -162,7 +162,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
   const [searchEmployee, setSearchEmployee] = useState("");
   const [draftEmployee, setDraftEmployee] = useState<{ month: string; index: number; employee: PayrollInput } | null>(null);
   const [comparisonBaseline,setComparisonBaseline]=useState("");
-  const [bankFile,setBankFile]=useState<{month:string;signature:string;name:string;lines:BankLine[]}|null>(null);
+  const [bankFile,setBankFile]=useState<{month:string;signature:string;source:BankSource;lines:BankLine[]}|null>(null);
   const [reportScope,setReportScope] = useState<PayrollReportScope>("payroll");
   const [reportPreview,setReportPreview] = useState(false);
   const [reportReady,setReportReady] = useState(false);
@@ -287,17 +287,19 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
   const comparisonActive=tab==="comparison" || reportScope==="comparison";
   const comparison=useMemo(()=>comparisonActive ? comparePayrollMonths(data,baselineData) : undefined,[data,baselineData,comparisonActive]);
   const comparisonChoices=Object.keys(months).filter(month=>month<data.month).sort().reverse();
-  const reportSections = useMemo(() => reportScope==="bank" ? bankResult ? buildBankReport(bankResult) : [] : reportScope==="review" ? buildReviewReport(review) : reportScope==="comparison" ? comparison ? buildComparisonReport(comparison) : [] : buildPayrollReport(result.rows,data.employees,[
+  const reportSections = useMemo(() => reportScope==="bank" ? bankResult ? buildBankReport(bankResult,bankFile?.source) : [] : reportScope==="review" ? buildReviewReport(review) : reportScope==="comparison" ? comparison ? buildComparisonReport(comparison) : [] : buildPayrollReport(result.rows,data.employees,[
     {title:"الإدارات والمشاريع",rows:result.summaries},{title:"الإدارات",rows:grouped(result.summaries,"department")},{title:"المشاريع",rows:grouped(result.summaries,"project")},
-  ],reportScope),[result,data.employees,reportScope,comparison,review,bankResult]);
+  ],reportScope),[result,data.employees,reportScope,comparison,review,bankResult,bankFile]);
   const valid = !draftEmployee && review.canFinalize;
   const canPrint=reportScope==="bank" ? !!bankResult : reportScope==="review" ? !draftEmployee : reportScope==="comparison" ? !draftEmployee && comparison?.valid===true : valid;
   const importBankFile=async(file?:File)=>{
     if(!file)return;
     if(!file.name.toLowerCase().endsWith(".csv") || file.size>2_000_000)throw new Error("اختر ملف CSV بحجم لا يتجاوز 2 ميجابايت.");
-    const source=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+    const bytes=await file.arrayBuffer();
+    const source=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
     const lines=parseBankCsv(source,data.month);
-    setBankFile({month:data.month,signature:bankSignature,name:file.name,lines});setReportReady(false);
+    const sha256=await bankFileFingerprint(bytes);
+    setBankFile({month:data.month,signature:bankSignature,source:{filename:file.name,sha256,lineCount:lines.length},lines});setReportReady(false);
   };
   const exportComparison=(scope:"employees"|"centers"|"bridge")=>{if(!comparison?.valid || draftEmployee) return;download(`FIN-PY-01-comparison-${data.month}-vs-${baselineMonth}-${scope}.csv`,"text/csv;charset=utf-8",comparisonCsv(comparison,scope));};
   const comparisonPrintNote=reportScope==="comparison" && baselineData ? ` · المقارنة مع: ${baselineMonth} (${payrollPeriodClosed(cloud.governance,baselineMonth) ? "مقفل" : "مسودة"}) · أيام المقارنة: ${baselineData.daysInPeriod} · سياسة المقارنة: ${baselineData.costPolicy?.effectiveMonth ?? "الطريقة الأساسية السابقة"}` : "";
@@ -483,7 +485,7 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
       </nav>
       <div className="payroll-review-summary no-print" aria-label="ملخص فحص المسير"><span>{review.blocking} ملاحظة يلزم تصحيحها · {review.advisory} للمراجعة الاسترشادية</span><button type="button" onClick={()=>setTab("review")}>فتح مراجعة بيانات المسير</button></div>
       {tab==="review" && <PayrollReviewPanel key={data.month} value={review} editing={!!draftEmployee} open={(target,id)=>{setTab(target);if(target==="payroll")setSearchEmployee(id);}} exportCsv={()=>{if(!draftEmployee)download(`FIN-PY-01-review-${data.month}.csv`,"text/csv;charset=utf-8",reviewCsv(review));}} preview={()=>{setReportScope("review");setReportPreview(true);setTimeout(()=>document.querySelector(".payroll-print-report")?.scrollIntoView({behavior:"smooth",block:"start"}),0);}} />}
-      {tab==="bank" && <PayrollBankPanel month={data.month} value={bankResult} fileName={bankFile?.name} stale={!!bankFile&&!bankCurrent} ready={bankReady} importFile={importBankFile} clear={()=>{setBankFile(null);setReportPreview(false);}} template={()=>download(`FIN-PY-01-bank-template-${data.month}.csv`,"text/csv;charset=utf-8","\uFEFFmonth,employee_id,amount,reference\r\n")} exportCsv={()=>{if(bankResult)download(`FIN-PY-01-bank-review-${data.month}.csv`,"text/csv;charset=utf-8",bankReconciliationCsv(bankResult));}} preview={()=>{setReportScope("bank");setReportPreview(true);setTimeout(()=>document.querySelector(".payroll-print-report")?.scrollIntoView({behavior:"smooth",block:"start"}),0);}} />}
+      {tab==="bank" && <PayrollBankPanel month={data.month} value={bankResult} source={bankFile?.source} stale={!!bankFile&&!bankCurrent} ready={bankReady} importFile={importBankFile} clear={()=>{setBankFile(null);setReportPreview(false);}} template={()=>download(`FIN-PY-01-bank-template-${data.month}.csv`,"text/csv;charset=utf-8","\uFEFFmonth,employee_id,amount,reference\r\n")} exportCsv={()=>{if(bankResult)download(`FIN-PY-01-bank-review-${data.month}.csv`,"text/csv;charset=utf-8",bankReconciliationCsv(bankResult,bankFile?.source));}} preview={()=>{setReportScope("bank");setReportPreview(true);setTimeout(()=>document.querySelector(".payroll-print-report")?.scrollIntoView({behavior:"smooth",block:"start"}),0);}} />}
       {tab==="comparison" && comparison && <PayrollComparisonPanel key={data.month+":"+baselineMonth} value={comparison} baseline={baselineMonth} choices={comparisonChoices} choose={setComparisonBaseline} editing={!!draftEmployee} currentClosed={periodClosed} baselineClosed={payrollPeriodClosed(cloud.governance,baselineMonth)} exportCsv={exportComparison} preview={()=>{setReportScope("comparison");setReportPreview(true);setTimeout(()=>document.querySelector(".payroll-print-report")?.scrollIntoView({behavior:"smooth",block:"start"}),0);}} />}
       {tab === "policy" && <PayrollPolicyEditor key={data.month} policies={costPolicies} month={data} closed={periodClosed} editing={!!draftEmployee} save={setCostPolicies} apply={updated => {setData(updated);setNotice("طُبقت نسخة السياسة على الشهر المعروض بسبب موثق. راجع الإجماليات وحالة الحفظ.");}} />}
       <fieldset disabled={periodClosed} className="payroll-edit-controls"><section className="payroll-residency-policy no-print" aria-label="سياسة الإقامة ورخص العمل">
