@@ -1,0 +1,117 @@
+import type { PayrollResult } from "./payroll-costs";
+import type { PayrollReportSection } from "./payroll-report";
+
+export type BankLine = { month: string; employeeId: string; cents: number; reference: string; line: number };
+export type BankStatus = "matched" | "difference" | "missing" | "duplicate" | "unexpected";
+export type BankRow = { employeeId: string; name: string; expected: number; supplied: number; difference: number; status: BankStatus; lines: number[] };
+export type BankReconciliation = { month: string; rows: BankRow[]; expected: number; supplied: number; difference: number; matched: number; exceptions: number };
+
+const integerCents = (value: number) => {
+  const cents = Math.round(value * 100);
+  if (!Number.isFinite(value) || !Number.isSafeInteger(cents) || Math.abs(cents / 100 - value) > 0.000001) throw new Error("صافي المسير غير صالح للمطابقة بدقة هللتين.");
+  return cents;
+};
+const decimalCents = (value: string) => {
+  if (!/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/.test(value)) throw new Error("مبلغ التحويل يجب أن يكون موجبًا وبمنزلتين عشريتين كحد أقصى.");
+  const [units, fraction = ""] = value.split(".");
+  const cents = Number(units) * 100 + Number(fraction.padEnd(2, "0"));
+  if (!Number.isSafeInteger(cents) || cents <= 0) throw new Error("مبلغ التحويل يجب أن يكون موجبًا وضمن نطاق آمن.");
+  return cents;
+};
+const safeAdd = (a: number, b: number) => {
+  const result = a + b;
+  if (!Number.isSafeInteger(result)) throw new Error("تجاوز إجمالي ملف التحويل نطاق الحساب الآمن.");
+  return result;
+};
+
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = []; let row: string[] = [], cell = "", quoted = false, afterQuote = false, atStart = true;
+  const finishCell = () => { row.push(cell); cell = ""; afterQuote = false; atStart = true; };
+  const finishRow = () => { finishCell(); if (row.some(value => value !== "")) rows.push(row); row = []; };
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i]!;
+    if (quoted) {
+      if (char === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (char === '"') { quoted = false; afterQuote = true; }
+      else cell += char;
+    } else if (char === ',' || char === '\n' || char === '\r') {
+      if (char === ',') finishCell();
+      else { if (char === '\r' && text[i + 1] === '\n') i++; finishRow(); }
+    } else if (char === '"' && atStart) { quoted = true; atStart = false; }
+    else if (char === '"' || afterQuote) throw new Error("صيغة CSV غير صحيحة: نص بعد علامة اقتباس.");
+    else { cell += char; atStart = false; }
+  }
+  if (quoted) throw new Error("صيغة CSV غير صحيحة: علامة اقتباس غير مغلقة.");
+  if (cell !== "" || row.length) finishRow();
+  return rows;
+}
+
+/** Import only a manually prepared CSV, in memory. Never treat its contents as bank confirmation. */
+export function parseBankCsv(text: string, month: string): BankLine[] {
+  if (text.length > 2_000_000) throw new Error("حجم ملف المطابقة يتجاوز 2 ميجابايت.");
+  const rows = parseCsv(text.replace(/^\uFEFF/, ""));
+  if (rows[0]?.map(value => value.trim()).join(",") !== "month,employee_id,amount,reference")
+    throw new Error("ترتيب أعمدة CSV المطلوب: month,employee_id,amount,reference");
+  if (rows.length < 2 || rows.length > 5001) throw new Error("أدخل من سطر إلى 5000 سطر تحويل.");
+  return rows.slice(1).map((row, index) => {
+    if (row.length !== 4) throw new Error(`السطر ${index + 2}: عدد الأعمدة غير صحيح.`);
+    const [period, id, amount, reference] = row.map(value => value.trim());
+    if (period !== month) throw new Error(`السطر ${index + 2}: شهر التحويل لا يطابق شهر المسير ${month}.`);
+    if (!id || id.length > 100 || !reference || reference.length > 200) throw new Error(`السطر ${index + 2}: الرقم الوظيفي ومرجع التحويل مطلوبان.`);
+    if (/[\x00-\x1f\x7f]/.test(id + reference)) throw new Error(`السطر ${index + 2}: توجد محارف غير صالحة.`);
+    let cents: number;
+    try { cents = decimalCents(amount); } catch (error) { throw new Error(`السطر ${index + 2}: ${(error as Error).message}`); }
+    return { month: period, employeeId: id, cents, reference, line: index + 2 };
+  });
+}
+
+export const bankPayrollSignature = (month: string, rows: PayrollResult[]) => JSON.stringify([month, rows.map(row => [row.id, row.name, row.net])]);
+
+export function reconcileBankLines(month: string, payroll: PayrollResult[], lines: BankLine[]): BankReconciliation {
+  const ids = new Set<string>();
+  for (const row of payroll) {
+    if (!row.id.trim() || ids.has(row.id.trim())) throw new Error("أرقام الموظفين في المسير غير فريدة.");
+    ids.add(row.id.trim()); integerCents(row.net);
+  }
+  const byId = new Map<string, BankLine[]>();
+  const referenceCounts = new Map<string, number>();
+  for (const line of lines) {
+    if (line.month !== month || !line.employeeId || !Number.isSafeInteger(line.cents) || line.cents <= 0) throw new Error("ملف التحويل لا يطابق الشهر أو يحتوي مبلغًا غير صالح.");
+    byId.set(line.employeeId, [...(byId.get(line.employeeId) ?? []), line]);
+    referenceCounts.set(line.reference, (referenceCounts.get(line.reference) ?? 0) + 1);
+  }
+  let expected = 0, supplied = 0, matched = 0;
+  const rows: BankRow[] = payroll.map(person => {
+    const id = person.id.trim(), source = byId.get(id) ?? [];
+    byId.delete(id);
+    const due = integerCents(person.net);
+    expected = safeAdd(expected, due);
+    const received = source.reduce((sum, line) => safeAdd(sum, line.cents), 0);
+    supplied = safeAdd(supplied, received);
+    const status: BankStatus = source.length > 1 || source.some(line => (referenceCounts.get(line.reference) ?? 0) > 1) ? "duplicate" : !source.length ? (due === 0 ? "matched" : "missing") : received === due ? "matched" : "difference";
+    if (status === "matched") matched++;
+    return { employeeId: id, name: person.name, expected: due / 100, supplied: received / 100, difference: (received - due) / 100, status, lines: source.map(line => line.line) };
+  });
+  for (const [employeeId, source] of byId) {
+    const received = source.reduce((sum, line) => safeAdd(sum, line.cents), 0);
+    supplied = safeAdd(supplied, received);
+    rows.push({ employeeId, name: "غير مدرج في المسير", expected: 0, supplied: received / 100, difference: received / 100, status: source.length > 1 || source.some(line => (referenceCounts.get(line.reference) ?? 0) > 1) ? "duplicate" : "unexpected", lines: source.map(line => line.line) });
+  }
+  return { month, rows, expected: expected / 100, supplied: supplied / 100, difference: (supplied - expected) / 100, matched, exceptions: rows.length - matched };
+}
+
+export const bankStatusLabel = (status: BankStatus) => ({ matched: "مطابق للملف", difference: "فرق مبلغ", missing: "غير وارد في الملف", duplicate: "مرجع أو أسطر مكررة", unexpected: "رقم غير مدرج في المسير" })[status];
+const csvCell = (value: string | number) => `"${String(value).replace(/^[\s]*[=+@\-\t\r]/, "'$&").replace(/"/g, '""')}"`;
+export function bankReconciliationCsv(value: BankReconciliation): string {
+  const rows = [["الشهر", "الرقم الوظيفي", "الموظف", "صافي المسير", "مبلغ الملف", "الفرق (الملف − المسير)", "الحالة", "أسطر المصدر"],
+    ...value.rows.map(row => [value.month, row.employeeId, row.name, row.expected.toFixed(2), row.supplied.toFixed(2), row.difference.toFixed(2), bankStatusLabel(row.status), row.lines.join("، ")]),
+    [value.month, "الإجمالي", "", value.expected.toFixed(2), value.supplied.toFixed(2), value.difference.toFixed(2), `${value.exceptions} استثناء`, ""]];
+  return "\uFEFF" + rows.map(row => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
+}
+
+export function buildBankReport(value: BankReconciliation): PayrollReportSection[] {
+  return [{ id: "bank-reconciliation", title: "مطابقة صافي المسير مع ملف تحويل مقدم", labels: ["الرقم", "الموظف", "صافي المسير", "مبلغ الملف", "الفرق", "الحالة", "أسطر الملف"],
+    rows: value.rows.map(row => [row.employeeId, row.name, row.expected, row.supplied, row.difference, bankStatusLabel(row.status), row.lines.join("، ") || "—"]),
+    totals: ["الإجمالي", "", value.expected, value.supplied, value.difference, `${value.exceptions} استثناء`, ""],
+    note: "مطابقة استرشادية مع ملف CSV قدمه المستخدم. الملف وحده لا يثبت تنفيذ التحويل أو وصول الراتب؛ يلزم كشف أو تأكيد بنكي مستقل. الأسطر المكررة والمبالغ المختلفة تحتاج تسوية يدوية." }];
+}

@@ -1,7 +1,7 @@
 import type { PayrollInput, PayrollResult, CostSummary } from "./payroll-costs";
 export type ReportCell = string | number;
 export type PayrollReportSection = { id: string; title: string; decimals?: Record<number,number>; labels: string[]; rows: ReportCell[][]; totals: ReportCell[]; note: string };
-export type PayrollReportScope = "payroll" | "costs" | "summary" | "all" | "comparison" | "review";
+export type PayrollReportScope = "payroll" | "costs" | "summary" | "all" | "comparison" | "review" | "bank";
 const sum = (rows: ReportCell[][], index: number) => Math.round(rows.reduce((total,row) => total + (typeof row[index] === "number" ? row[index] as number : 0),0)*100)/100;
 const section = (id: string, title: string, labels: string[], rows: ReportCell[][], note: string, numericFrom = 2): PayrollReportSection => ({
   id,title,labels,rows,note,totals: labels.map((_,index) => index === 0 ? "الإجمالي العام" : index < numericFrom ? "" : sum(rows,index)),

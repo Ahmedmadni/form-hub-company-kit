@@ -30,3 +30,5 @@
 - Payroll review is diagnostic and read-only. Advisory findings must not become assumed legal rules or silently change deductions. Ordinary payroll finalization requires safe integer-halalah reconciliation of employee and center totals; the explicitly labelled diagnostic report may print blockers. Why: explain unresolved data without confusing a review report with a completed payroll.
 
 - The production close RPC must verify company-cost reconciliation before writing a close snapshot or audit record. Keep the validator private, preserve access and version checks, and cover both frozen monthly fees and document-based residency. Why: direct requests must honor the same financial guard as the UI.
+
+- Bank-file reconciliation is read-only, session-only and matches employee IDs and integer halalas. A supplied CSV and an equal grand total do not prove a bank payment; duplicated or unexpected transfer lines must remain explicit exceptions. Why: prevent a prepared payroll or user-provided file from being mislabeled as settlement evidence.
