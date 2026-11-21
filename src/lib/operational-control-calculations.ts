@@ -17,6 +17,34 @@ const quantity = (value: number) => String(Math.round((value + Number.EPSILON) *
 const validNonnegative = (values: unknown[]): values is string[] => values.every((value) => (number(value) ?? -1) >= 0);
 const sumMoney = (values: number[]) => money(values.reduce((sum, value) => sum + Number(money(value)), 0));
 
+/** Contract quantities and unit prices are entered to three places; issued monetary deductions to two. */
+export function controlScaled(value: unknown, places: 2 | 3): bigint | undefined {
+  const localized = String(value ?? "").trim()
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x660))
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x6f0))
+    .replace(/٫/g, ".");
+  if (/[٬,]/.test(localized) && !/^\d{1,3}(?:[٬,]\d{3})+(?:\.\d+)?$/.test(localized)) return undefined;
+  const raw = localized.replace(/[٬,]/g, "");
+  if (!/^\d+(?:\.\d+)?$/.test(raw)) return undefined;
+  const [units = "", fraction = ""] = raw.split(".");
+  if (fraction.length > places || units.length > 16) return undefined;
+  return BigInt(units) * 10n ** BigInt(places) + BigInt(fraction.padEnd(places, "0") || "0");
+}
+const safeCents = (value: bigint) => value <= BigInt(Number.MAX_SAFE_INTEGER) && value >= -BigInt(Number.MAX_SAFE_INTEGER);
+const formattedCents = (cents: bigint) => {
+  const negative = cents < 0n, absolute = negative ? -cents : cents;
+  const fraction = String(absolute % 100n).padStart(2, "0").replace(/0+$/, "");
+  return `${negative ? "-" : ""}${absolute / 100n}${fraction ? "." + fraction : ""}`;
+};
+export function clientItemCents(row: readonly string[]): { period: bigint; cumulative: bigint } | undefined {
+  if (![0, 1, 2].every((index) => String(row[index] ?? "").trim())) return undefined;
+  const contract = controlScaled(row[3], 3), previous = controlScaled(row[4], 3), cumulative = controlScaled(row[5], 3), price = controlScaled(row[6], 3);
+  if (contract === undefined || previous === undefined || cumulative === undefined || price === undefined || cumulative < previous) return undefined;
+  const period = ((cumulative - previous) * price + 5000n) / 10000n;
+  const cumulativeValue = (cumulative * price + 5000n) / 10000n;
+  return safeCents(period) && safeCents(cumulativeValue) ? { period, cumulative: cumulativeValue } : undefined;
+}
+
 const derivedFields: Record<string, string[]> = {
   "client-interim-certificate": ["period_gross", "cumulative_gross", "net_period_claim"],
   "change-order-evaluation": ["proposed_value_impact", "approved_value_impact", "proposed_duration_impact_days", "approved_duration_impact_days"],
@@ -42,17 +70,19 @@ export function deriveOperationalControlValues(formId: string, input: FormInputV
   const result: Record<string, string> = {};
   if (formId === "client-interim-certificate") {
     const items = rows(input["items"]);
-    if (items.length && items.every((row) => String(row[0] ?? "").trim() && String(row[1] ?? "").trim() &&
-      String(row[2] ?? "").trim() && validNonnegative([row[3], row[4], row[5], row[6]]) &&
-      (number(row[5]) ?? -1) >= (number(row[4]) ?? 0))) {
-      const periodValues = items.map((row) => Number(money(((number(row[5]) ?? 0) - (number(row[4]) ?? 0)) * (number(row[6]) ?? 0))));
-      const cumulativeValues = items.map((row) => Number(money((number(row[5]) ?? 0) * (number(row[6]) ?? 0))));
-      result["period_gross"] = sumMoney(periodValues);
-      result["cumulative_gross"] = sumMoney(cumulativeValues);
-      const deductions = [input["current_deductions"], input["advance_recovery"], input["retention_amount"], input["invoice_vat_amount"]].map(number);
-      if (deductions.every((value) => value !== undefined && value >= 0)) {
-        const [current = 0, advance = 0, retention = 0, vat = 0] = deductions;
-        result["net_period_claim"] = money(Number(result["period_gross"]) - current! - advance! - retention! + vat!);
+    const lineValues = items.map(clientItemCents);
+    if (items.length && lineValues.every((value) => value !== undefined)) {
+      const period = lineValues.reduce((sum, value) => sum + value!.period, 0n);
+      const cumulative = lineValues.reduce((sum, value) => sum + value!.cumulative, 0n);
+      if (safeCents(period) && safeCents(cumulative)) {
+        result["period_gross"] = formattedCents(period);
+        result["cumulative_gross"] = formattedCents(cumulative);
+        const deductions = [input["current_deductions"], input["advance_recovery"], input["retention_amount"], input["invoice_vat_amount"]].map((value) => controlScaled(value, 2));
+        if (deductions.every((value) => value !== undefined && safeCents(value))) {
+          const [current = 0n, advance = 0n, retention = 0n, vat = 0n] = deductions;
+          const net = period - current! - advance! - retention! + vat!;
+          if (safeCents(net)) result["net_period_claim"] = formattedCents(net);
+        }
       }
     }
   }
@@ -130,11 +160,8 @@ export function completeOperationalControlRow(columns: readonly string[], row: r
   const next = [...row];
   for (const index of derived) next[index] = "";
   if (columns.includes("قيمة الفترة (ر.س)")) {
-    if (String(row[0] ?? "").trim() && String(row[1] ?? "").trim() && String(row[2] ?? "").trim() &&
-      validNonnegative([row[3], row[4], row[5], row[6]]) && (number(row[5]) ?? -1) >= (number(row[4]) ?? 0)) {
-      next[7] = money(((number(row[5]) ?? 0) - (number(row[4]) ?? 0)) * (number(row[6]) ?? 0));
-      next[8] = money((number(row[5]) ?? 0) * (number(row[6]) ?? 0));
-    }
+    const values = clientItemCents(row);
+    if (values) { next[7] = formattedCents(values.period); next[8] = formattedCents(values.cumulative); }
   } else if (columns.includes("أثر القيمة المقترح (ر.س)")) {
     if (String(row[0] ?? "").trim() && String(row[2] ?? "").trim() && validNonnegative([row[3], row[4], row[5], row[6]])) {
       next[7] = money((number(row[5]) ?? 0) * (number(row[6]) ?? 0) - (number(row[3]) ?? 0) * (number(row[4]) ?? 0));
