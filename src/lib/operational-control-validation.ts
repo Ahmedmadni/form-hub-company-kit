@@ -1,6 +1,6 @@
 import type { FormInputValues } from "@/lib/form-calculations";
 import type { ReviewIssue } from "@/lib/form-validation";
-import { deriveOperationalControlValues } from "@/lib/operational-control-calculations";
+import { clientItemCents, controlScaled, deriveOperationalControlValues } from "@/lib/operational-control-calculations";
 
 const text = (values: FormInputValues, key: string) => String(values[key] ?? "").trim();
 const numeric = (value: unknown): number | undefined => {
@@ -53,13 +53,19 @@ export function reviewOperationalControlForm(formId: string, values: FormInputVa
         add("client-missing:" + index, "أكمل كمية العقد والسابق والتراكمي والسعر في السطر " + (index + 1), "items");
         return;
       }
+      if ([3, 4, 5, 6].some((column) => controlScaled(row[column], 3) === undefined)) {
+        add("client-precision:" + index, "كميات وسعر السطر " + (index + 1) + " لا تتجاوز ثلاث منازل عشرية، ويجب أن تكون غير سالبة", "items");
+        return;
+      }
       if ([contract, previous, cumulative, rate].some((value) => (value ?? -1) < 0)) add("client-negative:" + index, "الكميات والأسعار لا تدخل بقيم سالبة في السطر " + (index + 1) + "؛ استخدم مستند تسوية مناسبًا", "items");
+      if (previous! >= 0 && cumulative! >= previous! && rate! >= 0 && !clientItemCents(row)) add("client-range:" + index, "قيمة السطر " + (index + 1) + " تتجاوز نطاق الحساب الآمن بالهللات", "items");
       if ((cumulative ?? 0) < (previous ?? 0)) add("client-regression:" + index, "التراكمي أقل من السابق في السطر " + (index + 1) + " بمقدار " + ((cumulative ?? 0) - (previous ?? 0)) + "؛ راجع التصحيح المستندي", "items");
       if ((cumulative ?? 0) > (contract ?? 0)) add("client-over-contract:" + index, "التراكمي يتجاوز كمية العقد في السطر " + (index + 1) + " بمقدار " + ((cumulative ?? 0) - (contract ?? 0)) + "؛ أثبت أمر التغيير", "items", "warning");
     });
     for (const [key, label] of [["current_deductions", "الحسميات الحالية"], ["advance_recovery", "استرداد الدفعة"], ["retention_amount", "الاحتجاز"], ["invoice_vat_amount", "ضريبة الفاتورة"]] as const) {
       required(key, label + "، ويمكن إدخال 0");
-      if (text(values, key) && !nonnegative(values[key])) add("client-money:" + key, label + " يجب أن تكون رقمًا غير سالب", key);
+      const cents = controlScaled(values[key], 2);
+      if (text(values, key) && (cents === undefined || cents > BigInt(Number.MAX_SAFE_INTEGER))) add("client-money:" + key, label + " يجب أن تكون غير سالبة وبمنزلتين عشريتين ضمن نطاق الحساب الآمن", key);
     }
     if (!text(values, "prior_certificate_ref")) add("client-prior", "أدخل مرجع المستخلص السابق أو وضح أن هذه أول مطالبة", "prior_certificate_ref", "warning");
     if (numeric(values["invoice_vat_amount"]) && !text(values, "tax_invoice_ref")) add("client-vat-ref", "أدخل مرجع الفاتورة المثبتة للضريبة", "tax_invoice_ref", "warning");

@@ -33,3 +33,5 @@
 
 - Bank-file reconciliation is read-only, session-only and matches employee IDs and integer halalas. A supplied CSV and an equal grand total do not prove a bank payment; duplicated or unexpected transfer lines must remain explicit exceptions. Why: prevent a prepared payroll or user-provided file from being mislabeled as settlement evidence.
 - Bind the diagnostic bank report and CSV to the exact uploaded bytes with a SHA-256 fingerprint and source filename, while retaining the file only in memory. Why: reviewers can identify the copy used for the comparison without mistaking a fingerprint for bank authentication.
+
+- Client certificate quantities and unit rates accept up to three decimal places; each period and cumulative line amount is rounded to halalas before aggregation. Documented deductions and VAT accept two places. Reject incomplete, excess-precision or unsafe values from derived totals instead of silently rounding source inputs. Why: the report totals must reproduce its visible BOQ lines and source amounts exactly.

@@ -19,6 +19,37 @@ describe("four independent control documents", () => {
     expect(deriveFormValues("client-interim-certificate", { items: input.items })["net_period_claim"]).toBeUndefined();
   });
 
+  it("rounds each client BOQ line to halalas before summing and subtracts documented deductions once", () => {
+    const items = [
+      ["B1", "بند أول", "م³", "2", "0", "1", "0.005", "", ""],
+      ["B2", "بند ثان", "م³", "2", "0", "1", "0.005", "", ""],
+    ];
+    const input = { items, current_deductions: "0.01", advance_recovery: "0", retention_amount: "0", invoice_vat_amount: "0" };
+    expect(completeItemRow(clientColumns, items[0]!)[7]).toBe("0.01");
+    expect(deriveFormValues("client-interim-certificate", input)).toMatchObject({ period_gross: "0.02", cumulative_gross: "0.02", net_period_claim: "0.01" });
+    expect(deriveFormValues("client-interim-certificate", { ...input, current_deductions: "٠٫٠١" })["net_period_claim"]).toBe("0.01");
+    expect(deriveFormValues("client-interim-certificate", { ...input, current_deductions: "1,000.00" })["net_period_claim"]).toBe("-999.98");
+  });
+
+  it("withholds client totals for excess precision or unsafe amounts and reports the exact input", () => {
+    const base = { project_name: "مشروع", project_id: "P", client_name: "عميل", contract_reference: "C", certificate_number: "4",
+      period_start: "2026-11-01", period_end: "2026-11-10", measurement_references: "M", current_deductions: "0",
+      advance_recovery: "0", retention_amount: "0", invoice_vat_amount: "0" };
+    const excess = { ...base, items: [["B1", "بند", "م³", "2", "0", "1.0005", "1", "", ""]] };
+    expect(completeItemRow(clientColumns, excess.items[0]!)[7]).toBe("");
+    expect(deriveFormValues("client-interim-certificate", excess)["period_gross"]).toBeUndefined();
+    expect(reviewStandaloneForm("client-interim-certificate", excess).map(issue => issue.code)).toContain("client-precision:0");
+    const subcent = { ...base, items: [["B1", "بند", "م³", "2", "0", "1", "1", "", ""]], current_deductions: "0.005" };
+    expect(deriveFormValues("client-interim-certificate", subcent)["net_period_claim"]).toBeUndefined();
+    expect(reviewStandaloneForm("client-interim-certificate", subcent).map(issue => issue.code)).toContain("client-money:current_deductions");
+    const ambiguous = { ...subcent, current_deductions: "1,5" };
+    expect(deriveFormValues("client-interim-certificate", ambiguous)["net_period_claim"]).toBeUndefined();
+    expect(reviewStandaloneForm("client-interim-certificate", ambiguous).map(issue => issue.code)).toContain("client-money:current_deductions");
+    const overflow = { ...base, items: [["B1", "بند", "م³", "9999999999999999", "0", "9999999999999999", "9999999999999999", "", ""]] };
+    expect(deriveFormValues("client-interim-certificate", overflow)["period_gross"]).toBeUndefined();
+    expect(reviewStandaloneForm("client-interim-certificate", overflow).map(issue => issue.code)).toContain("client-range:0");
+  });
+
   it("keeps proposed and approved change values apart, including negative duration", () => {
     const result = deriveFormValues("change-order-evaluation", {
       proposed_items: [["B1", "وصف", "م³", "10", "100", "12", "110", ""]],
