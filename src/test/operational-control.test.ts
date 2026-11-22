@@ -76,6 +76,34 @@ describe("four independent control documents", () => {
     }).map((issue) => issue.code)).toContain("match-status-conflict");
   });
 
+  it("adds individually rounded supplier lines in halalas and keeps source precision", () => {
+    const items = [
+      ["P1", "م", "1", "0.335", "1", "1", "0.335"],
+      ["P2", "م", "1", "0.335", "1", "1", "0.335"],
+    ];
+    expect(deriveFormValues("supplier-three-way-match", { items, invoice_vat_amount: "0.01" })).toMatchObject({
+      invoice_subtotal: "0.68", matched_subtotal: "0.68", held_subtotal: "0", invoice_total_with_vat: "0.69",
+    });
+    expect(completeItemRow(supplierColumns, items[0]!).slice(7)).toEqual(["0", "0", "0.34", "0.34", "0"]);
+    const fractional = ["P3", "م", "1.235", "1.005", "1.234", "1.235", "1.005"];
+    expect(completeItemRow(supplierColumns, fractional).slice(7, 9)).toEqual(["0.001", "0"]);
+  });
+
+  it("does not infer a supplier total from ambiguous or overprecise inputs", () => {
+    const valid = ["P1", "م", "1", "1", "1", "1", "1"];
+    for (const invalid of [
+      ["P1", "م", "1,5", "1", "1", "1", "1"],
+      ["P1", "م", "1.0001", "1", "1", "1", "1"],
+      ["P1", "م", "1", "1", "1", "100000000000000", "1"],
+    ]) {
+      const input = { items: [valid, invalid], invoice_vat_amount: "0", match_status: "مطابقة حسابية مكتملة" };
+      expect(deriveFormValues("supplier-three-way-match", input)["invoice_subtotal"]).toBeUndefined();
+      expect(completeItemRow(supplierColumns, invalid).slice(7)).toEqual(["", "", "", "", ""]);
+      expect(reviewStandaloneForm("supplier-three-way-match", input).map((issue) => issue.code)).toContain("match-status-conflict");
+    }
+    expect(deriveFormValues("supplier-three-way-match", { items: [valid], invoice_vat_amount: "0.001" })["invoice_total_with_vat"]).toBeUndefined();
+  });
+
   it("keeps stock surplus and shortage separate without posting a ledger or inventory change", () => {
     const result = deriveFormValues("stock-count-adjustment", { items: [
       ["P1", "صنف أول", "قطعة", "10", "8", "", "3.5", "", "", "", ""],

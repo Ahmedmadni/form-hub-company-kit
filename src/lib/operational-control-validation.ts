@@ -1,6 +1,6 @@
 import type { FormInputValues } from "@/lib/form-calculations";
 import type { ReviewIssue } from "@/lib/form-validation";
-import { clientItemCents, controlScaled, deriveOperationalControlValues } from "@/lib/operational-control-calculations";
+import { clientItemCents, controlScaled, deriveOperationalControlValues, supplierItemCents } from "@/lib/operational-control-calculations";
 
 const text = (values: FormInputValues, key: string) => String(values[key] ?? "").trim();
 const numeric = (value: unknown): number | undefined => {
@@ -102,25 +102,34 @@ export function reviewOperationalControlForm(formId: string, values: FormInputVa
     if (!items.length) add("match-items", "أدخل بند مطابقة واحدًا على الأقل", "items");
     duplicates(items, 0, 1, "items", "match-duplicate");
     items.forEach((row, index) => {
-      if (!String(row[0] ?? "").trim() || !String(row[1] ?? "").trim() || ![2, 3, 4, 5, 6].every((column) => nonnegative(row[column]))) {
-        add("match-values:" + index, "أكمل كود الصنف والوحدة والكميات والأسعار بقيم غير سالبة في السطر " + (index + 1), "items");
+      if (!String(row[0] ?? "").trim() || !String(row[1] ?? "").trim() || [2, 3, 4, 5, 6].some((column) => controlScaled(row[column], 3) === undefined)) {
+        add("match-values:" + index, "أكمل كود الصنف والوحدة والكميات والأسعار غير السالبة بما لا يزيد عن ثلاث منازل عشرية في السطر " + (index + 1), "items");
         return;
       }
-      const ordered = numeric(row[2]) ?? 0, received = numeric(row[4]) ?? 0, invoiced = numeric(row[5]) ?? 0;
-      const orderPrice = numeric(row[3]) ?? 0, invoicePrice = numeric(row[6]) ?? 0;
-      if (invoiced > received) add("match-over-receipt:" + index, "الكمية المفوترة تتجاوز المستلم في السطر " + (index + 1) + " بمقدار " + (invoiced - received), "items", "warning");
-      if (invoiced > ordered) add("match-over-order:" + index, "الكمية المفوترة تتجاوز المتاح من أمر الشراء في السطر " + (index + 1) + " بمقدار " + (invoiced - ordered) + "؛ راجع الفواتير السابقة", "items", "warning");
-      if (Math.abs(invoicePrice - orderPrice) > 0.000001) add("match-price:" + index, "فرق سعر السطر " + (index + 1) + " = " + (invoicePrice - orderPrice) + " ر.س؛ الموجب زيادة والسالب انخفاض", "items", "warning");
+      if (!supplierItemCents(row)) {
+        add("match-range:" + index, "قيمة السطر " + (index + 1) + " تتجاوز نطاق الحساب الآمن بالهللات", "items");
+        return;
+      }
+      const ordered = controlScaled(row[2], 3)!, received = controlScaled(row[4], 3)!, invoiced = controlScaled(row[5], 3)!;
+      const orderPrice = controlScaled(row[3], 3)!, invoicePrice = controlScaled(row[6], 3)!;
+      if (invoiced > received) add("match-over-receipt:" + index, "الكمية المفوترة تتجاوز المستلم في السطر " + (index + 1) + " بمقدار " + Number(invoiced - received) / 1000, "items", "warning");
+      if (invoiced > ordered) add("match-over-order:" + index, "الكمية المفوترة تتجاوز المتاح من أمر الشراء في السطر " + (index + 1) + " بمقدار " + Number(invoiced - ordered) / 1000 + "؛ راجع الفواتير السابقة", "items", "warning");
+      if (invoicePrice !== orderPrice) add("match-price:" + index, "فرق سعر السطر " + (index + 1) + " = " + Number(invoicePrice - orderPrice) / 1000 + " ر.س؛ الموجب زيادة والسالب انخفاض", "items", "warning");
     });
     required("invoice_vat_amount", "ضريبة الفاتورة من المستند، ويمكن إدخال 0");
-    if (text(values, "invoice_vat_amount") && !nonnegative(values["invoice_vat_amount"])) add("match-vat", "ضريبة الفاتورة يجب أن تكون رقمًا غير سالب", "invoice_vat_amount");
+    const vatCents = controlScaled(values["invoice_vat_amount"], 2);
+    if (text(values, "invoice_vat_amount") && (vatCents === undefined || vatCents > BigInt(Number.MAX_SAFE_INTEGER))) add("match-vat", "ضريبة الفاتورة يجب أن تكون غير سالبة وبمنزلتين عشريتين ضمن نطاق الحساب الآمن", "invoice_vat_amount");
     if (text(values, "receipt_coverage") === "استلام مجمع من عدة محاضر" && !text(values, "additional_grn_refs")) add("match-grns", "أدخل مراجع محاضر الاستلام المجمعة", "additional_grn_refs");
     if (numeric(values["invoice_vat_amount"]) && !text(values, "tax_invoice_evidence")) add("match-tax-ref", "أدخل مرجع الفاتورة الضريبية المثبتة للمبلغ", "tax_invoice_evidence", "warning");
+    if ((numeric(values["invoice_sequence"]) ?? 0) > 1 && !text(values, "prior_invoice_refs")) add("match-prior-refs", "أدخل مراجع الفواتير السابقة للتحقق من الكمية المتاحة في أمر الشراء", "prior_invoice_refs", "warning");
+    const derived = deriveOperationalControlValues(formId, values);
+    if (items.length && items.every((row) => supplierItemCents(row)) && !derived["invoice_subtotal"]) add("match-total-range", "مجموع الفاتورة يتجاوز نطاق الحساب الآمن بالهللات", "items");
+    if (derived["invoice_subtotal"] && vatCents !== undefined && !derived["invoice_total_with_vat"]) add("match-total-vat-range", "إجمالي الفاتورة مع الضريبة يتجاوز نطاق الحساب الآمن بالهللات", "invoice_vat_amount");
     if (text(values, "match_status") === "مطابقة حسابية مكتملة" && (
-      (numeric(deriveOperationalControlValues(formId, values)["held_subtotal"]) ?? 0) > 0 ||
+      !derived["held_subtotal"] || (controlScaled(derived["held_subtotal"], 2) ?? 0n) > 0n ||
       items.some((row) => {
-        const received = numeric(row[4]), invoiced = numeric(row[5]);
-        const orderPrice = numeric(row[3]), invoicePrice = numeric(row[6]);
+        const received = controlScaled(row[4], 3), invoiced = controlScaled(row[5], 3);
+        const orderPrice = controlScaled(row[3], 3), invoicePrice = controlScaled(row[6], 3);
         return received !== undefined && invoiced !== undefined && received !== invoiced ||
           orderPrice !== undefined && invoicePrice !== undefined && orderPrice !== invoicePrice;
       })
