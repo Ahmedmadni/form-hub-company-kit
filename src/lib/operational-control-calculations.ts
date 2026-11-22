@@ -44,6 +44,26 @@ export function clientItemCents(row: readonly string[]): { period: bigint; cumul
   const cumulativeValue = (cumulative * price + 5000n) / 10000n;
   return safeCents(period) && safeCents(cumulativeValue) ? { period, cumulative: cumulativeValue } : undefined;
 }
+/** Supplier amounts round each source line to halalas before aggregating the document. */
+export function supplierItemCents(row: readonly string[]): { quantityDifference: bigint; priceDifference: bigint; invoice: bigint; matched: bigint; held: bigint } | undefined {
+  if (![0, 1].every((index) => String(row[index] ?? "").trim())) return undefined;
+  const fields = [2, 3, 4, 5, 6].map((index) => controlScaled(row[index], 3));
+  if (fields.some((value) => value === undefined)) return undefined;
+  const [ordered, orderPrice, received, invoiced, invoicePrice] = fields as [bigint, bigint, bigint, bigint, bigint];
+  const quantityDifference = invoiced - received, priceDifference = invoicePrice - orderPrice;
+  const invoice = (invoiced * invoicePrice + 5000n) / 10000n;
+  const matchedQuantity = [ordered, received, invoiced].reduce((a, b) => a < b ? a : b);
+  const matchedPrice = orderPrice < invoicePrice ? orderPrice : invoicePrice;
+  const matched = (matchedQuantity * matchedPrice + 5000n) / 10000n;
+  const held = invoice - matched;
+  return [quantityDifference, priceDifference, invoice, matched, held].every(safeCents)
+    ? { quantityDifference, priceDifference, invoice, matched, held } : undefined;
+}
+const formattedThousandths = (value: bigint) => {
+  const negative = value < 0n, absolute = negative ? -value : value;
+  const fraction = String(absolute % 1000n).padStart(3, "0").replace(/0+$/, "");
+  return `${negative ? "-" : ""}${absolute / 1000n}${fraction ? "." + fraction : ""}`;
+};
 
 const derivedFields: Record<string, string[]> = {
   "client-interim-certificate": ["period_gross", "cumulative_gross", "net_period_claim"],
@@ -104,22 +124,18 @@ export function deriveOperationalControlValues(formId: string, input: FormInputV
   }
   if (formId === "supplier-three-way-match") {
     const items = rows(input["items"]);
-    if (items.length && items.every((row) => String(row[0] ?? "").trim() && String(row[1] ?? "").trim() &&
-      validNonnegative([row[2], row[3], row[4], row[5], row[6]]))) {
-      const invoiceValues: number[] = [], matchedValues: number[] = [], heldValues: number[] = [];
-      for (const row of items) {
-        const ordered = number(row[2]) ?? 0, orderPrice = number(row[3]) ?? 0;
-        const received = number(row[4]) ?? 0, invoiced = number(row[5]) ?? 0, invoicePrice = number(row[6]) ?? 0;
-        const invoiceValue = Number(money(invoiced * invoicePrice));
-        const matchedValue = Number(money(Math.min(ordered, received, invoiced) * Math.min(orderPrice, invoicePrice)));
-        const heldValue = Number(money(invoiceValue - matchedValue));
-        invoiceValues.push(invoiceValue); matchedValues.push(matchedValue); heldValues.push(heldValue);
+    const lineValues = items.map(supplierItemCents);
+    if (items.length && lineValues.every((value) => value !== undefined)) {
+      const invoice = lineValues.reduce((sum, value) => sum + value!.invoice, 0n);
+      const matched = lineValues.reduce((sum, value) => sum + value!.matched, 0n);
+      const held = lineValues.reduce((sum, value) => sum + value!.held, 0n);
+      if (safeCents(invoice) && safeCents(matched) && safeCents(held)) {
+        result["invoice_subtotal"] = formattedCents(invoice);
+        result["matched_subtotal"] = formattedCents(matched);
+        result["held_subtotal"] = formattedCents(held);
+        const vat = controlScaled(input["invoice_vat_amount"], 2);
+        if (vat !== undefined && safeCents(vat) && safeCents(invoice + vat)) result["invoice_total_with_vat"] = formattedCents(invoice + vat);
       }
-      result["invoice_subtotal"] = sumMoney(invoiceValues);
-      result["matched_subtotal"] = sumMoney(matchedValues);
-      result["held_subtotal"] = sumMoney(heldValues);
-      const vat = number(input["invoice_vat_amount"]);
-      if (vat !== undefined && vat >= 0) result["invoice_total_with_vat"] = money(Number(result["invoice_subtotal"]) + vat);
     }
   }
   if (formId === "stock-count-adjustment") {
@@ -171,16 +187,13 @@ export function completeOperationalControlRow(columns: readonly string[], row: r
       next[6] = money((number(row[4]) ?? 0) * (number(row[5]) ?? 0) - (number(row[2]) ?? 0) * (number(row[3]) ?? 0));
     }
   } else if (columns.includes("قيمة الفروق المعلقة قبل الضريبة (ر.س)")) {
-    if (String(row[0] ?? "").trim() && String(row[1] ?? "").trim() && validNonnegative([row[2], row[3], row[4], row[5], row[6]])) {
-      const ordered = number(row[2]) ?? 0, orderPrice = number(row[3]) ?? 0;
-      const received = number(row[4]) ?? 0, invoiced = number(row[5]) ?? 0, invoicePrice = number(row[6]) ?? 0;
-      const invoiceValue = Number(money(invoiced * invoicePrice));
-      const matchedValue = Number(money(Math.min(ordered, received, invoiced) * Math.min(orderPrice, invoicePrice)));
-      next[7] = quantity(invoiced - received);
-      next[8] = money(invoicePrice - orderPrice);
-      next[9] = money(invoiceValue);
-      next[10] = money(matchedValue);
-      next[11] = money(invoiceValue - matchedValue);
+    const values = supplierItemCents(row);
+    if (values) {
+      next[7] = formattedThousandths(values.quantityDifference);
+      next[8] = formattedThousandths(values.priceDifference);
+      next[9] = formattedCents(values.invoice);
+      next[10] = formattedCents(values.matched);
+      next[11] = formattedCents(values.held);
     }
   } else if (columns.includes("قيمة الفائض (ر.س)")) {
     if (String(row[0] ?? "").trim() && String(row[1] ?? "").trim() && String(row[2] ?? "").trim() &&
