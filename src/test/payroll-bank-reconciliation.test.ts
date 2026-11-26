@@ -50,6 +50,15 @@ describe("supplied bank-file reconciliation", () => {
     expect(csv).toContain('"\'=1+1"');
     expect(csv).toContain('"\'@danger"');
   });
+  it("keeps signed monetary differences numeric while escaping untrusted identifiers", () => {
+    const value = reconcileBankLines(month, [{ ...people[0]!, id: "-1+2" }, people[1]!], read("2028-02,B2,900,T1"));
+    const csv = bankReconciliationCsv(value);
+    expect(csv).toContain('"\'-1+2"');
+    expect(csv).toContain('"1200.25","0.00","-1200.25"');
+    expect(csv).toContain('"800.00","900.00","100.00"');
+    expect(csv).toContain('"2000.25","900.00","-1100.25"');
+    expect(csv).not.toContain('"\'-1200.25"');
+  });
   it("binds exports and the official report to the exact uploaded bytes without claiming payment", async () => {
     vi.stubGlobal("crypto", webcrypto);
     let sha256: string;
