@@ -107,11 +107,11 @@ export function reconcileBankLines(month: string, payroll: PayrollResult[], line
 }
 
 export const bankStatusLabel = (status: BankStatus) => ({ matched: "مطابق للملف", difference: "فرق مبلغ", missing: "غير وارد في الملف", duplicate: "مرجع أو أسطر مكررة", unexpected: "رقم غير مدرج في المسير" })[status];
-const csvCell = (value: string | number) => `"${String(value).replace(/^[\s]*[=+@\-\t\r]/, "'$&").replace(/"/g, '""')}"`;
+const csvCell = (value: string | number) => `"${(typeof value === "number" ? value.toFixed(2) : value.replace(/^[\s]*[=+@\-\t\r]/, "'$&")).replace(/"/g, '""')}"`;
 export function bankReconciliationCsv(value: BankReconciliation, source?: BankSource): string {
   const rows = [["الشهر", "الرقم الوظيفي", "الموظف", "صافي المسير", "مبلغ الملف", "الفرق (الملف − المسير)", "الحالة", "أسطر المصدر", "اسم ملف الجلسة", "بصمة SHA-256"],
-    ...value.rows.map(row => [value.month, row.employeeId, row.name, row.expected.toFixed(2), row.supplied.toFixed(2), row.difference.toFixed(2), bankStatusLabel(row.status), row.lines.join("، "), source?.filename ?? "", source?.sha256 ?? ""]),
-    [value.month, "الإجمالي", "", value.expected.toFixed(2), value.supplied.toFixed(2), value.difference.toFixed(2), `${value.exceptions} استثناء`, "", source?.filename ?? "", source?.sha256 ?? ""]];
+    ...value.rows.map(row => [value.month, row.employeeId, row.name, row.expected, row.supplied, row.difference, bankStatusLabel(row.status), row.lines.join("، "), source?.filename ?? "", source?.sha256 ?? ""]),
+    [value.month, "الإجمالي", "", value.expected, value.supplied, value.difference, `${value.exceptions} استثناء`, "", source?.filename ?? "", source?.sha256 ?? ""]];
   return "\uFEFF" + rows.map(row => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
 
