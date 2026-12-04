@@ -1,5 +1,5 @@
 import { policyNumber } from "./payroll-policy";
-import { calculatePayroll, type PayrollResult, type CostSummary } from "./payroll-costs";
+import { calculatePayroll, type PayrollInput, type PayrollResult, type CostSummary } from "./payroll-costs";
 import type { PayrollMonth } from "./payroll-register";
 import type { PayrollReportSection, ReportCell } from "./payroll-report";
 
@@ -31,6 +31,8 @@ const allocationKey=(month:PayrollMonth,row:PayrollResult)=>{
   const recorded=month.allocations.filter(item=>item.employeeId.trim()===row.id);
   return JSON.stringify((recorded.length ? recorded : [{department:row.department,project:row.project,percent:"100"}]).map(item=>[item.department.trim(),item.project.trim(),String(policyNumber(item.percent)??item.percent.trim())]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
 };
+/** Compare insurance settings by meaning, not key order or number formatting. */
+const insuranceKey=(value:PayrollInput["insurance"])=>value ? JSON.stringify([value.mode,...[value.wage,value.employeeRate,value.employerRate].map(item=>policyNumber(item)??item.trim())]) : "";
 function parts(row:PayrollResult) {
   const net:Partial<Record<BridgeKey,number>>={gross:cents(row.gross),absence:-cents(row.absenceDeduction),employeeInsurance:-cents(row.employeeInsurance),manualAdvances:-(cents(row.advances)-cents(row.managedAdvances)),managedAdvances:-cents(row.managedAdvances),penalties:-cents(row.penalties),otherDeduction:-cents(row.otherDeduction)};
   const cost:Partial<Record<BridgeKey,number>>={gross:cents(row.gross),absence:-cents(row.absenceDeduction),residency:cents(row.residency),medical:cents(row.medical),employerInsurance:cents(row.employerInsurance),airfare:cents(row.airfare),eosAccrual:cents(row.eosAccrual),leaveAccrual:cents(row.leaveAccrual)};
@@ -70,8 +72,8 @@ export function comparePayrollMonths(currentMonth:PayrollMonth,baseline:PayrollM
       if(allocationKey(baseline,old)!==allocationKey(currentMonth,next)) notes.push("تغيّر توزيع التكلفة");
       for(const [key,label] of grossColumns) if(cents(old[key])!==cents(next[key])) notes.push(`تغيّر ${label}`);
       const oldInput=baseline.employees.find(row=>row.id.trim()===id)!,newInput=currentMonth.employees.find(row=>row.id.trim()===id)!;
-      if(JSON.stringify(oldInput.insurance)!==JSON.stringify(newInput.insurance)) notes.push("تغيّرت إعدادات التأمينات");
-      if(oldInput.nationality!==newInput.nationality) notes.push("تغيّرت الجنسية المسجلة");
+      if(insuranceKey(oldInput.insurance)!==insuranceKey(newInput.insurance)) notes.push("تغيّرت إعدادات التأمينات");
+      if((oldInput.nationality??"unknown")!==(newInput.nationality??"unknown")) notes.push("تغيّرت الجنسية المسجلة");
     }
     const details=detailColumns.map(([key,label])=>({label,previous:money(cents(old?.[key]??0)),current:money(cents(next?.[key]??0)),delta:money(cents(next?.[key]??0)-cents(old?.[key]??0))}));
     const changed=status!=="continuing" || notes.length>0 || details.some(row=>row.delta!==0);
