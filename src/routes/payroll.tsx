@@ -536,20 +536,22 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         <ul>{result.issues.slice(0, 20).map(issue => <li key={issue.code}>{issue.employeeId && `${issue.employeeId}: `}{issue.message}</li>)}</ul>
         {result.issues.length > 20 && <p>هناك تنبيهات إضافية. راجع البيانات والمراكز قبل التصدير.</p>}
       </section>}
-      {tab === "payroll" && <fieldset className="payroll-edit-controls" disabled={periodClosed}><section className="payroll-panel no-print">
+      {tab === "payroll" && <section className="payroll-panel no-print">
         <div className="payroll-section-heading"><div><h2>إدارة مسير الرواتب</h2>
           <p>أضف موظفًا أو عدّل بنوده أو احذفه من مسير الشهر. اختر الإدارة أو القسم من المسميات المحفوظة، أو أضف اسمًا جديدًا. الحذف والتعديل هنا يخصان الشهر المعروض؛ سجل الموظفين الافتراضي والأشهر السابقة محفوظة.</p></div>
-          <div className="payroll-row-actions"><button type="button" onClick={() => editEmployee(-1)}>+ إضافة موظف للمسير</button>
-            <button type="button" onClick={saveDefaults}>إضافة موظفي المسير الجدد إلى السجل</button></div></div>
+          <div className="payroll-row-actions"><button type="button" disabled={periodClosed} onClick={() => editEmployee(-1)}>+ إضافة موظف للمسير</button>
+            <button type="button" disabled={periodClosed} onClick={saveDefaults}>إضافة موظفي المسير الجدد إلى السجل</button></div></div>
         {costBreakdown(true)}
         <div className="payroll-list-tools"><label>البحث في موظفي المسير<input type="search" aria-label="البحث في موظفي المسير" value={searchEmployee}
           placeholder="اسم الموظف أو الرقم الوظيفي أو الإدارة" onChange={event => setSearchEmployee(event.target.value)} /></label>
           <strong>{data.employees.length} موظفًا في مسير {data.month}</strong>
-          {removedEmployee?.month === data.month && <button type="button" onClick={undoDelete}>تراجع عن آخر حذف</button>}</div>
-        <p className="payroll-info">كل موظف في صف أفقي واحد. حرّك الشريط أسفل الجدول لعرض جميع البنود؛ الرقم والاسم وأزرار الإجراءات ثابتة أثناء التمرير. الصف المفتوح للتعديل مسودة حتى تضغط «حفظ بند الموظف».</p>
+          {removedEmployee?.month === data.month && <button type="button" disabled={periodClosed} onClick={undoDelete}>تراجع عن آخر حذف</button>}</div>
+        <p className="payroll-info">كل موظف في صف أفقي واحد. حرّك الشريط أسفل الجدول لعرض جميع البنود؛ الرقم الوظيفي ثابت أثناء التمرير، ويثبت الاسم وأزرار الإجراءات أيضًا على الشاشات الواسعة. الصف المفتوح للتعديل مسودة حتى تضغط «حفظ بند الموظف».</p>
         <p className="payroll-absence-help">أدخل أيام الغياب مباشرة في الخلية المظللة؛ الخصم والصافي يتحدثان تلقائيًا. خصم الغياب = (الأساسي + السكن + النقل + البدلات الأخرى) × أيام الغياب ÷ أيام الاحتساب. الصف المفتوح للتعديل يحتاج حفظ بند الموظف.</p>
         <p className="payroll-info">أقساط سجل السلف تظهر في عمود مستقل. خانة السلف اليدوية للخصومات المستقلة عنها؛ راجع الفصل بينهما لمنع التكرار.</p>
         {data.employees.length === 0 && draftEmployee?.index !== -1 && <p className="payroll-empty">ابدأ بإضافة موظف أو استيراد ملف المسير.</p>}
+        {periodClosed && <p className="payroll-info">المسير مقفل للقراءة فقط؛ يمكنك البحث والتنقل بين الأعمدة دون تعديل البيانات.</p>}
+        <fieldset className="payroll-edit-controls" disabled={periodClosed}>
         {draftEmployee?.month === data.month && <PayrollInsuranceEditor employee={draftEmployee.employee} onChange={employee => setDraftEmployee(previous => previous && ({ ...previous, employee }))} />}
         <div className="payroll-grid-scroll" role="region" aria-label="جدول مسير الرواتب الأفقي" tabIndex={0} ref={editorRef}>
           <table className="payroll-grid"><thead><tr className="payroll-column-groups">
@@ -599,7 +601,8 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
               display(sum(result.rows.map(row => Number(row[column.key as keyof PayrollResult]))))}
           </td>)}<td className="payroll-sticky-actions">{result.rows.length} موظف</td></tr></tfoot></table>
         </div>
-      </section></fieldset>}
+      </fieldset>
+      </section>}
       {tab === "residency" && <fieldset className="payroll-edit-controls" disabled={periodClosed}><section className="payroll-panel no-print"><div className="payroll-section-heading"><div><h2>الإقامات ورخص العمل ومراجع السداد</h2>
         <p>عند تفعيل السياسة تُحمّل {display(monthlyResidencyCost(data) ?? 862.5)} ريال شهريًا لغير السعودي و0 للسعودي. يمكنك الاحتفاظ بمراجع السداد الفعلي وفترة تغطيتها للمراجعة.</p></div>
         <button type="button" onClick={() => setData(previous => ({ ...previous, residencyExpenses: [...previous.residencyExpenses, blankExpense()] }))}>+ إضافة مصروف</button></div>
