@@ -553,6 +553,21 @@ def main() -> None:
         assert not mobile.get_by_label("أيام الغياب TEST-01", exact=True).is_enabled()
         assert not mobile.get_by_label("أيام احتساب الغياب", exact=True).is_enabled()
         assert not mobile.get_by_role("button", name="استيراد Excel / JSON", exact=True).is_enabled()
+        # Read-only review tools must remain usable without unlocking financial inputs.
+        closed_search = mobile.get_by_role("searchbox", name="البحث في موظفي المسير", exact=True)
+        closed_search.fill("NO-SUCH-SYNTHETIC-EMPLOYEE")
+        expect(mobile.locator(".payroll-grid-row")).to_have_count(0)
+        closed_search.fill("TEST-01")
+        expect(mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"]')).to_have_count(1)
+        closed_search.fill("")
+        assert not mobile.get_by_role("button", name="+ إضافة موظف للمسير", exact=True).is_enabled()
+        assert not mobile.get_by_role("button", name="إضافة موظفي المسير الجدد إلى السجل", exact=True).is_enabled()
+        assert not mobile.get_by_role("button", name="تعديل الموظف TEST-01", exact=True).is_enabled()
+        assert not mobile.get_by_role("button", name="حذف الموظف TEST-01 من المسير", exact=True).is_enabled()
+        mobile.get_by_role("button", name="عرض عمود التأمين الطبي", exact=True).click()
+        mobile.wait_for_function("() => { const c = document.querySelector('thead [data-payroll-key=medical]').getBoundingClientRect(); const r = document.querySelector('.payroll-grid-scroll').getBoundingClientRect(); return c.left >= r.left && c.right <= r.right; }")
+        assert cloud_record["state"]["months"]["2027-01"]["employees"][0]["absenceDays"] == "2"
+        print("PASS closed payroll search and column navigation without enabling financial edits", flush=True)
         first_close_id = next(event["id"] for event in audit_events if event["action"] == "close")
         tampered = copy.deepcopy(cloud_record["state"])
         tampered["months"]["2027-01"]["employees"][0]["absenceDays"] = "9"
