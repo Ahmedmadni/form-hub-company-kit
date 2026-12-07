@@ -87,8 +87,9 @@ def main() -> None:
         mobile.screenshot(path=str(OUT / "mobile_professional_catalog.png"), full_page=True)
         print("PASS mobile professional workspace overview", flush=True)
         # Test-only Supabase HTTP fixtures: no production credentials or HR data.
-        import datetime
-        fixture_month = datetime.date.today().strftime("%Y-%m")
+        # Keep the imported historical month distinct from all employment boundary checks.
+        # A wall-clock month can collide with December 2026 (or later test periods).
+        fixture_month = "2026-11"
         cloud_register = {"version": 2, "roster": [], "months": {fixture_month: {"month": fixture_month, "daysInPeriod": "30", "employees": [], "residencyExpenses": [], "allocations": []}}, "lastMonth": fixture_month}
         import copy
         cloud_record = {"state": cloud_register, "version": 1}
@@ -645,6 +646,9 @@ def main() -> None:
         assert mobile.locator(".payroll-grid-row").count() == 0
         mobile.get_by_label("شهر المسير", exact=True).fill("2026-12")
         assert mobile.locator(".payroll-grid-row").count() == 0
+        # The previously imported historical snapshot must still be preserved.
+        mobile.get_by_label("شهر المسير", exact=True).fill(fixture_month)
+        expect(mobile.locator('.payroll-grid-row[data-employee-id="TEST-01"] [data-payroll-key="basic"]')).to_have_text("3000")
         mobile.get_by_label("شهر المسير", exact=True).fill("2027-02")
         assert mobile.locator(".payroll-grid-row").count() == 0
         mobile.get_by_role("button", name="سجل الموظفين", exact=True).click()
