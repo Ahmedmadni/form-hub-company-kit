@@ -139,11 +139,16 @@ def main() -> None:
                 const input = document.querySelector('.smart-editor .form-table input');
                 return !!input && Object.keys(input).some(key => key.startsWith('__reactFiber'));
             }""", timeout=30000)
-            add = page.get_by_role("button", name="إضافة بند").first
+            print("STRESS starting", form_id, flush=True)
+            # A fresh form starts in Arabic. Click the actual localized control
+            # in the same editor table whose rows are checked below.
+            editor_table = page.locator(".smart-editor .smart-table").first
+            add = editor_table.get_by_role("button", name="إضافة سطر", exact=True)
             for _ in range(28):
                 add.click()
-            rows = page.locator(".smart-editor .form-table").first.locator("tbody tr")
+            rows = editor_table.locator(".form-table tbody tr")
             assert rows.count() == 30, (form_id, rows.count())
+            assert add.is_disabled(), (form_id, "add row must be disabled at 30 rows")
             # Fill the label only; blank quantitative fields can remain blank in a draft.
             # This ensures every row prints, without suggesting financial validation.
             for row in range(30):
