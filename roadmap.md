@@ -63,3 +63,8 @@
 - [ ] Add targeted unit tests and verify registration, Excel/PDF, 30-row tables and A4 in Chromium.
 - [ ] Run typecheck, tests, lint and production build; keep the public site unpublished.
 
+# English mode and quantity-table rows
+- [ ] Enable the English toggle for every form, including the editor and A4 preview, without changing stored values.
+- [ ] Translate quantity-table controls and verify adding rows up to 30 with calculations, preview, PDF and Excel intact.
+- [ ] Add localization regression tests and verify the Arabic/English flow in Chromium.
+

@@ -52,6 +52,7 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
   const [pasteTarget, setPasteTarget] = useState({ row: 0, column: 0 });
   const [pasteMessage, setPasteMessage] = useState("");
   const tableEditorRef = useRef<HTMLDivElement>(null);
+  const t = (arabic: string, englishText: string) => english ? englishText : arabic;
   const value = values[f.name] ?? f.defaultValue;
   if (screenEditor && f.type === "select" && (f.options?.length ?? 0) >= 7) {
     return <label className="form-field form-field-full">
@@ -162,12 +163,12 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
       requestAnimationFrame(action);
     };
     return <div ref={tableEditorRef} className={"form-field form-field-full" + (screenEditor ? " smart-table" : "")}>
-      {screenEditor && <div className="smart-row-navigation" aria-label="التنقل بين بنود الجدول">
+      {screenEditor && <div className="smart-row-navigation" aria-label={t("التنقل بين بنود الجدول", "Table row navigation")}>
         <div className="smart-row-navigation-heading">
-          <strong>بنود المستند ({allRows.length})</strong>
+          <strong>{t("بنود المستند", "Document rows")} ({allRows.length})</strong>
           <button type="button" className="smart-row-mode" aria-pressed={focusSingleRow}
             onClick={() => { setFocusSingleRow((current) => !current); setFocusedRow(clampRowIndex(focusedRow, allRows.length)); }}>
-            {focusSingleRow ? "عرض جميع البنود" : "تحرير بند واحد"}
+            {focusSingleRow ? t("عرض جميع البنود", "Show all rows") : t("تحرير بند واحد", "Edit one row")}
           </button>
         </div>
         <button type="button" className="smart-row-paste-toggle"
@@ -175,21 +176,21 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
             if (!pastePanelOpen) { setPasteMode("append"); setPasteTarget({ row: 0, column: 0 }); setPasteText(""); }
             setPastePanelOpen((open) => !open); setPasteMessage("");
           }}>
-          {pastePanelOpen ? "إغلاق لصق Excel" : "لصق بنود من Excel"}
+          {pastePanelOpen ? t("إغلاق لصق Excel", "Close Excel paste") : t("لصق بنود من Excel", "Paste rows from Excel")}
         </button>
         {focusSingleRow && <div className="smart-row-stepper">
           <button type="button" disabled={selectedRow === 0}
-            aria-label="البند السابق" onClick={() => setFocusedRow((current) => clampRowIndex(current - 1, allRows.length))}>السابق</button>
-          <label>البند
-            <select aria-label="اختيار البند للتحرير" value={String(selectedRow)}
+            aria-label={t("البند السابق", "Previous row")} onClick={() => setFocusedRow((current) => clampRowIndex(current - 1, allRows.length))}>{t("السابق", "Previous")}</button>
+          <label>{t("البند", "Row")}
+            <select aria-label={t("اختيار البند للتحرير", "Select row to edit")} value={String(selectedRow)}
               onChange={(event) => setFocusedRow(clampRowIndex(Number(event.target.value), allRows.length))}>
               {allRows.map((row, index) => <option key={index} value={String(index)}>
-                {index + 1} — {describeItemRow(row, cols, index + 1)}
+                {index + 1} — {describeItemRow(row, cols, index + 1, english)}
               </option>)}
             </select>
           </label>
           <button type="button" disabled={selectedRow >= allRows.length - 1}
-            aria-label="البند التالي" onClick={() => setFocusedRow((current) => clampRowIndex(current + 1, allRows.length))}>التالي</button>
+            aria-label={t("البند التالي", "Next row")} onClick={() => setFocusedRow((current) => clampRowIndex(current + 1, allRows.length))}>{t("التالي", "Next")}</button>
         </div>}
         {pastePanelOpen && <div className="smart-excel-paste-panel">
           <div className="smart-excel-paste-heading">
@@ -262,7 +263,7 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
         <p className="smart-row-help">اختصار: Tab أو Enter للحقل التالي، وShift للرجوع، وAlt+↑/↓ للانتقال بين الصفوف. يمكن لصق خلايا Excel داخل أول خلية مستهدفة مباشرة.</p>
       </div>}
       <div className="smart-table-scroll"><table className={"form-table" + (wideTable ? " form-table-wide" : "")}>
-        <thead><tr><th>#</th>{cols.map((col) => <th key={col}>{col}</th>)}{screenEditor && <th>إجراء</th>}</tr></thead>
+        <thead><tr><th>#</th>{cols.map((col) => <th key={col}>{col}</th>)}{screenEditor && <th>{t("إجراء", "Actions")}</th>}</tr></thead>
         <tbody>{visibleRows.map((row, i) => {
           const rowIndex = firstVisibleIndex + i;
           return <tr key={rowIndex}>
@@ -273,7 +274,7 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
               const computed = computedColumns.includes(columnIndex) && !manualNoteAmount;
               return <td key={columnIndex} data-column={col}><span className={tableMoneyColumn(col) ? "sar-table-cell" : ""}>
                 {tableMoneyColumn(col) && <span className="sar-symbol" aria-hidden="true">{SAR_SYMBOL}</span>}
-                <input aria-label={col + " — صف " + (rowIndex + 1)}
+                <input aria-label={col + (english ? " — row " : " — صف ") + (rowIndex + 1)}
                   data-field={f.name + "_r" + (rowIndex + 1) + "_c" + (columnIndex + 1)}
                   data-table-row={screenEditor ? rowIndex : undefined}
                   data-table-col={screenEditor ? columnIndex : undefined}
@@ -311,10 +312,10 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
                   } : undefined} />
               </span></td>;
             })}
-            {screenEditor && <td data-column="إجراء" className="smart-table-delete"><button type="button"
-              aria-label={"حذف البند " + (rowIndex + 1)}
+            {screenEditor && <td data-column={t("إجراء", "Actions")} className="smart-table-delete"><button type="button"
+              aria-label={t("حذف البند ", "Delete row ") + (rowIndex + 1)}
               onClick={() => removeRow(rowIndex)}><Trash2 size={16} /></button>
-              <button type="button" aria-label={"نسخ البند " + (rowIndex + 1)} disabled={allRows.length >= 30}
+              <button type="button" aria-label={t("نسخ البند ", "Duplicate row ") + (rowIndex + 1)} disabled={allRows.length >= 30}
                 onClick={() => {
                   set(f.name, duplicateItemRow(allRows, rowIndex, cols, completeItemRow));
                   if (focusSingleRow) setFocusedRow(rowIndex + 1);
@@ -324,8 +325,8 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
       </table></div>
       {screenEditor && <div className="smart-table-actions">
         <button type="button" disabled={allRows.length >= 30}
-          onClick={addRow}><Plus size={16} /> إضافة بند</button>
-        <span>{allRows.length} من 30 بندًا</span>
+          onClick={addRow}><Plus size={16} /> {t("إضافة سطر", "Add row")}</button>
+        <span>{english ? `${allRows.length} of 30 rows` : `${allRows.length} من 30 سطرًا`}</span>
       </div>}
     </div>;
   }
@@ -425,7 +426,7 @@ function FormEditor() {
     cumulative_quantity_total: String(values["measurement_unit"] || "وحدة"),
     quantity_remaining: String(values["measurement_unit"] || "وحدة"),
   };
-  const english = form.category === "hr" && language === "en";
+  const english = language === "en";
   const autoNumbered = isAutoNumberedForm(form.id);
   const numberConfig = numberingConfig(form.id);
   // Every template is an independent printable document. No assigned role or
@@ -663,7 +664,7 @@ function FormEditor() {
     <div className="no-print form-toolbar">
       <Button asChild variant="ghost" size="sm"><Link to="/"><ArrowRight />العودة للنماذج</Link></Button>
       <div className="flex flex-wrap items-center gap-2">
-        {form.category === "hr" && <Button variant="outline" aria-label="تغيير لغة نموذج الموارد البشرية" onClick={() => setLanguage((current) => current === "ar" ? "en" : "ar")}>{english ? "العربية" : "English"}</Button>}
+        <Button variant="outline" aria-label={english ? "Switch form to Arabic" : "تغيير لغة النموذج إلى الإنجليزية"} onClick={() => setLanguage((current) => current === "ar" ? "en" : "ar")}>{english ? "العربية" : "English"}</Button>
         <AlertDialog><AlertDialogTrigger asChild><Button variant="outline" size="icon" title="مسح الحقول" aria-label="مسح الحقول"><RotateCcw /></Button></AlertDialogTrigger>
           <AlertDialogContent dir="rtl"><AlertDialogHeader className="text-right sm:text-right"><AlertDialogTitle>مسح بيانات النموذج؟</AlertDialogTitle><AlertDialogDescription>ستُحذف البيانات والاختيارات المدخلة في هذا النموذج، مع الاحتفاظ برقم المعاملة التلقائي.</AlertDialogDescription></AlertDialogHeader>
             <AlertDialogFooter className="gap-2"><AlertDialogCancel>إلغاء</AlertDialogCancel><AlertDialogAction onClick={clearForm}>مسح البيانات</AlertDialogAction></AlertDialogFooter>

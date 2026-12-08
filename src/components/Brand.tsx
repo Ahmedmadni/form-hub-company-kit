@@ -12,26 +12,26 @@ export function Wordmark({ className = "h-[30mm]" }: { className?: string }) {
     onError={() => setMissingImage(true)} className={`w-auto object-contain ${className}`} />;
 }
 
-export function AppHeader() {
+export function AppHeader({ english = false }: { english?: boolean }) {
   const [logoLoaded, setLogoLoaded] = useState(false);
   return (
     <header className="no-print app-header">
       <div className="app-header-inner">
-        <Link to="/" className="app-brand-link" aria-label="الأسطول الآلي — مكتبة النماذج">
+        <Link to="/" className="app-brand-link" aria-label={english ? "Alostool Alaali — Forms Library" : "الأسطول الآلي — مكتبة النماذج"}>
           <span className="app-brand-mark" aria-hidden="true">
             <Hub className="app-brand-icon" />
             <img src={logo.url} alt="" className={`app-brand-overlay ${logoLoaded ? "is-loaded" : ""}`}
               onLoad={() => setLogoLoaded(true)} onError={() => setLogoLoaded(false)} />
           </span>
           <span className="app-brand-name">
-            <strong>الأسطول الآلي</strong>
-            <small>منصة النماذج الإدارية</small>
+            <strong>{english ? "Alostool Alaali" : "الأسطول الآلي"}</strong>
+            <small>{english ? "Administrative Forms Platform" : "منصة النماذج الإدارية"}</small>
           </span>
         </Link>
-        <nav className="app-main-nav" aria-label="التنقل الرئيسي">
+        <nav className="app-main-nav" aria-label={english ? "Main navigation" : "التنقل الرئيسي"}>
           <Link to="/" activeOptions={{ exact: true }} className="app-nav-link">
             <Layers3 size={17} aria-hidden="true" />
-            <span>مكتبة النماذج</span>
+            <span>{english ? "Forms Library" : "مكتبة النماذج"}</span>
           </Link>
         </nav>
       </div>

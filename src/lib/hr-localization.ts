@@ -2,8 +2,10 @@ import type { FormDef, FormField, FormSection } from "@/lib/forms";
 import { applyDomainSpec } from "@/lib/form-domain-specs";
 import { ensureSupportingDocuments } from "@/lib/form-documentation";
 import { deepenInterviewEvaluation } from "@/lib/hr-interview-spec";
+import { englishFormTitles, englishText } from "@/lib/form-english-text";
 export type HRLanguage = "ar" | "en";
 const common: Record<string,string> = {
+...englishText,
 "تعديل المدة": "Adjust leave dates",
 "اعتماد وانتداب": "Approve assignment",
 "مباشرة": "Joined duty",
@@ -149,6 +151,19 @@ const englishSection = (section: FormSection) => {
   if (/المدير المباشر|مدير الإدارة|صاحب الصلاحية|المخول/.test(section.title)) return "Manager / authorized approval";
   return section.approval ? "Review and Approval" : "Details";
 };
+function humanizeFieldName(name: string, arabicLabel: string): string {
+  const words = name
+    .replace(/^route_[a-z0-9]+_/, "")
+    .replace(/_/g, " ")
+    .replace(/\b(boq|id|ref|vat|grn|po|hse|it)\b/gi, (word) => word.toUpperCase())
+    .replace(/\b\w/g, (letter) => letter.toUpperCase())
+    .replace(/\bM3\b/g, "m³")
+    .replace(/\bPct\b/g, "%");
+  const unit = /ر\.س/.test(arabicLabel) ? " (SAR)" :
+    /\(يوم\)/.test(arabicLabel) ? " (days)" :
+    /م³/.test(arabicLabel) ? " (m³)" : "";
+  return (words || "Additional information") + unit;
+}
 function enLabel(formId: string, field: FormField): string {
   return field.labelEn || existing[formId]?.fields[field.name] || common[field.label] ||
     (field.name.startsWith("route_") ? (
@@ -157,7 +172,7 @@ function enLabel(formId: string, field: FormField): string {
       field.name.endsWith("_capacity") ? "Reviewer capacity" :
       field.name.endsWith("_signature") ? "Signature" :
       field.name.endsWith("_date") ? "Approval date" :
-      field.name.endsWith("_notes") ? "Review notes" : "Approved amount") : "Additional information");
+      field.name.endsWith("_notes") ? "Review notes" : "Approved amount") : humanizeFieldName(field.name, field.label));
 }
 function englishField(formId: string, field: FormField): FormField {
   return {
@@ -172,12 +187,13 @@ function englishField(formId: string, field: FormField): FormField {
 export function localizedHRForm(baseForm: FormDef, language: HRLanguage): FormDef {
   let domainForm = ensureSupportingDocuments(applyDomainSpec(baseForm));
   domainForm = deepenInterviewEvaluation(domainForm);
-  if (domainForm.category !== "hr" || language === "ar") return domainForm;
+  if (language === "ar") return domainForm;
+  const title = domainForm.titleEn || existing[domainForm.id]?.title || englishFormTitles[domainForm.id] || common[domainForm.title] || "Administrative Form";
   return {
     ...domainForm,
-    title: domainForm.titleEn || existing[domainForm.id]?.title || "Human Resources Form",
-    description: domainForm.descriptionEn || "HR administration form",
-    notice: domainForm.noticeEn || "Administrative document: review current Saudi rules, contract terms and internal approvals before using.",
+    title,
+    description: domainForm.descriptionEn || common[domainForm.description] || `${title} — independent administrative document`,
+    notice: domainForm.noticeEn || common[domainForm.notice ?? ""] || "Administrative document: review current Saudi rules, contract terms and internal approvals before using.",
     signatures: domainForm.signaturesEn || domainForm.signatures.map((x) => common[x] || "Authorized signatory"),
     sections: domainForm.sections.map((section) => {
       const note = section.noteEn ?? section.note;

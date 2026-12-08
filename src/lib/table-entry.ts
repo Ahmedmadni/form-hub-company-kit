@@ -19,9 +19,9 @@ export function duplicateItemRow(
 }
 
 /** Summary shown in compact row navigator; never substitutes a certified total. */
-export function describeItemRow(row: readonly string[], columns: readonly string[], number: number): string {
+export function describeItemRow(row: readonly string[], columns: readonly string[], number: number, english = false): string {
   const label = columns.findIndex((column) =>
     /البند|وصف|الصنف|البيان|العمل|نوع|اسم|description|item/i.test(column));
   const first = label >= 0 ? row[label] : row.find((value) => String(value ?? "").trim());
-  return String(first ?? "").trim().slice(0, 65) || "بند " + number;
+  return String(first ?? "").trim().slice(0, 65) || (english ? "Item " : "بند ") + number;
 }
