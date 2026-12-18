@@ -40,10 +40,11 @@ export const Route = createFileRoute("/forms/$formId")({
 });
 
 type Values = Record<string, unknown>;
-type FieldProps = { field: FormField; values: Values; set: (name: string, value: unknown) => void; english?: boolean | undefined; rowOffset?: number; hideTableHeader?: boolean; screenEditor?: boolean; tableStart?: number; tableEnd?: number };
+type FieldProps = { field: FormField; values: Values; set: (name: string, value: unknown) => void; english?: boolean | undefined; errorDescriptionId?: string | undefined; rowOffset?: number; hideTableHeader?: boolean; screenEditor?: boolean; tableStart?: number; tableEnd?: number };
 
-function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader = false, screenEditor = false, tableStart = 0, tableEnd }: FieldProps) {
+function Field({ field: f, values, set, english, errorDescriptionId, rowOffset = 0, hideTableHeader = false, screenEditor = false, tableStart = 0, tableEnd }: FieldProps) {
   const controlGroupId = useId();
+  const errorAccessibility = errorDescriptionId ? { "aria-describedby": errorDescriptionId, "aria-invalid": true } : {};
   const [focusSingleRow, setFocusSingleRow] = useState(false);
   const [focusedRow, setFocusedRow] = useState(0);
   const [pastePanelOpen, setPastePanelOpen] = useState(false);
@@ -57,7 +58,7 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
   if (screenEditor && f.type === "select" && (f.options?.length ?? 0) >= 7) {
     return <label className="form-field form-field-full">
       <span>{english ? (f.labelEn ?? f.label) : f.label}</span>
-      <select aria-label={english ? (f.labelEn ?? f.label) : f.label}
+      <select aria-label={english ? (f.labelEn ?? f.label) : f.label} {...errorAccessibility}
         value={typeof value === "string" ? value : ""}
         onChange={(event) => set(f.name, event.target.value)}>
         <option value="">{english ? "Choose an option" : "اختر من القائمة…"}</option>
@@ -79,11 +80,11 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
   if (f.type === "select" || f.type === "checkboxes") {
     const multiple = f.type === "checkboxes";
     const selected = Array.isArray(value) ? value : [];
-    return <fieldset className="form-field form-field-full">
+    return <fieldset className="form-field form-field-full" {...errorAccessibility}>
       <legend>{f.label} <small>{english ? (multiple ? "(Select any applicable)" : "(Select one)") : (multiple ? "(يمكن اختيار أكثر من مستند)" : "(حدد خيارًا واحدًا)")}</small></legend>
       <div className={`form-choices ${(f.options?.length ?? 0) > 10 ? "form-choices-dense" : ""}`}>
         {(f.options ?? []).map((option, i) => <label key={option} className="form-option">
-          <input type={multiple ? "checkbox" : "radio"} name={`${controlGroupId}-${f.name}`}
+          <input type={multiple ? "checkbox" : "radio"} name={`${controlGroupId}-${f.name}`} {...errorAccessibility}
             data-radio={multiple ? undefined : f.name} data-option={option}
             data-checkbox={multiple ? `${f.name}_${i + 1}` : undefined}
             checked={multiple ? selected.includes(option) : value === option}
@@ -330,7 +331,7 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
       </div>}
     </div>;
   }
-  const input = <input type={f.type === "date" ? "date" : "text"}
+  const input = <input type={f.type === "date" ? "date" : "text"} {...errorAccessibility}
     inputMode={f.type === "number" ? "decimal" : undefined}
     dir={f.type === "number" || f.type === "date" || f.name.includes("iban") ? "ltr" : undefined}
     data-field={f.name} placeholder={f.placeholder} readOnly={f.readOnly}
@@ -339,7 +340,7 @@ function Field({ field: f, values, set, english, rowOffset = 0, hideTableHeader 
   return <label className={`form-field ${f.full ? "form-field-full" : ""} ${f.compact ? "form-field-compact" : ""}`}>
     <span>{f.label}</span>
     {f.type === "textarea"
-      ? <textarea rows={f.rows ?? 3} data-field={f.name} data-multiline="1" value={typeof value === "string" ? value : ""} onChange={(e) => set(f.name, e.target.value)} />
+      ? <textarea rows={f.rows ?? 3} data-field={f.name} data-multiline="1" {...errorAccessibility} value={typeof value === "string" ? value : ""} onChange={(e) => set(f.name, e.target.value)} />
       : isMoneyField(f)
         ? <div className="sar-input" dir="ltr"><span className="sar-symbol" aria-label="SAR">{SAR_SYMBOL}</span>{input}</div>
         : input}
@@ -404,6 +405,10 @@ function FormEditor() {
     ["payment-request", "purchase-request", "purchase-order", "price-quotation", "budget-request", "debit-credit-note"].includes(form.id);
   const reviewIssues = useMemo(() => reviewAvailable ? reviewStandaloneForm(form.id, normalizedValues) : [],
     [form.id, reviewAvailable, normalizedValues]);
+  const reviewIssueId = (code: string) => `form-review-issue-${code}`;
+  const fieldReviewError = (name: string) => reviewRequested
+    ? reviewIssues.find((issue) => issue.severity === "error" && issue.field === name)
+    : undefined;
   const summaryFields = form.id === "payment-request" ? ["amount"] :
     form.id === "purchase-request" ? ["estimated_total"] :
     ["purchase-order", "price-quotation"].includes(form.id) ? ["subtotal", "vat_amount", "total"] :
@@ -718,7 +723,11 @@ function FormEditor() {
             <ChevronLeft aria-hidden="true" size={18} className="smart-section-chevron" />
           </summary>
           <div className="smart-editor-fields">
-            {section.fields.map((field) => <Field key={field.name} field={prepareField(field)} values={effectiveValues} set={set} screenEditor english={english} />)}
+            {section.fields.map((field) => {
+              const issue = fieldReviewError(field.name);
+              return <Field key={field.name} field={prepareField(field)} values={effectiveValues} set={set} screenEditor english={english}
+                errorDescriptionId={issue ? reviewIssueId(issue.code) : undefined} />;
+            })}
           </div>
           {section.supportingDocuments && <p className="smart-editor-note">
             تحديد أنواع المرفقات لا يرفع ملفات فعليًا؛ سجل مرجع المستندات ثم احتفظ بالنسخ الأصلية بصورة آمنة.
@@ -768,7 +777,7 @@ function FormEditor() {
           ? <p>لم تظهر ملاحظات ضمن القواعد الآلية المحددة لهذا النموذج. هذا لا يعد موافقة مالية أو ضريبية نهائية.</p>
           : <>
             <p>توجد {reviewIssues.filter((issue) => issue.severity === "error").length} ملاحظة استكمال و{reviewIssues.filter((issue) => issue.severity === "warning").length} تنبيه. يمكنك تنزيل مسودة PDF رغم الملاحظات.</p>
-            <ul>{reviewIssues.map((issue) => <li key={issue.code} data-severity={issue.severity}>{issue.message}</li>)}</ul>
+            <ul>{reviewIssues.map((issue) => <li key={issue.code} id={reviewIssueId(issue.code)} data-severity={issue.severity}>{issue.message}</li>)}</ul>
           </>}
       </div>}
     </section>}
