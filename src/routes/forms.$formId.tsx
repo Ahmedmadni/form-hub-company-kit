@@ -374,6 +374,7 @@ function FormEditor() {
   const [draftMessage, setDraftMessage] = useState("");
   const [reviewRequested, setReviewRequested] = useState(false);
   const sheetsRef = useRef<HTMLDivElement>(null);
+  const smartEditorRef = useRef<HTMLElement>(null);
   const previewViewportRef = useRef<HTMLDivElement>(null);
   const [previewMode, setPreviewMode] = useState<PreviewMode>("fit");
   const [previewContainerWidth, setPreviewContainerWidth] = useState(794);
@@ -405,6 +406,18 @@ function FormEditor() {
     ["payment-request", "purchase-request", "purchase-order", "price-quotation", "budget-request", "debit-credit-note"].includes(form.id);
   const reviewIssues = useMemo(() => reviewAvailable ? reviewStandaloneForm(form.id, normalizedValues) : [],
     [form.id, reviewAvailable, normalizedValues]);
+  useEffect(() => {
+    if (!reviewRequested || !reviewIssues.some((issue) => issue.severity === "error")) return;
+    const frame = requestAnimationFrame(() => {
+      const control = smartEditorRef.current?.querySelector<HTMLElement>('input[aria-invalid="true"], textarea[aria-invalid="true"], select[aria-invalid="true"]');
+      if (!control) return;
+      const section = control.closest("details");
+      if (section) section.open = true;
+      control.focus({ preventScroll: true });
+      control.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [reviewRequested, reviewIssues]);
   const reviewIssueId = (code: string) => `form-review-issue-${code}`;
   const fieldReviewError = (name: string) => reviewRequested
     ? reviewIssues.find((issue) => issue.severity === "error" && issue.field === name)
@@ -685,7 +698,7 @@ function FormEditor() {
       {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
       {draftMessage && <p role="status" className="w-full text-xs text-muted-foreground">{draftMessage}</p>}
     </div>
-    {guided && <section className="no-print smart-editor" dir="rtl" aria-label="تعبئة ميسرة للنموذج">
+    {guided && <section ref={smartEditorRef} className="no-print smart-editor" dir="rtl" aria-label="تعبئة ميسرة للنموذج">
       <div className="smart-editor-heading">
         <div>
           <span className="smart-editor-kicker"><ClipboardCheck size={15} /> مساحة تحرير المستند</span>
