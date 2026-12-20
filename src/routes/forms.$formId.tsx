@@ -55,6 +55,11 @@ function Field({ field: f, values, set, english, errorDescriptionId, rowOffset =
   const tableEditorRef = useRef<HTMLDivElement>(null);
   const t = (arabic: string, englishText: string) => english ? englishText : arabic;
   const value = values[f.name] ?? f.defaultValue;
+  const contactPurpose = /(?:^|_)email(?:_|$)/.test(f.name)
+    ? "email"
+    : /(?:^|_)(?:phone|mobile)(?:_|$)/.test(f.name)
+      ? "tel"
+      : undefined;
   if (screenEditor && f.type === "select" && (f.options?.length ?? 0) >= 7) {
     return <label className="form-field form-field-full">
       <span>{english ? (f.labelEn ?? f.label) : f.label}</span>
@@ -332,8 +337,9 @@ function Field({ field: f, values, set, english, errorDescriptionId, rowOffset =
     </div>;
   }
   const input = <input type={f.type === "date" ? "date" : "text"} {...errorAccessibility}
-    inputMode={f.type === "number" ? "decimal" : undefined}
-    dir={f.type === "number" || f.type === "date" || f.name.includes("iban") ? "ltr" : undefined}
+    autoComplete={contactPurpose}
+    inputMode={contactPurpose ?? (f.type === "number" ? "decimal" : undefined)}
+    dir={contactPurpose || f.type === "number" || f.type === "date" || f.name.includes("iban") ? "ltr" : undefined}
     data-field={f.name} placeholder={f.placeholder} readOnly={f.readOnly}
     value={typeof value === "string" ? value : ""}
     onChange={(e) => set(f.name, f.type === "number" ? normalizeNumericText(e.target.value).replace(/[^0-9.,-]/g, "") : e.target.value)} />;
