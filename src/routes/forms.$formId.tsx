@@ -340,7 +340,7 @@ function Field({ field: f, values, set, english, errorDescriptionId, rowOffset =
     </div>;
   }
   const input = <input type={f.type === "date" ? "date" : "text"} {...errorAccessibility}
-    autoComplete={contactPurpose}
+    autoComplete={f.name === "employee_name" ? "name" : contactPurpose}
     inputMode={contactPurpose ?? (f.type === "number" ? "decimal" : undefined)}
     dir={contactPurpose || f.type === "number" || f.type === "date" || f.name.includes("iban") ? "ltr" : undefined}
     data-field={f.name} placeholder={f.placeholder} readOnly={f.readOnly}
