@@ -268,7 +268,10 @@ function Field({ field: f, values, set, english, errorDescriptionId, rowOffset =
         {pasteMessage && <p role="status" aria-live="polite" className="smart-paste-message">{pasteMessage}</p>}
         <p className="smart-row-help">اختصار: Tab أو Enter للحقل التالي، وShift للرجوع، وAlt+↑/↓ للانتقال بين الصفوف. يمكن لصق خلايا Excel داخل أول خلية مستهدفة مباشرة.</p>
       </div>}
-      <div className="smart-table-scroll"><table className={"form-table" + (wideTable ? " form-table-wide" : "")}>
+      <div className="smart-table-scroll" role={errorDescriptionId ? "group" : undefined}
+        aria-label={errorDescriptionId ? (english ? (f.labelEn ?? f.label) : f.label) : undefined}
+        {...errorAccessibility} tabIndex={errorDescriptionId ? -1 : undefined}>
+        <table className={"form-table" + (wideTable ? " form-table-wide" : "")}>
         <thead><tr><th>#</th>{cols.map((col) => <th key={col}>{col}</th>)}{screenEditor && <th>{t("إجراء", "Actions")}</th>}</tr></thead>
         <tbody>{visibleRows.map((row, i) => {
           const rowIndex = firstVisibleIndex + i;
