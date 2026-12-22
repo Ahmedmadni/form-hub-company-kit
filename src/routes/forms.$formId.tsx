@@ -793,7 +793,7 @@ function FormEditor() {
             ? "هذه مؤشرات تشغيلية تقديرية وليست كميات مستخلص معتمدة تلقائيًا. المراجع النصية لا تربط السجلات بين الأجهزة."
             : "المبالغ المحسوبة تحتاج مراجعة المستندات ونسبة الضريبة المنطبقة قبل إصدار المستند."}</p>
       </div>}
-      {reviewRequested && reviewAvailable && <div className="smart-review" role="status" aria-live="polite">
+      {reviewRequested && reviewAvailable && <div className="smart-review" role="status" aria-live="polite" aria-atomic="true">
         <h3>مراجعة البيانات قبل إصدار المستند</h3>
         {reviewIssues.length === 0
           ? <p>لم تظهر ملاحظات ضمن القواعد الآلية المحددة لهذا النموذج. هذا لا يعد موافقة مالية أو ضريبية نهائية.</p>
