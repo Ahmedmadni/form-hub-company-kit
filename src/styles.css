@@ -609,6 +609,7 @@
   .form-overview { align-items: start; flex-wrap: wrap; }
   .form-overview-code { margin-inline-start: auto; }
   .form-toolbar { gap: 9px; }
+  .form-toolbar :is(button, a) { min-width: 44px; min-height: 44px; }
   .form-toolbar > div { width: 100%; justify-content: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
