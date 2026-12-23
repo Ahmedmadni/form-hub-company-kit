@@ -550,6 +550,10 @@ function PayrollWorkspace({ cloud }: { cloud: PayrollCloud }) {
         <p className="payroll-absence-help">أدخل أيام الغياب مباشرة في الخلية المظللة؛ الخصم والصافي يتحدثان تلقائيًا. خصم الغياب = (الأساسي + السكن + النقل + البدلات الأخرى) × أيام الغياب ÷ أيام الاحتساب. الصف المفتوح للتعديل يحتاج حفظ بند الموظف.</p>
         <p className="payroll-info">أقساط سجل السلف تظهر في عمود مستقل. خانة السلف اليدوية للخصومات المستقلة عنها؛ راجع الفصل بينهما لمنع التكرار.</p>
         {data.employees.length === 0 && draftEmployee?.index !== -1 && <p className="payroll-empty">ابدأ بإضافة موظف أو استيراد ملف المسير.</p>}
+        {data.employees.length > 0 && !draftEmployee && searchEmployee.trim() && !data.employees.some(employee => [employee.id, employee.name, employee.department, employee.project].join(" ").toLocaleLowerCase().includes(searchEmployee.trim().toLocaleLowerCase())) &&
+          <div className="payroll-empty" role="status"><p>لا يوجد موظف يطابق هذا البحث في مسير هذا الشهر.</p>
+            <button type="button" onClick={() => setSearchEmployee("")}>مسح البحث وعرض جميع الموظفين</button>
+          </div>}
         {periodClosed && <p className="payroll-info">المسير مقفل للقراءة فقط؛ يمكنك البحث والتنقل بين الأعمدة دون تعديل البيانات.</p>}
         <fieldset className="payroll-edit-controls" disabled={periodClosed}>
         {draftEmployee?.month === data.month && <PayrollInsuranceEditor employee={draftEmployee.employee} onChange={employee => setDraftEmployee(previous => previous && ({ ...previous, employee }))} />}
