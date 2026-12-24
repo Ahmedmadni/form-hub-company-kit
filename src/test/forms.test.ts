@@ -75,6 +75,29 @@ describe("Detailed administrative forms", () => {
       expect(forms.some((form) => form.category === id)).toBe(true);
     }
   });
+  it("validates form field structures, approval routing and printable page allocation", () => {
+    expect(new Set(categories.map((category) => category.id)).size).toBe(categories.length);
+    for (const form of forms) {
+      expect(form.title.trim()).not.toBe("");
+      expect(form.code).toMatch(/^[A-Z]{2,4}-[A-Z]{2}-[0-9]{2}$/);
+      expect(form.sections.some((section) => section.page === 2 && !section.approval)).toBe(true);
+      for (const section of form.sections) {
+        expect(section.title.trim()).not.toBe("");
+        if (section.approval) expect(section.page).toBe(2);
+        for (const field of section.fields) {
+          expect(field.name.trim()).not.toBe("");
+          expect(field.label.trim()).not.toBe("");
+          if (field.type === "table") {
+            expect(field.columns?.length).toBeGreaterThan(0);
+            expect(field.rows ?? 0).toBeGreaterThan(0);
+          }
+          if (field.type === "select" || field.type === "checkboxes") {
+            expect(field.options?.length).toBeGreaterThan(0);
+          }
+        }
+      }
+    }
+  });
   it("keeps the financial request review order from the supplied reference", () => {
     expect(getForm("payment-request")?.sections.filter((s) => s.approval).map((s) => s.title)).toEqual([
       "الإدارة المالية", "الرئيس التنفيذي", "العضو المنتدب — القرار النهائي",
